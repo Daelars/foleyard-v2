@@ -8,6 +8,8 @@ export interface AudioPlayerFileRecord {
   mtimeMs?: number | null;
   isFavorite: boolean;
   tags: { id: string; name: string }[];
+  /** Regular-collection membership, as `/api/files` returns it. */
+  collections?: { id: string; name: string }[];
 }
 
 export interface AudioPlayerProps {

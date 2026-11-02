@@ -216,6 +216,9 @@ const V3AudioPlayerContent = forwardRef<
   const layer = usePlayerLayer(cardRef);
   const [expanded, setExpanded] = useState<"speed" | null>(null);
   const [tagQuery, setTagQuery] = useState("");
+  // `addToCollection` refetches collection counts, not files, so the chip keeps
+  // the collection just filed into until the library reloads the file.
+  const [filed, setFiled] = useState<{ id: string; name: string } | null>(null);
 
   const scrubberTrackRef = useRef<HTMLDivElement>(null);
   const peaks = useAdaptivePeaks(playback.waveformData, scrubberTrackRef);
@@ -230,6 +233,7 @@ const V3AudioPlayerContent = forwardRef<
     [selectedFile.tags],
   );
   const attachedName = selectedFile.tags[0]?.name ?? null;
+  const filedCollection = filed ?? selectedFile.collections?.[0] ?? null;
   const shownTags = useMemo(() => {
     const query = tagQuery.trim().toLowerCase();
     return query ? tags.filter((tag) => tag.name.toLowerCase().includes(query)) : tags;
@@ -464,7 +468,7 @@ const V3AudioPlayerContent = forwardRef<
           <span className="v8p-anchor">
             <Chip
               icon={FolderPlus}
-              label="Add to"
+              label={filedCollection?.name ?? "Add to"}
               open={layer.open === "collection"}
               onClick={() => layer.toggle("collection")}
             />
@@ -479,6 +483,7 @@ const V3AudioPlayerContent = forwardRef<
                       <Row
                         key={collection.id}
                         name={collection.name}
+                        selected={filedCollection?.id === collection.id}
                         meta={
                           collection.isSmart
                             ? "Smart"
@@ -487,6 +492,7 @@ const V3AudioPlayerContent = forwardRef<
                               : undefined
                         }
                         onSelect={() => {
+                          setFiled({ id: collection.id, name: collection.name });
                           layer.close();
                           void onAddToCollection(collection.id);
                         }}

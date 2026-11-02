@@ -30,8 +30,11 @@ peak waveform generated locally with FFmpeg.
 and `use-volume-preferences.ts` (persisted volume and mute). The variant I
 player renders that engine as the V8 pill-to-deck: a 56px pill that
 expands into a deck. The deck keeps loop, collection, tag, favourite and
-play on the bar; volume, autoplay, playback speed and queue stepping live
-in one `…` layer. Loop sets `HTMLAudioElement.loop` (an ended track
+play on the bar; the collection chip names the sound's collection (or
+`Add to` when it belongs to none) and the tag chip its first tag, each
+opening a picker or checklist over the real collections and tags. Volume,
+autoplay, playback speed and queue stepping live in one `…` layer. Loop
+sets `HTMLAudioElement.loop` (an ended track
 restarts instead of advancing the queue) and speed sets
 `HTMLAudioElement.playbackRate`; both are session state in the player,
 passed to the element through `use-audio-playback`'s options. Tag toggling

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/client-waveform", () => ({
@@ -64,6 +64,7 @@ const FILE = {
   mtimeMs: 1,
   isFavorite: false,
   tags: [{ id: "t1", name: "rain" }],
+  collections: [{ id: "c1", name: "Field recordings" }],
 };
 
 function baseProps() {
@@ -78,7 +79,8 @@ function baseProps() {
     nextTitle: null,
     collections: [
       { id: "c1", name: "Field recordings", fileCount: 2 },
-      { id: "c2", name: "Rain only", isSmart: true },
+      { id: "c2", name: "Storm picks", fileCount: 3 },
+      { id: "c3", name: "Rain only", isSmart: true },
     ],
     onAddToCollection: vi.fn(async () => {}),
     onCreateCollection: vi.fn(),
@@ -108,7 +110,9 @@ describe("V3AudioPlayer (V8 deck)", () => {
     await renderPlayer();
 
     expect(screen.getByRole("button", { name: "Loop" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add to" })).toBeTruthy();
+    // The collection chip names the sound's collection, like the prototype.
+    expect(screen.getByRole("button", { name: "Field recordings" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add to" })).toBeNull();
     expect(screen.getByRole("button", { name: "#rain" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Favourite" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pause audio" })).toBeTruthy();
@@ -161,14 +165,32 @@ describe("V3AudioPlayer (V8 deck)", () => {
     expect(props.onToggleAutoplay).toHaveBeenCalledWith(true);
   });
 
-  it("adds the sound to a collection", async () => {
+  it("shows the filed collection and files the sound into another", async () => {
     const props = baseProps();
     await renderPlayer(props);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add to" }));
-    fireEvent.click(screen.getByRole("button", { name: /Field recordings/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Field recordings" }));
+    const layer = screen.getByRole("dialog", { name: "Add to collection" });
+    // The picker marks the collection the sound already belongs to.
+    expect(
+      within(layer)
+        .getByRole("button", { name: /Field recordings/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
 
-    expect(props.onAddToCollection).toHaveBeenCalledWith("c1");
+    fireEvent.click(within(layer).getByRole("button", { name: /Storm picks/ }));
+
+    expect(props.onAddToCollection).toHaveBeenCalledWith("c2");
+    // The chip now names the collection just filed into.
+    expect(screen.getByRole("button", { name: "Storm picks" })).toBeTruthy();
+  });
+
+  it("falls back to Add to when the sound is in no collection", async () => {
+    const props = baseProps();
+    props.selectedFile = { ...FILE, collections: [] };
+    await renderPlayer(props);
+
+    expect(screen.getByRole("button", { name: "Add to" })).toBeTruthy();
   });
 
   it("toggles a tag through the player's tag layer", async () => {
@@ -176,7 +198,13 @@ describe("V3AudioPlayer (V8 deck)", () => {
     await renderPlayer(props);
 
     fireEvent.click(screen.getByRole("button", { name: "#rain" }));
-    fireEvent.click(screen.getByRole("button", { name: "#storm" }));
+    const layer = screen.getByRole("dialog", { name: "Tags" });
+    // The chip's checklist marks the tag the sound already carries.
+    expect(
+      within(layer).getByRole("button", { name: "#rain" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+
+    fireEvent.click(within(layer).getByRole("button", { name: "#storm" }));
 
     expect(props.onToggleTag).toHaveBeenCalledWith("f1", "t2");
   });

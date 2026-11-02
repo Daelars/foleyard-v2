@@ -167,6 +167,8 @@ function ShelfRow({
         <button
           type="button"
           className="flex min-w-0 flex-1 items-center gap-2 rounded py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
+          data-nav
+          tabIndex={-1}
           aria-expanded={expandable ? open : undefined}
           onClick={() => {
             if (expandable) setOpen((value) => !value);
@@ -265,6 +267,8 @@ function ShelfTail({
         <button
           type="button"
           className="rounded px-1.5 py-1 text-left text-xs text-[var(--fy-text-3)] outline-none transition-colors hover:text-[var(--fy-text-1)] focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
+          data-nav
+          tabIndex={-1}
           onClick={() => {
             if (tail.destructive) setAsking(true);
             else void onInvoke({ commandId: tail.commandId });
@@ -356,6 +360,8 @@ export function ExtensionShelfView({
         <button
           type="button"
           className="w-full rounded px-1.5 py-1 text-left text-xs text-[var(--fy-text-3)] outline-none transition-colors hover:text-[var(--fy-text-1)] focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
+          data-nav
+          tabIndex={-1}
           onClick={() => setExpanded(true)}
         >
           {`Show ${hidden} more`}

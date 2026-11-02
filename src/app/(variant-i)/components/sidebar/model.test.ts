@@ -124,4 +124,38 @@ describe("resolveSidebarExtensions", () => {
   it("returns nothing without a catalog", () => {
     expect(resolveSidebarExtensions(null, allEnabled)).toEqual([]);
   });
+
+  it("attaches the extension's first available shelf", () => {
+    const registry = new ExtensionV2Registry();
+    registry.register({
+      ...autoTag,
+      commands: [
+        ...autoTag.commands,
+        {
+          id: "auto-tag-v2.list-shelf",
+          title: "Candidate shelf",
+          description: "List candidates.",
+          scope: "global",
+        },
+      ],
+      contributions: [
+        ...(autoTag.contributions ?? []),
+        {
+          id: "auto-tag-v2.shelf-candidates",
+          type: "shelf",
+          commandId: "auto-tag-v2.list-shelf",
+          title: "Candidates",
+          order: 10,
+        },
+      ],
+    });
+    registry.register(soundShelf);
+    const extensions = resolveSidebarExtensions(
+      buildEffectiveV2Catalog(registry, () => ["library:read"]),
+      allEnabled,
+    );
+
+    expect(extensions[0].shelf?.commandId).toBe("auto-tag-v2.list-shelf");
+    expect(extensions[1].shelf).toBeNull();
+  });
 });

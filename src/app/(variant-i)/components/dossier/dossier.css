@@ -925,3 +925,18 @@
     font-size: 25px;
   }
 }
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* Hover fills and the chip's remove affordance still appear; only the
+   crossfade and the width reveal are skipped. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-play,
+  .ds-close,
+  .ds-btn,
+  .ds-toggle,
+  .ds-chip-x {
+    transition: none;
+  }
+}
+

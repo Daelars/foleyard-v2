@@ -167,7 +167,7 @@ describe("V3FileTable V8 surfaces", () => {
     renderTable({ directories: [DIR], onNavigate });
     expect(screen.getByText("drums")).toBeTruthy();
     expect(screen.getByText("Folder")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open folder drums" }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "Open folder drums" }));
     expect(onNavigate).toHaveBeenCalledWith(DIR);
   });
 
@@ -281,5 +281,84 @@ describe("V3FileTable V8 surfaces", () => {
     expect(screen.getByText("Nothing matches that search.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(onClearSearch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("V3FileTable grid semantics", () => {
+  it("exposes the list as a labelled grid of rows and cells", () => {
+    const { container } = renderTable({
+      directories: [DIR],
+      selectedFileId: null,
+      header: {
+        title: "All files",
+        count: 2,
+        query: "",
+        onSearchCommit: () => {},
+        density: "comfortable",
+        onDensity: () => {},
+      },
+    });
+    const grid = screen.getByRole("grid", { name: "All files" });
+    expect(grid.getAttribute("aria-rowcount")).toBe("4");
+    expect(grid.getAttribute("aria-colcount")).toBe("5");
+
+    const rows = screen.getAllByRole("row");
+    expect(rows).toHaveLength(4);
+    expect(rows[0].getAttribute("aria-rowindex")).toBe("1");
+    expect(rows[1].getAttribute("aria-rowindex")).toBe("2");
+    expect(screen.getAllByRole("gridcell").length).toBe(3 * 5);
+    expect(container.querySelectorAll('[role="columnheader"]')).toHaveLength(5);
+  });
+
+  it("reports the sort direction on the column head", () => {
+    renderTable({ sortKey: "filename", sortDir: -1 });
+    const nameHead = screen.getByRole("columnheader", { name: "Name" });
+    expect(nameHead.getAttribute("aria-sort")).toBe("descending");
+    const lengthHead = screen.getByRole("columnheader", { name: "Length" });
+    expect(lengthHead.getAttribute("aria-sort")).toBe("none");
+    expect(screen.getByRole("button", { name: "Sort by name" })).toBeTruthy();
+  });
+
+  it("makes only the active row's cells the roving tab stops", () => {
+    const { container } = renderTable({ selectedFileId: "a" });
+    const rowA = container.querySelector('[data-file-id="a"]');
+    const rowB = container.querySelector('[data-file-id="b"]');
+    const selectA = rowA?.querySelector('[data-row-target="select"]');
+    const playA = rowA?.querySelector('[data-row-target="play"]');
+    expect(selectA?.getAttribute("tabindex")).toBe("0");
+    expect(playA?.getAttribute("tabindex")).toBe("0");
+    expect(rowB?.querySelector('[data-row-target="select"]')?.getAttribute("tabindex")).toBe("-1");
+    expect(rowB?.querySelector('[data-row-target="play"]')?.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("moves the roving tab stop and the selection with the arrow keys", () => {
+    const onSelect = vi.fn();
+    const { container } = renderTable({ selectedFileId: "a", onSelect });
+    const selectA = container.querySelector(
+      '[data-file-id="a"] [data-row-target="select"]',
+    ) as HTMLElement;
+
+    fireEvent.keyDown(selectA, { key: "ArrowDown" });
+
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b" }),
+      1,
+    );
+    const selectB = container.querySelector(
+      '[data-file-id="b"] [data-row-target="select"]',
+    ) as HTMLElement;
+    expect(selectB.getAttribute("tabindex")).toBe("0");
+
+    fireEvent.keyDown(selectB, { key: "ArrowUp" });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "a" }),
+      0,
+    );
+  });
+
+  it("leaves the empty state outside the grid role", () => {
+    renderTable({ files: [], searchQuery: "kick" });
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.getByText("Nothing matches that search.")).toBeTruthy();
   });
 });

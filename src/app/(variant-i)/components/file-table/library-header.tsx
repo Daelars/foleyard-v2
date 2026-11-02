@@ -80,6 +80,8 @@ export function V3LibraryHeader({
             className={cn("v8lh-density-btn", "font-mono")}
             data-active={density === "dense" ? "true" : "false"}
             aria-pressed={density === "dense"}
+            aria-label="Dense rows"
+            title="Dense rows · 44px"
             onClick={() => onDensity("dense")}
           >
             44
@@ -89,6 +91,8 @@ export function V3LibraryHeader({
             className={cn("v8lh-density-btn", "font-mono")}
             data-active={density === "comfortable" ? "true" : "false"}
             aria-pressed={density === "comfortable"}
+            aria-label="Comfortable rows"
+            title="Comfortable rows · 60px"
             onClick={() => onDensity("comfortable")}
           >
             60

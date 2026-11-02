@@ -49,6 +49,12 @@ vi.mock("@/lib/db", () => ({
   detachTagFromFile: (fileId: string, tagId: string) =>
     state.tags!.detachTagFromFile(fileId, tagId),
   getAllTags: () => state.tags!.getAllTags(),
+  getTagAliases: () => state.tags!.getTagAliases(),
+  getTagFileCounts: () => state.tags!.getTagFileCounts(),
+  mergeTags: (source: string, target: string) =>
+    state.tags!.mergeTags(source, target),
+  renameTagPreservingAlias: (id: string, name: string) =>
+    state.tags!.renameTagPreservingAlias(id, name),
   getTagsForFile: (fileId: string) => state.tags!.getTagsForFile(fileId),
   createTag: (name: string) => state.tags!.createTag(name),
   deleteTag: (id: string) => state.tags!.deleteTag(id),
@@ -781,6 +787,63 @@ describe("database correctness", () => {
     } finally {
       legacy.close();
     }
+  });
+
+  it("merges tags through the route and lists counts and retired names", async () => {
+    const [kick, snare] = seedStandardFiles();
+    const storm = tags.createTag("Storm");
+    const thunder = tags.createTag("Thunder");
+    tags.attachTagToFile(kick.id, storm);
+    tags.attachTagToFile(snare.id, thunder);
+    tags.attachTagToFile(kick.id, thunder);
+
+    // Merge moves both attachments into the target, retires the source name
+    // as an alias, and deletes the source tag — one transaction.
+    const merged = await callRoute<{ moved: number }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: thunder, mergeInto: storm },
+    });
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    expect(merged.body.moved).toBe(2);
+    expect(tags.getAllTags().map((tag) => tag.name)).toEqual(["Storm"]);
+    expect(tags.getTagsForFile(kick.id).map((tag) => tag.id)).toEqual([storm]);
+    expect(tags.resolveTagAlias("thunder")).toBe(storm);
+
+    // Renaming keeps the old name resolvable too.
+    const renamed = await callRoute(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: storm, name: "Tempest" },
+    });
+    expect(renamed.status).toBe(200);
+    expect(tags.resolveTagAlias("storm")).toBe(storm);
+
+    const listed = await callRoute<{
+      tags: Array<{
+        id: string;
+        name: string;
+        fileCount: number;
+        aliases: string[];
+      }>;
+    }>(getTagsRoute, { method: "GET", url: "http://localhost/api/tags" });
+    expect(listed.status).toBe(200);
+    expect(listed.body.tags).toHaveLength(1);
+    expect(listed.body.tags[0]).toMatchObject({
+      id: storm,
+      name: "Tempest",
+      fileCount: 2,
+      aliases: ["storm", "thunder"],
+    });
+
+    // A tag cannot be merged into itself.
+    const self = await callRoute<{ error: string }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: storm, mergeInto: storm },
+    });
+    expect(self.status).toBe(400);
+    expect(self.body.error).toMatch(/itself/i);
   });
 
   it("normalises separators identically for parent and child directories", () => {

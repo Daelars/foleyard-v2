@@ -10,6 +10,7 @@ import {
   AUTO_TAG_V2_LIST_CANDIDATES,
   AUTO_TAG_V2_PREVIEW,
   AUTO_TAG_V2_PROMOTE_CANDIDATE,
+  AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
   AUTO_TAG_V2_TAG_FILES,
   AUTO_TAG_V2_TAG_SEMANTIC,
 } from "@foleyard/auto-tag-v2";
@@ -216,6 +217,10 @@ const ROUTES: Record<string, V2CommandRoute> = {
   [routeKey(AUTO_TAG_V2_ID, AUTO_TAG_V2_PROMOTE_CANDIDATE)]: { kind: "surface", surface: "auto-tag" },
   [routeKey(AUTO_TAG_V2_ID, AUTO_TAG_V2_DISMISS_CANDIDATE)]: { kind: "surface", surface: "auto-tag" },
   [routeKey(AUTO_TAG_V2_ID, AUTO_TAG_V2_DOWNLOAD_MODEL)]: { kind: "surface", surface: "auto-tag" },
+  [routeKey(AUTO_TAG_V2_ID, AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS)]: {
+    kind: "surface",
+    surface: "auto-tag",
+  },
   [routeKey(AUTO_TAG_V2_ID, AUTO_TAG_V2_PREVIEW)]: {
     kind: "run",
     fromSelection: true,

@@ -157,6 +157,25 @@ describe("ExtensionShelfView", () => {
     });
   });
 
+  it("renders the V8 row grammar: an 18px glyph tile and a toned status word", () => {
+    const { container } = render(
+      <ExtensionShelfView shelf={shelf()} controller={controller()} />,
+    );
+    const rows = container.querySelectorAll(".v8sh-row");
+    expect(rows).toHaveLength(3);
+    expect(container.querySelectorAll(".v8sh-glyph")).toHaveLength(3);
+    const status = container.querySelector(".v8sh-status");
+    expect(status?.getAttribute("data-tone")).toBe("warn");
+    expect(status?.textContent).toBe("state 0");
+  });
+
+  it("keeps a destructive tail off an empty shelf but renders the empty text", () => {
+    const empty = controller({ page: { items: [], total: 0 }, count: 0 });
+    render(<ExtensionShelfView shelf={shelf()} controller={empty} />);
+    expect(screen.getByText("Nothing queued")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear shelf" })).toBeNull();
+  });
+
   it("renders the running pip when the jobs rollup says work is live", () => {
     render(
       <ExtensionShelfView

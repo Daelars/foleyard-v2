@@ -5,15 +5,18 @@ import {
   V2OperationError,
   type ExtensionV2Host,
   type V2HandlerContext,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
   DROP_RULES_V2_APPLY,
   DROP_RULES_V2_ID,
+  DROP_RULES_V2_LIST_SHELF,
   DROP_RULES_V2_OPEN_SETTINGS,
   DROP_RULES_V2_PREPARE_DRAG,
   DROP_RULES_V2_PREVIEW,
   DROP_RULES_V2_SETTINGS,
+  DROP_RULES_V2_UNDO_DROP,
 } from "./definition";
 import {
   DEFAULT_RENAME_PATTERN,
@@ -42,6 +45,9 @@ import {
  *   drag-out; when no copy or rename is needed it hands back the
  *   Library path unstaged.
  * - `open-settings` settles immediately with the settings surface.
+ * - `list-shelf` reads the bounded recent-drop history as a
+ *   `V2ShelfPage`; `undo-drop` deletes one copy the tool made through
+ *   the authorized output-delete op and forgets the entry.
  *
  * No v1 imports, no direct filesystem access, no raw staging paths:
  * every effect runs through the invocation's v2 operation services.
@@ -167,6 +173,87 @@ function failInvalid(message: string): never {
   throw new V2OperationError("input-invalid", message);
 }
 
+function inputRecord(ctx: V2HandlerContext): Record<string, unknown> {
+  return typeof ctx.invocation.input === "object" && ctx.invocation.input !== null
+    ? (ctx.invocation.input as Record<string, unknown>)
+    : {};
+}
+
+export type DropRulesV2RecentDrop = {
+  id: string;
+  fileId: string;
+  filename: string;
+  outputName: string;
+  /** copied = same-name copy; renamed = the output name differs. */
+  kind: "copied" | "renamed";
+  /** Destination grant the copy was written to; undo needs it live. */
+  destGrantId: string;
+  usedReportWritten: boolean;
+  at: string;
+};
+
+/**
+ * Recent drops live in extension state (the settings table, namespaced by
+ * extension) so the shelf survives a restart. Grants do not: the stored
+ * grant ID is only usable while that grant is live in this process, so
+ * an undo after a restart fails with the grant's own typed reason while
+ * the row stays visible. Bounded oldest-dropped-first.
+ */
+export const RECENT_DROPS_KEY = "recent-drops";
+export const MAX_RECENT_DROPS = 20;
+
+function readRecentDrops(ctx: V2HandlerContext): DropRulesV2RecentDrop[] {
+  const raw = ctx.operations.state.read(RECENT_DROPS_KEY);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((entry): entry is DropRulesV2RecentDrop => {
+    if (typeof entry !== "object" || entry === null) return false;
+    const value = entry as Partial<DropRulesV2RecentDrop>;
+    return (
+      typeof value.id === "string" &&
+      value.id.length > 0 &&
+      typeof value.fileId === "string" &&
+      typeof value.filename === "string" &&
+      value.filename.length > 0 &&
+      typeof value.outputName === "string" &&
+      value.outputName.length > 0 &&
+      (value.kind === "copied" || value.kind === "renamed") &&
+      typeof value.destGrantId === "string" &&
+      value.destGrantId.length > 0 &&
+      typeof value.usedReportWritten === "boolean" &&
+      typeof value.at === "string"
+    );
+  });
+}
+
+function writeRecentDrops(
+  ctx: V2HandlerContext,
+  drops: DropRulesV2RecentDrop[],
+): void {
+  ctx.operations.state.write(RECENT_DROPS_KEY, drops.slice(0, MAX_RECENT_DROPS));
+}
+
+/** Record one successful execution batch, newest first, bounded. */
+function recordRecentDrops(
+  ctx: V2HandlerContext,
+  copied: Array<{ fileId: string; filename: string; outputName: string }>,
+  destGrantId: string,
+  usedReportWritten: boolean,
+): void {
+  if (copied.length === 0) return;
+  const at = new Date().toISOString();
+  const entries: DropRulesV2RecentDrop[] = copied.map((file, index) => ({
+    id: `${ctx.invocation.invocationId}:${index}`,
+    fileId: file.fileId,
+    filename: file.filename,
+    outputName: file.outputName,
+    kind: file.outputName === file.filename ? "copied" : "renamed",
+    destGrantId,
+    usedReportWritten,
+    at,
+  }));
+  writeRecentDrops(ctx, [...entries, ...readRecentDrops(ctx)]);
+}
+
 export function runPreview(ctx: V2HandlerContext) {
   const { fileIds, settings } = readDropInput(ctx);
   const { live, missing } = resolveLiveFiles(ctx, fileIds);
@@ -271,7 +358,13 @@ export async function runApply(ctx: V2HandlerContext) {
   const skipped: string[] = [];
   const failedFiles: string[] = [];
   const failedReasons: string[] = [];
-  const copied: Array<{ fileId: string; sourcePath: string; outputPath: string }> = [];
+  const copied: Array<{
+    fileId: string;
+    sourcePath: string;
+    outputPath: string;
+    filename: string;
+    outputName: string;
+  }> = [];
   let done = 0;
   const total = planned.length + (settings.markUsed ? 1 : 0);
 
@@ -303,7 +396,13 @@ export async function runApply(ctx: V2HandlerContext) {
       }
       try {
         const created = await ctx.operations.files.copyToOutput(file.fileId, file.outputName, grantId);
-        copied.push({ fileId: file.fileId, sourcePath: file.sourcePath, outputPath: created.path });
+        copied.push({
+          fileId: file.fileId,
+          sourcePath: file.sourcePath,
+          outputPath: created.path,
+          filename: file.filename,
+          outputName: file.outputName,
+        });
       } catch (error) {
         if (isV2JobCancellation(error)) await cancelled(error);
         const reason = error instanceof Error ? error.message : String(error);
@@ -345,6 +444,7 @@ export async function runApply(ctx: V2HandlerContext) {
       ctx.operations.jobs.reportProgress(done, total);
     }
 
+    recordRecentDrops(ctx, copied, grantId, usedReportWritten);
     return immediateV2Result({
       copied: copied.length,
       skipped,
@@ -421,6 +521,90 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
   }
 }
 
+export type DropRulesV2UndoDropResult = {
+  removed: number;
+  outputName: string;
+};
+
+/**
+ * The Drop Rules shelf: recent successful drops as rows. Copy and rename
+ * are the tool's only real outcomes, so the status word is "Copied" or
+ * "Renamed"; "Delete copy" maps to `undo-drop`, which deletes the copy
+ * through the authorized output-delete op. `total` is the whole bounded
+ * history so the badge and "Show N more" agree.
+ */
+export function runListShelf(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const limit = Math.max(
+    1,
+    Math.min(
+      MAX_RECENT_DROPS,
+      typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_RECENT_DROPS,
+    ),
+  );
+  const history = readRecentDrops(ctx);
+  const items = history.slice(0, limit).map((entry) => ({
+    id: entry.id,
+    label: entry.filename,
+    status:
+      entry.kind === "copied"
+        ? { tone: "success" as const, label: "Copied" }
+        : { tone: "muted" as const, label: "Renamed" },
+    lines: [
+      { id: "as", label: "As", value: entry.outputName },
+      { id: "at", label: "Dropped", value: entry.at },
+      {
+        id: "used",
+        label: "Marked used",
+        value: entry.usedReportWritten ? "yes" : "no",
+      },
+    ],
+    verbs: [
+      {
+        commandId: DROP_RULES_V2_UNDO_DROP,
+        input: { dropId: entry.id, destGrantId: entry.destGrantId },
+      },
+    ],
+  }));
+  return immediateV2Result({ items, total: history.length } satisfies V2ShelfPage);
+}
+
+export async function runUndoDrop(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const dropId = typeof raw.dropId === "string" ? raw.dropId.trim() : "";
+  if (!dropId) {
+    failInvalid("Choose a recent drop to undo; the shelf row supplies its id.");
+  }
+  const destGrantId =
+    typeof raw.destGrantId === "string" ? raw.destGrantId.trim() : "";
+  if (!destGrantId) {
+    failInvalid(
+      "This row has no destination grant, so its copy cannot be deleted; refresh the shelf and retry.",
+    );
+  }
+  const history = readRecentDrops(ctx);
+  const entry = history.find((candidate) => candidate.id === dropId);
+  if (!entry) {
+    failInvalid(
+      `Drop ${JSON.stringify(dropId)} is no longer in the recent drops list; refresh the shelf and retry.`,
+    );
+  }
+  if (entry.destGrantId !== destGrantId) {
+    failInvalid(
+      "The destination grant does not match this drop; refresh the shelf and retry.",
+    );
+  }
+  await ctx.operations.files.deleteOutput(destGrantId, entry.outputName);
+  writeRecentDrops(
+    ctx,
+    history.filter((candidate) => candidate.id !== dropId),
+  );
+  return immediateV2Result({
+    removed: 1,
+    outputName: entry.outputName,
+  } satisfies DropRulesV2UndoDropResult);
+}
+
 export function runOpenSettings(): ReturnType<typeof immediateV2Result> {
   return immediateV2Result({ settings: [...DROP_RULES_V2_SETTINGS] });
 }
@@ -431,4 +615,6 @@ export function registerDropRulesV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(DROP_RULES_V2_ID, DROP_RULES_V2_APPLY, (ctx) => runApply(ctx));
   host.registerHandler(DROP_RULES_V2_ID, DROP_RULES_V2_PREPARE_DRAG, (ctx) => runPrepareDrag(ctx));
   host.registerHandler(DROP_RULES_V2_ID, DROP_RULES_V2_OPEN_SETTINGS, runOpenSettings);
+  host.registerHandler(DROP_RULES_V2_ID, DROP_RULES_V2_LIST_SHELF, runListShelf);
+  host.registerHandler(DROP_RULES_V2_ID, DROP_RULES_V2_UNDO_DROP, (ctx) => runUndoDrop(ctx));
 }

@@ -16,10 +16,12 @@ import {
  * real application drop menu: the renderer validates an OS drop into a
  * drop context, and the drop payload (Library IDs + destination grant)
  * arrives as command input. `open-settings` is global and settles
- * immediately with the settings surface. `prepare-drag` requires the
- * `desktop.native` capability (a native drag target only exists in the
- * desktop app); a web host denies it with a typed reason instead of
- * staging a copy nothing can drag.
+ * immediately with the settings surface. `list-shelf` reads the bounded
+ * recent-drop history and `undo-drop` deletes one copy the tool made,
+ * so the V8 sidebar can show recent drops with real verbs.
+ * `prepare-drag` requires the `desktop.native` capability (a native
+ * drag target only exists in the desktop app); a web host denies it
+ * with a typed reason instead of staging a copy nothing can drag.
  */
 
 export const DROP_RULES_V2_ID = "drop-rules-v2";
@@ -28,6 +30,8 @@ export const DROP_RULES_V2_PREVIEW = "drop-rules-v2.preview";
 export const DROP_RULES_V2_APPLY = "drop-rules-v2.apply";
 export const DROP_RULES_V2_PREPARE_DRAG = "drop-rules-v2.prepare-drag";
 export const DROP_RULES_V2_OPEN_SETTINGS = "drop-rules-v2.open-settings";
+export const DROP_RULES_V2_LIST_SHELF = "drop-rules-v2.list-shelf";
+export const DROP_RULES_V2_UNDO_DROP = "drop-rules-v2.undo-drop";
 
 export const DROP_RULES_V2_SETTINGS = [
   "drop-rules-v2.copy-on-drop",
@@ -112,6 +116,17 @@ function openSettingsResultSchema(): ExtensionV2ValueSchema {
   };
 }
 
+function undoDropResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      removed: { kind: "number", integer: true, min: 0 },
+      outputName: { kind: "string" },
+    },
+    required: ["removed", "outputName"],
+  };
+}
+
 export function createDropRulesV2Definition(): ExtensionV2Definition {
   const dropInput = dropInputSchema();
   return {
@@ -126,6 +141,7 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
       "files:read",
       "files:copy",
       "files:write",
+      "files:delete",
       "drop:read",
       "drop:modify",
       "settings:read",
@@ -176,6 +192,38 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
         description: "Open the Drop Rules settings.",
         scope: "global",
         result: openSettingsResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: DROP_RULES_V2_LIST_SHELF,
+        title: "Recent drops",
+        description:
+          "List the most recent Drop Rules copies as shelf rows with an undo verb. Nothing is written.",
+        scope: "global",
+        input: {
+          kind: "object",
+          properties: {
+            limit: { kind: "number", integer: true, min: 1, max: 100 },
+          },
+        },
+        docsId: "commands",
+      },
+      {
+        id: DROP_RULES_V2_UNDO_DROP,
+        title: "Delete copy",
+        description:
+          "Delete the copy one drop made and forget it, while its destination grant is still live.",
+        scope: "global",
+        destructive: true,
+        input: {
+          kind: "object",
+          properties: {
+            dropId: { kind: "string", minLength: 1 },
+            destGrantId: { kind: "string", minLength: 1 },
+          },
+          required: ["dropId", "destGrantId"],
+        },
+        result: undoDropResultSchema(),
         docsId: "commands",
       },
     ],
@@ -261,6 +309,30 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
         type: "settings",
         commandId: DROP_RULES_V2_OPEN_SETTINGS,
         title: "Drop Rules v2",
+      },
+      {
+        id: "drop-rules-v2.shelf-drops",
+        type: "shelf",
+        commandId: DROP_RULES_V2_LIST_SHELF,
+        title: "Drops",
+        order: 20,
+        shelf: {
+          verbs: [
+            {
+              commandId: DROP_RULES_V2_UNDO_DROP,
+              label: "Delete copy",
+              icon: "undo",
+              destructive: true,
+            },
+          ],
+          tail: {
+            commandId: DROP_RULES_V2_PREVIEW,
+            label: "Preview",
+            icon: "open",
+          },
+          visibleRows: 3,
+          emptyText: "No recent drops",
+        },
       },
     ],
   };

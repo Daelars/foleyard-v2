@@ -17,18 +17,22 @@ import {
   type V2JobReporter,
   type V2LibraryReadPorts,
   type V2PathIo,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
   createDropRulesV2Definition,
   DROP_RULES_V2_APPLY,
   DROP_RULES_V2_ID,
+  DROP_RULES_V2_LIST_SHELF,
   DROP_RULES_V2_PREPARE_DRAG,
   DROP_RULES_V2_PREVIEW,
+  DROP_RULES_V2_UNDO_DROP,
   registerDropRulesV2Handlers,
   type DropRulesV2ApplyResult,
   type DropRulesV2PrepareDragResult,
   type DropRulesV2PreviewResult,
+  type DropRulesV2UndoDropResult,
 } from "./index";
 
 // Area: extension v2 D6 (#181). Drop Rules v2 handlers through the real
@@ -44,6 +48,7 @@ const FULL_PERMISSIONS = [
   "files:read",
   "files:copy",
   "files:write",
+  "files:delete",
   "drop:read",
   "drop:modify",
   "settings:read",
@@ -150,6 +155,7 @@ function world(overrides?: {
     listPage: () => ({ files, nextCursor: null }),
   };
   const settingsRows = new Map<string, unknown>();
+  const stateRows = new Map<string, Record<string, unknown>>();
   const reporter = { calls: 0, failAfter: overrides?.failReporterAfter ?? null };
   const failAfter = reporter.failAfter;
   const grants = new V2GrantStore();
@@ -199,8 +205,10 @@ function world(overrides?: {
           },
         },
         extensionState: {
-          readAll: () => ({}),
-          writeAll: () => {},
+          readAll: (extensionId) => stateRows.get(extensionId) ?? {},
+          writeAll: (extensionId, state) => {
+            stateRows.set(extensionId, state);
+          },
         },
         ...(jobReporter ? { jobs: jobReporter } : {}),
       });
@@ -394,6 +402,148 @@ describe("drop-rules-v2 prepare-drag", () => {
     });
     const value = immediateValue<DropRulesV2PrepareDragResult>(result);
     expect(value).toMatchObject({ staged: false, dragPath: "/lib/a.mp3", outputName: "a.mp3" });
+  });
+});
+
+describe("drop-rules-v2 shelf", () => {
+  async function listShelf(w: World, input: Record<string, unknown> = {}) {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: DROP_RULES_V2_LIST_SHELF,
+        input,
+        selection: { fileIds: [] },
+      }),
+    );
+  }
+
+  it("starts empty and writes no history for a direct-mode review", async () => {
+    const w = world();
+    expect(await listShelf(w)).toEqual({ items: [], total: 0 });
+    const reviewed = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_APPLY,
+      input: { fileIds: ["a"], destGrantId: w.grantId },
+      selection: dropSelection(["a"]),
+    });
+    expect((reviewed as { outcome: { kind: string } }).outcome.kind).toBe("review-required");
+    expect(await listShelf(w)).toEqual({ items: [], total: 0 });
+  });
+
+  it("lists each completed copy with its real status, lines and undo input", async () => {
+    const w = world();
+    await applyViaJob(
+      w,
+      { fileIds: ["a", "b"], destGrantId: w.grantId },
+      ["a", "b"],
+    );
+    const page = await listShelf(w);
+    expect(page.total).toBe(2);
+    const [first, second] = page.items;
+    // Rename pattern 001-a.mp3 changes the name; 002-b.mp3 changes b too.
+    expect(first?.label).toBe("a.mp3");
+    expect(first?.status).toEqual({ tone: "muted", label: "Renamed" });
+    expect(first?.lines?.map((line) => line.id)).toEqual(["as", "at", "used"]);
+    expect(first?.lines?.find((line) => line.id === "as")?.value).toBe("001-a.mp3");
+    expect(first?.lines?.find((line) => line.id === "used")?.value).toBe("yes");
+    expect(first?.verbs).toEqual([
+      {
+        commandId: DROP_RULES_V2_UNDO_DROP,
+        input: { dropId: first?.id, destGrantId: w.grantId },
+      },
+    ]);
+    expect(second?.label).toBe("b.mp3");
+  });
+
+  it("marks a same-name copy as Copied and a renamed copy as Renamed", async () => {
+    const w = world();
+    await applyViaJob(
+      w,
+      { fileIds: ["a"], destGrantId: w.grantId, renameOnDrop: false },
+      ["a"],
+    );
+    const page = await listShelf(w);
+    expect(page.items[0]?.status).toEqual({ tone: "success", label: "Copied" });
+    expect(page.items[0]?.lines?.find((line) => line.id === "as")?.value).toBe("a.mp3");
+  });
+
+  it("caps the page while the badge total reports the whole history", async () => {
+    const w = world();
+    await applyViaJob(
+      w,
+      { fileIds: ["a", "b"], destGrantId: w.grantId },
+      ["a", "b"],
+    );
+    const page = await listShelf(w, { limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(2);
+  });
+
+  it("runs the row's undo input through the authorized output delete", async () => {
+    const w = world();
+    await applyViaJob(w, { fileIds: ["a"], destGrantId: w.grantId }, ["a"]);
+    const row = (await listShelf(w)).items[0]!;
+    const undo = row.verbs!.find((verb) => verb.commandId === DROP_RULES_V2_UNDO_DROP)!;
+    const value = immediateValue<DropRulesV2UndoDropResult>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: undo.commandId,
+        input: undo.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value).toEqual({ removed: 1, outputName: "001-a.mp3" });
+    expect(w.bytes.has("/out/001-a.mp3")).toBe(false);
+    expect(w.bytes.has("/out/keep.txt")).toBe(true);
+    expect((await listShelf(w)).items).toEqual([]);
+  });
+
+  it("keeps the row and reports the live-grant reason when undo cannot delete", async () => {
+    const w = world();
+    await applyViaJob(w, { fileIds: ["a"], destGrantId: w.grantId }, ["a"]);
+    const row = (await listShelf(w)).items[0]!;
+    w.grants.revoke(w.grantId);
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_UNDO_DROP,
+      input: row.verbs![0]!.input,
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+    expect((await listShelf(w)).items).toHaveLength(1);
+    expect(w.bytes.has("/out/001-a.mp3")).toBe(true);
+  });
+
+  it("keeps the shelf behind the same permission preflight as any command", async () => {
+    const w = world({ granted: FULL_PERMISSIONS.filter((entry) => entry !== "files:delete") });
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_LIST_SHELF,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+  });
+
+  it("declares the shelf contribution with real verbs and the preview tail", () => {
+    const definition = createDropRulesV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(DROP_RULES_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      DROP_RULES_V2_UNDO_DROP,
+    ]);
+    expect(shelf?.shelf?.verbs?.[0]).toMatchObject({
+      label: "Delete copy",
+      destructive: true,
+    });
+    expect(shelf?.shelf?.tail?.commandId).toBe(DROP_RULES_V2_PREVIEW);
+    expect(shelf?.shelf?.visibleRows).toBe(3);
+    const undo = definition.commands.find(
+      (command) => command.id === DROP_RULES_V2_UNDO_DROP,
+    );
+    expect(undo?.destructive).toBe(true);
   });
 });
 

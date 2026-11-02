@@ -96,7 +96,7 @@ never audio files (see the limitations below).
 - `packages/yard-core/src/repositories/collection-repository.ts`,
   `tag-repository.ts`, `favorite-repository.ts` — contracts
 - `packages/yard-core/src/services/organization/*` — organization services
-- `packages/yard-tools/sound-shelf-v2/` — Sound Shelf v2 bundled extension
+- `packages/yard-tools/sound-shelf-v2/` — Sound Shelf bundled extension
 - `src/lib/extensions-v2/shelf.ts`, `src/lib/shelf-events.ts` —
   shelf store and events
 - `packages/yard-tools/smart-collections-v2/` — criteria workflow tool

@@ -47,10 +47,10 @@ catalogs, and contributions remain valid, and `apiVersion` stays `2`.
   untouched. The V8 sidebar mounts `shelf` contributions with
   `<ExtensionShelf>`; the legacy extension rail keeps rendering
   `sidebar` panels.
-- Auto Tag v2 is the reference shelf: `auto-tag-v2.shelf-candidates`
+- Auto Tag is the reference shelf: `auto-tag-v2.shelf-candidates`
   lists pending candidates; Accept is `auto-tag-v2.promote-candidate`
   and Reject is `auto-tag-v2.dismiss-candidate`. There is no snooze.
-- Folder Janitor v2 is the destructive reference:
+- Folder Janitor is the destructive reference:
   `folder-janitor-v2.shelf-findings` lists the latest scan's file
   findings; Remove is `folder-janitor-v2.remove-finding` and the tail
   Remove all is `folder-janitor-v2.remove-all-findings`. Both mark

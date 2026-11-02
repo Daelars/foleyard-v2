@@ -1,7 +1,7 @@
 # Library Gatherer v2
 
 Port of the Library Gatherer tool onto the v2 extension engine (G5, issue
-#180). Displayed as **Library Gatherer v2**. Bundled internal port,
+#180). Displayed as **Library Gatherer**. Bundled internal port,
 disabled by default, explicit enable/disable, own settings namespace
 (`library-gatherer-v2.*`). The retired v1 Library Gatherer's enablement
 and approvals were adopted once onto this port, and its listed settings
@@ -124,7 +124,7 @@ confirms with the declared verb label).
 
 ## Use it
 
-1. Settings → Extensions → **Library Gatherer v2** → enable.
+1. Settings → Extensions → **Library Gatherer** → enable.
 2. Approve the declared permissions.
 3. Open the Tools card (Gather) or run Preview Library Gather
    (palette) with source grants, then Gather Library with a

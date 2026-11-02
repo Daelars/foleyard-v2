@@ -1,7 +1,7 @@
 # Drop Rules v2
 
 Port of the Drop Rules tool onto the v2 extension engine (D6, issue
-#181). Displayed as **Drop Rules v2**. Bundled internal port, disabled
+#181). Displayed as **Drop Rules**. Bundled internal port, disabled
 by default, explicit enable/disable, own settings namespace
 (`drop-rules-v2.*`). The retired v1 Drop Rules' enablement and approvals
 were adopted once onto this port, and its listed settings were copied
@@ -132,7 +132,7 @@ written.
 
 ## Use it
 
-1. Settings → Extensions → **Drop Rules v2** → enable.
+1. Settings → Extensions → **Drop Rules** → enable.
 2. Approve the declared permissions (including `files:delete`, which
    Delete copy needs).
 3. Drop sounds onto the Library drop zone and pick Preview/Apply, or

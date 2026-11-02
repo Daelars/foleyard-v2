@@ -90,7 +90,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Bundled extensions (retired v1 shape) | `extensions` | historical |
 | Extension authoring (v2 API) | `extensions-v2` | current |
 | Extension v1 retirement | `extensions-v2-migration` | current |
-| Make Pack v2 walkthrough | `extensions-v2-make-pack` | current |
+| Make Pack walkthrough | `extensions-v2-make-pack` | current |
 | Extension v2 troubleshooting | `extensions-v2-troubleshooting` | current |
 | Commands | `commands` | current |
 | Events | `events` | current |

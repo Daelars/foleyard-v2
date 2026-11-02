@@ -1,7 +1,7 @@
 # Folder Janitor v2
 
 Port of the Folder Janitor tool onto the v2 extension engine (J4, issue
-#179). Displayed as **Folder Janitor v2**. Bundled internal port,
+#179). Displayed as **Folder Janitor**. Bundled internal port,
 disabled by default, explicit enable/disable, own settings namespace
 (`folder-janitor-v2.*`). The retired v1 Folder Janitor's enablement and
 approvals were adopted once onto this port, and its listed settings
@@ -134,7 +134,7 @@ time); and silent v1→v2 settings migration.
 
 ## Use it
 
-1. Settings → Extensions → **Folder Janitor v2** → enable.
+1. Settings → Extensions → **Folder Janitor** → enable.
 2. Approve the declared permissions.
 3. Open the report from the Tools card (Scan & clean), Scan Library
    (palette), or Scan Folder (folder menu); review the

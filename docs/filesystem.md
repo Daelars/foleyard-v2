@@ -63,7 +63,7 @@ directory, or the root itself) and requires `files:delete`; Drop Rules'
 undo uses it to delete a drop's copy. The B12 manifest-sidecar class is
 fixed by construction (the manifest travels as an in-memory archive
 entry, never a predictable dot-tmp file), and the fix is pinned by the
-Make Pack v2 integration suite instead of an expected-failure entry.
+Make Pack integration suite instead of an expected-failure entry.
 
 ## Contracts
 

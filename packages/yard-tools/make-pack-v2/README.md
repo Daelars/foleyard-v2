@@ -1,7 +1,7 @@
 # Make Pack v2
 
 Reference extension for the v2 extension engine (R8, issue #171).
-Displayed as **Make Pack v2**. Bundled internal example, disabled by
+Displayed as **Make Pack**. Bundled internal example, disabled by
 default, explicit enable/disable, own settings namespace
 (`make-pack-v2.*`). The retired v1 Make Pack's enablement and approvals
 were adopted once onto this port, and its listed settings
@@ -133,9 +133,9 @@ from its declared default).
 
 ## Use it
 
-1. Settings → Extensions → **Make Pack v2** → enable.
+1. Settings → Extensions → **Make Pack** → enable.
 2. Approve all declared permissions (the Approve button).
-3. Pick sounds (or open the Shelf), then Pack v2… from the row menu,
+3. Pick sounds (or open the Shelf), then Make Pack from the row menu,
    bulk bar, palette, or the Shelf header.
 4. Preview → Choose destination → Pack. Cancel anytime; watch the
    result counts and Open destination on desktop.

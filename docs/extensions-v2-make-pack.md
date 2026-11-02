@@ -1,4 +1,4 @@
-# Make Pack v2 walkthrough
+# Make Pack walkthrough
 
 > Feature status: internal (bundled example, disabled by default)
 > Contract: internal, API version 2
@@ -9,7 +9,7 @@
 
 Walks the reference extension end to end: enable, approve, pick a
 source, preview, choose a destination, run as a job, and read the
-result. Make Pack v2 turns selected sounds, Sound Shelf items, or
+result. Make Pack turns selected sounds, Sound Shelf items, or
 recently previewed sounds into a folder or ZIP pack through the v2
 engine only. The retired v1 Make Pack no longer runs.
 
@@ -34,14 +34,14 @@ engine only. The retired v1 Make Pack no longer runs.
 
 - Dev or desktop checkout with a scanned Library (see
   `docs/quickstart.md` for the scan loop).
-- Make Pack v2 enabled and approved (see
+- Make Pack enabled and approved (see
   `docs/extensions-v2-migration.md` for the exact calls).
 
 ### Run it from the UI
 
 1. Pick sounds in the Library, open the Sound Shelf, or preview a
    few tracks so recent history exists.
-2. Choose Pack v2 from the row menu, bulk bar, palette, or Shelf
+2. Choose Make Pack from the row menu, bulk bar, palette, or Shelf
    header. The dialog shows sources, names, output format,
    destination, conflicts, missing sources, and the manifest choice.
 3. Choose a destination with the folder picker (desktop) to mint a
@@ -70,7 +70,7 @@ progress and cancellation.
 
 ### The Packs shelf
 
-Make Pack v2 contributes `make-pack-v2.shelf-packs` to the V8 sidebar
+Make Pack contributes `make-pack-v2.shelf-packs` to the V8 sidebar
 shelf (`shelf` contribution, list command
 `make-pack-v2.list-shelf`).
 

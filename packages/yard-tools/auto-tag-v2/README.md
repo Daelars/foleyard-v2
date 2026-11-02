@@ -1,7 +1,7 @@
 # Auto Tag v2
 
 Deterministic filename-rule tagging on the v2 extension engine (issue
-#190). Displayed as **Auto Tag v2**. Bundled internal port, disabled
+#190). Displayed as **Auto Tag**. Bundled internal port, disabled
 by default, explicit enable/disable, no settings of its own (on/off is
 the extension enabled flag), no auto-migration from anything. There is
 no v1 auto-tag; the filename rules first appeared as the throwaway
@@ -70,7 +70,7 @@ semantic with its confidence.
 
 ## Use it
 
-1. Settings → Extensions → **Auto Tag v2** → enable.
+1. Settings → Extensions → **Auto Tag** → enable.
 2. Approve the declared permissions.
 3. Run Preview auto-tag from the palette, then Auto-tag files — or
    just scan: every finished scan hands its arrivals to tag-files as

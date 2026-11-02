@@ -4,13 +4,18 @@ import { useEffect, useState } from "react";
 
 import { Waveform } from "@/components/ui/waveform";
 
-import { computeAndCachePeaks } from "@/lib/client-waveform";
+import { computeServerPeaks } from "@/lib/client-waveform";
 
+/**
+ * Row artwork peaks. Reads the server's generated peaks (`/api/waveform`)
+ * instead of streaming the audio file through the renderer, so a list of
+ * thousand-long files transfers a few kilobytes per row and never decodes
+ * audio in the browser. The dossier and the deck keep browser decoding.
+ */
 export function RowWaveform({
   fileId,
   sourceVersion,
   active,
-  sizeBytes,
   barColor,
   height = 34,
   barRadius = 999,
@@ -18,7 +23,6 @@ export function RowWaveform({
   fileId: string;
   sourceVersion: string;
   active: boolean;
-  sizeBytes?: number | null;
   /** Row artwork draws its bars in the tile's ink instead of white. */
   barColor?: string;
   height?: number;
@@ -28,11 +32,13 @@ export function RowWaveform({
 
   useEffect(() => {
     const controller = new AbortController();
-    computeAndCachePeaks(fileId, sourceVersion, controller.signal, { sizeBytes }).then((next) => {
-      if (!controller.signal.aborted) setPeaks(next);
-    }).catch(() => {});
+    computeServerPeaks(fileId, sourceVersion, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setPeaks(next);
+      })
+      .catch(() => {});
     return () => controller.abort();
-  }, [fileId, sourceVersion, sizeBytes]);
+  }, [fileId, sourceVersion]);
 
   return (
     <Waveform

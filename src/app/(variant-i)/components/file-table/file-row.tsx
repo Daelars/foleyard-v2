@@ -191,7 +191,6 @@ export const V3FileRow = memo(function V3FileRow({
             fileId={file.id}
             sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
             active={isSelected}
-            sizeBytes={file.fileSize}
             barColor={tone.ink}
             height={26}
             barRadius={1}

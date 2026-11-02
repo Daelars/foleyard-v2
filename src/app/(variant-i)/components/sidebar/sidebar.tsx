@@ -74,10 +74,8 @@ function clampWidth(value: number): number {
   return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
 }
 
-/** Counts stop growing at four digits; the badge is a hint, not a total. */
-function cap(count: number): string {
-  return count > 999 ? "999+" : String(count);
-}
+// The badge is the real count. It used to cap at "999+" while the library
+// header showed the full population, so the same library read as two numbers.
 
 /** Each bundled tool's catalog glyph; the extension draws it in the row. */
 function extensionGlyph(extensionId: string) {
@@ -150,7 +148,7 @@ function PlaceRow({
             <span className="v8sb-pip" aria-hidden />
           </span>
         ) : typeof count === "number" ? (
-          <span className="v8sb-count">{cap(count)}</span>
+          <span className="v8sb-count">{count}</span>
         ) : null}
       </button>
     </li>
@@ -277,7 +275,7 @@ function ExtensionRow({
           <span className="v8sb-badge">
             {running ? <span className="v8sb-pip" role="img" aria-label="Running" /> : null}
             {typeof count === "number" && count > 0 ? (
-              <span className="v8sb-count">{cap(count)}</span>
+              <span className="v8sb-count">{count}</span>
             ) : null}
           </span>
         </button>
@@ -363,7 +361,7 @@ function GroupRow({
           <span className="v8sb-name">{label}</span>
           <span className="v8sb-badge">
             {running ? <span className="v8sb-pip" role="img" aria-label="Running" /> : null}
-            {count > 0 ? <span className="v8sb-count">{cap(count)}</span> : null}
+            {count > 0 ? <span className="v8sb-count">{count}</span> : null}
           </span>
           <ChevronDown className="v8sb-chev" data-open={open} aria-hidden />
         </button>

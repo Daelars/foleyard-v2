@@ -31,7 +31,8 @@ export function V3LibraryHeader({
   actions,
 }: {
   title: string;
-  count: number;
+  /** Null when the scope's population is unknown (a failed first load). */
+  count: number | null;
   query: string;
   onSearchCommit: (value: string) => void;
   searchInputRef?: Ref<HTMLInputElement>;
@@ -45,9 +46,11 @@ export function V3LibraryHeader({
     <header className="v8lh">
       <div className="v8lh-title">
         <h2>{title}</h2>
-        <span className="v8lh-count font-mono">
-          {count} {count === 1 ? "file" : "files"}
-        </span>
+        {count === null ? null : (
+          <span className="v8lh-count font-mono">
+            {count} {count === 1 ? "file" : "files"}
+          </span>
+        )}
       </div>
 
       <div className="v8lh-tools">

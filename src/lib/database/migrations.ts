@@ -68,7 +68,7 @@ function backfillLibraryRoots(sqlite: Database.Database) {
   apply();
 }
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export type DatabaseVersionInfo = {
   state: "ready" | "not-initialized" | "unavailable";
@@ -191,6 +191,32 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
       FOREIGN KEY (file_id) REFERENCES files(id),
       FOREIGN KEY (collection_id) REFERENCES collections(id)
     );
+
+    CREATE TABLE IF NOT EXISTS file_analysis (
+      file_id TEXT PRIMARY KEY,
+      source_size INTEGER NOT NULL,
+      source_mtime_ms INTEGER NOT NULL,
+      analyzer_version INTEGER NOT NULL,
+      sample_peak_db REAL,
+      true_peak_db REAL,
+      integrated_lufs REAL,
+      duration_seconds REAL NOT NULL,
+      analyzed_at TEXT NOT NULL,
+      FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS file_regions (
+      id TEXT PRIMARY KEY,
+      file_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      start_seconds REAL NOT NULL,
+      end_seconds REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (start_seconds >= 0),
+      CHECK (end_seconds > start_seconds),
+      FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
+    );
   `);
 
   ensureColumn(sqlite, "files", "mtime_ms", "mtime_ms INTEGER");
@@ -262,6 +288,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tag_aliases_tag_id ON tag_aliases(tag_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_id ON file_collections(collection_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_file_id ON file_collections(file_id)`);
+  // Regions list by file and start time; the analysis cache is keyed by its
+  // primary key (file_id) and needs no second index.
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_regions_file ON file_regions(file_id, start_seconds)`);
 
   backfillLibraryRoots(sqlite);
 

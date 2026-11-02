@@ -45,6 +45,7 @@ function input(overrides: Partial<PaletteInput> = {}): PaletteInput {
     toggleAutoplay: noop,
     toggleFavoriteCurrent: noop,
     addCurrentToShelf: noop,
+    analyzeCurrentFile: noop,
     playSound: noop,
     moveNext: noop,
     movePrev: noop,

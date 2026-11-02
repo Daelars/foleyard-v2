@@ -114,4 +114,5 @@ No runnable example covers playback; peaks can be inspected via
 - `docs/library.md` — file identity and roots gating every stream
 - `docs/filesystem.md` — readable-path resolution used by both routes
 - `docs/collections.md` — Collection menu and favorites in the player
+- `docs/dossier.md` — measured levels and saved regions over the waveform
 - `docs/search.md` — finding files to preview

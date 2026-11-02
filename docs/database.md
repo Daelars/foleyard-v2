@@ -11,7 +11,7 @@ A single SQLite file (better-sqlite3 + Drizzle) stores the library index,
 organization data, and settings. Schema is created and evolved by hand-rolled
 SQL in `src/lib/database/migrations.ts`; there is no drizzle-kit workflow
 (the config would point at a nonexistent `./foleyard.db`, so it stays
-unwired by design). `CURRENT_SCHEMA_VERSION = 2` with a `schema_migrations`
+unwired by design). `CURRENT_SCHEMA_VERSION = 3` with a `schema_migrations`
 ledger records what was applied.
 
 There is no remote database, no public data SDK, and no external provider.
@@ -38,6 +38,8 @@ Tables in `src/lib/schema.ts` (mirrored by DDL in `migrations.ts`):
 | `tag_aliases` | retired tag names resolving to their surviving tag |
 | `file_embeddings` | per-file model vectors (`file_id`, `model`, `dim`, `vec` blob) for similarity search |
 | `collections` / `file_collections` | regular + smart Collections and membership |
+| `file_analysis` | cached per-file peak/true-peak/LUFS measurement with its source identity |
+| `file_regions` | named in/out regions saved per Audio file |
 | `files_fts` | FTS5 trigram index over `files.filename` (#251), external content kept in sync by triggers |
 
 Connections set `busy_timeout = 5000`, `journal_mode = WAL`,
@@ -57,7 +59,9 @@ have not run before. Migration applies `CREATE TABLE IF NOT EXISTS`
 plus `ensureColumn` backfills (`mtime_ms`, `removed_at`, `last_scanned_at`,
 `directory`, `library_root`, `codec`, `is_smart`, `filter`, `color`), creates
 indexes, backfills `library_root` ownership from configured roots, then
-records version 1 in `schema_migrations`.
+records `CURRENT_SCHEMA_VERSION` in `schema_migrations`. Version 3 adds
+`file_analysis` and `file_regions`; both statements are additive and safe
+to re-run.
 
 Baseline behavior: pre-ledger databases are upgraded in place and baselined
 to `CURRENT_SCHEMA_VERSION` without data loss; version recording is wrapped
@@ -81,7 +85,7 @@ Database paths (`src/lib/database-path.ts`):
 
 ## Contracts
 
-- Internal: `CURRENT_SCHEMA_VERSION = 2`; `schema_migrations(version,
+- Internal: `CURRENT_SCHEMA_VERSION = 3`; `schema_migrations(version,
   applied_at)` ledger; `DatabaseVersionInfo { state, migration,
   appliedVersion? }`.
 - `getDatabaseVersionInfo(sqlite?)` is a read-only probe: with no handle it
@@ -110,6 +114,8 @@ Database paths (`src/lib/database-path.ts`):
 - `src/lib/database/connection.ts` — pragmas, lazy `db`/`sqlite` proxies
 - `src/lib/database/prepared-statements.ts` — bounded statement cache
 - `src/lib/database/filename-search.ts` — FTS5-vs-LIKE filename predicate
+- `src/lib/database/analysis-repository.ts` — cached measurements
+- `src/lib/database/region-repository.ts` — saved regions
 - `src/lib/database/migrations.ts` — DDL, `CURRENT_SCHEMA_VERSION`,
   `getDatabaseVersionInfo`, `initializeDatabaseSchema`
 - `src/lib/database-path.ts` — web/desktop/legacy path resolution
@@ -135,6 +141,7 @@ SELECT version, applied_at FROM schema_migrations ORDER BY version DESC LIMIT 1;
 ## Related documentation
 
 - `docs/settings.md` — what lives in the `settings` table
+- `docs/dossier.md` — measurement cache and saved regions
 - `docs/runtime.md` — how the probe surfaces in `GET /api/runtime`
 - `docs/architecture/application.md` — server adapters over repositories
 - `docs/architecture/desktop.md` — packaged desktop database handling

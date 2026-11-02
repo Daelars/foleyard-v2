@@ -1,89 +1,177 @@
-# Dossier
+# Dossier analysis
 
 > Feature status: shipped
 > Contract: internal
-> Owner: `src/app/(variant-i)/components/dossier/dossier-pane.tsx`
-> Applies to: docs manifest ID (`dossier`); the root workspace (`/`)
+> Owner: `src/lib/audio-analysis/` + `src/app/library/use-file-*.ts`
+> Applies to: docs manifest ID (`dossier`); development checkout when unbuilt
 
 ## What it does
 
-The Dossier is the file detail pane for the selected library row. It opens
-beside the table when selection changes and uses the V8 redesign's v4
-"variant C (Mixed)" layout: a tone sleeve carrying the filename, waveform and
-technical spec, then full-width panels for tags, collection placement,
-similar sounds and file actions.
-
-Every value comes from shipped data. The pane adds no fixture state and no
-second source of truth.
+Supplies the data behind a file Dossier: measured sample peak, true peak
+and EBU R128 integrated loudness, named waveform regions saved per
+Audio file, and a loudness-matched blind A/B comparison of two files.
+The pane UI is a separate surface; these are the backend routes, types
+and renderer hooks it consumes.
 
 ## Responsibilities and boundaries
 
-- Reads file identity and technical fields from `/api/files`: filename, path,
-  format, duration, sample rate, channels, bit depth and size.
-- Reads and edits database tags through the existing file-tag API
-  (`setFileTag`). Adding a tag attaches an existing tag; the pane never
-  creates one and never writes embedded file tags.
-- Shows regular-collection membership as reported by `/api/files`
-  (`collections`), not a client-side guess.
-- Shows similar sounds by invoking the existing
-  `auto-tag-v2.find-similar` command, the same command behind the row menu's
-  Find similar item. The panel is absent when Auto Tag is disabled; an
-  unavailable analysis store renders its reason.
-- Renders file actions from the resolved `file-context-menu` contributions.
-  Removing from the library arms the shared inline confirm
-  (`ConfirmInline`) before the existing removal handler runs.
-- The analysis workbench — peak/LUFS readout, saved regions, gain and blind
-  A/B — is out of scope here. The pane exposes empty-safe `slots` for those
-  sections; see Contracts.
+- Measurements are derived locally from decoded audio. Nothing is read
+  from embedded tags, no provider is contacted, and the audio file is
+  never modified.
+- The measurement cache is a derivative, not a source of truth. A file
+  whose size or modification time changes is remeasured; bumping the
+  analyzer version invalidates every row.
+- Regions belong to one indexed Audio file and are removed with it.
+- Blind A/B is session-only. Nothing is persisted; there is no
+  comparison-history store.
+- Multichannel audio is measured after stereo downmix/upmix. True peak is
+  a 4x oversampled estimate, not a certified broadcast meter.
 
 ## Runtime behavior
 
-`useSelection` already owns the selected file. The workspace mounts the pane
-for a non-null selection; closing it clears the selection. Playback uses the
-existing player ref; waveform peaks use the existing `useWaveformPeaks`
-client hook and render at the pane's width.
+### Measurement
 
-The pane renders on large viewports (`lg` and up). Smaller viewports keep the
-table and the bottom player, which already expose the file.
+`GET /api/analysis?id=<fileId>` resolves the file through the Library
+roots and returns one of:
+
+- `200 { status: "ready", analysis: FileAnalysis }`
+- `202 { status: "pending", analysis: null }` — one background decode
+  was started; poll again.
+- `200 { status: "failed", analysis: null, error }` — decode or measure
+  failed; the failure is not cached as a measurement.
+
+`POST /api/analysis` with `{ fileId, force? }` is the command path. It
+starts a task even when a cached row exists and answers with the same
+envelope. The background queue decodes stereo 48 kHz float PCM with
+FFmpeg, runs `measureLoudness`, re-checks the source identity before
+persisting, and writes `file_analysis`. At most two decodes run at once.
+
+`FileAnalysis` carries `samplePeakDb`, `truePeakDb`, `integratedLufs`,
+`durationSeconds`, `analyzedAt` and `analyzerVersion`. Level fields are
+`null` for digital silence. `durationSeconds` is the decoded duration.
+
+Loudness follows ITU-R BS.1770-4: K-weighting, 400 ms blocks on a 100 ms
+hop, a -70 LUFS absolute gate and a -10 LU relative gate. A 1 kHz sine at
+-20 dBFS peak reads about -20 LUFS. Files shorter than 400 ms are measured
+over their actual duration instead of being padded with silence.
+
+### Regions
+
+`GET /api/regions?fileId=<id>` returns `{ regions }` in start-time order.
+`POST` takes `{ fileId, label?, startSeconds, endSeconds }` and returns
+`{ region }`; `PATCH` takes `{ id, label?, startSeconds?, endSeconds? }`;
+`DELETE` takes `{ id }`. Labels default to `Region` and are capped at 120
+characters. Ranges must be finite, non-negative and strictly increasing;
+invalid input is 400, an unknown region or file is 404.
+
+### Blind A/B
+
+`useBlindCompare(a, b)` randomizes which file lands in slot X or Y,
+computes a gain for each slot from its integrated LUFS against a shared
+target (-16 LUFS), caps the gain by true-peak headroom (-1 dBTP) and a
+±12 dB limit, and reveals the answer after a pick. `reset()` re-randomizes
+and clears the reveal. Unmeasured or silent files stay at unity gain and
+report `matched: false`.
+
+## Hooks
+
+```ts
+const analysis = useFileAnalysis(fileId);
+// { status: "idle" | "loading" | "pending" | "ready" | "failed",
+//   analysis: FileAnalysis | null, error: string | null,
+//   refresh(): void, analyze(): void }
+
+const regions = useFileRegions(fileId);
+// { regions: FileRegion[], loading: boolean, error: string | null,
+//   refresh(): void,
+//   createRegion(input: FileRegionInput): Promise<FileRegion>,
+//   updateRegion(id, patch: FileRegionPatch): Promise<FileRegion>,
+//   deleteRegion(id): Promise<void> }
+
+const blind = useBlindCompare(
+  { fileId, filename, analysis },
+  { fileId: otherId, filename: otherName, analysis: otherAnalysis },
+);
+// { phase: "unavailable" | "ready" | "revealed",
+//   available: boolean, revealed: boolean,
+//   x: BlindCompareSlot | null, y: BlindCompareSlot | null,
+//   pickResult: BlindComparePick | null,
+//   pick(slot: "x" | "y"): void, reset(): void }
+```
+
+`BlindCompareSlot` carries `slot`, `fileId`, `filename`, `analysis`,
+`gainDb`, `matched` and `limited`. The pane must not render `filename`
+before `phase === "revealed"`; that is the blind part.
+
+`useFileRegions` also emits the renderer-local `file-regions:changed`
+event after a successful mutation, so another mounted hook for the same
+file refetches. `useFileAnalysis.analyze()` and the `file:analyze`
+command emit `file-analysis:changed` for the same reason. Both events
+carry `{ fileId, sourceId? }` and are not cross-process.
 
 ## Contracts
 
-Internal `DossierPaneProps` and `DossierSlots` in
-`dossier-pane.tsx`. The analysis branch plugs into three optional slots:
-
-- `slots.levels` — peak and LUFS readout, under the sleeve.
-- `slots.regions` — saved regions list, under the level readout.
-- `slots.compare` — compare / blind A-B section, above similar sounds.
-
-Each slot is a `ReactNode`. Omitting it renders nothing (no empty wrapper and
-no placeholder text), so the pane is complete without the analysis branch.
+- Domain types: `FileAnalysis`, `FileAnalysisState`, `FileRegion`,
+  `FileRegionInput`, `FileRegionPatch` in `@yard-core`.
+- HTTP: `GET/POST /api/analysis`, `GET/POST/PATCH/DELETE /api/regions`.
+- Renderer: `useFileAnalysis`, `useFileRegions`, `useBlindCompare`.
+- Command: built-in palette id `file:analyze` requests a fresh
+  measurement for the current file.
+- Event: `file-regions:changed` and `file-analysis:changed`
+  (renderer-local, internal).
 
 ## Failure behavior and limitations
 
-- Missing metadata fields are omitted from the spec line; nothing is
-  invented.
-- A similar-sounds failure renders the command's reason or a short
-  unavailable line, never a fake match list.
-- Adding a tag only attaches a tag that already exists in the library. There
-  is no embedded-tag writing API by design (`docs/metadata.md`).
-- Collection membership is read-only in the pane. Collections are edited in
-  Organize and Settings, and files are filed from the player.
-- The pane does not currently show Sound Shelf placement; shelf membership is
-  an extension-owned list.
+- A decode failure surfaces as `failed` with the FFmpeg reason; polling
+  stops. A repeated read retries after a 30 s cooldown.
+- Missing records, removed files and paths outside Library roots are 404.
+- The first read of an unmeasured file is always `pending`; there is no
+  synchronous measurement path.
+- Long files need large decoded buffers (stereo float at 48 kHz) and can
+  take tens of seconds of CPU; the queue bounds concurrency, not memory
+  per file.
+- Region ranges are not clamped to the indexed duration; duration may be
+  rounded or unknown, so the pane should clamp its own selection.
+- Blind A/B gains are audition gains, not render settings, and are not
+  written back to the file or the player.
 
 ## Source map (real file paths)
 
-- `src/app/(variant-i)/components/dossier/dossier-pane.tsx` — pane, slots, actions
-- `src/app/(variant-i)/components/dossier/dossier.css` — sleeve and panel styles
-- `src/app/(variant-i)/components/dossier/similar.ts` — find-similar envelope parser
-- `src/app/api/files/route.ts` — file page plus tags and collection membership
-- `src/lib/database/collection-repository.ts` — `getCollectionsForFiles`
-- `src/app/library/use-library-files.ts` — tag attach/detach and removal
-- `src/components/AudioPlayer/use-waveform-peaks.ts` — peak fetching
+- `src/lib/audio-analysis/loudness.ts` — K-weighting, gating, peaks
+- `src/lib/audio-analysis/decode.ts` — FFmpeg float decode
+- `src/lib/audio-analysis/file-analysis.ts` — lazy queue and cache policy
+- `src/lib/database/analysis-repository.ts`, `region-repository.ts` — SQLite
+- `src/lib/schema.ts`, `src/lib/database/migrations.ts` — tables, version 3
+- `src/app/api/analysis/route.ts`, `src/app/api/regions/route.ts` — HTTP
+- `src/lib/dossier/client.ts`, `blind-compare.ts`, `regions.ts` — renderer helpers
+- `src/lib/region-events.ts` — renderer-local regions event
+- `src/lib/dossier/analysis-events.ts` — renderer-local analysis event
+- `src/app/library/use-file-analysis.ts`, `use-file-regions.ts`,
+  `use-blind-compare.ts` — hooks
+- `packages/yard-core/src/domain/analysis.ts` — shared domain types
+- `docs/adr/dossier-analysis.md` — decision record
+
+## Examples
+
+Measure a file and read it back:
+
+```bash
+curl -s '/api/analysis?id=<fileId>'          # 202 pending, then 200 ready
+curl -s '/api/analysis?id=<fileId>'
+```
+
+Create a region:
+
+```bash
+curl -X POST /api/regions \
+  -H 'Content-Type: application/json' \
+  -d '{"fileId":"<fileId>","label":"Attack","startSeconds":0.5,"endSeconds":1.2}'
+```
 
 ## Related documentation
 
-- `docs/library.md` — file records and browsing
-- `docs/metadata.md` — technical metadata and the no-tag-writing rule
-- `docs/playback.md` — waveform peaks and streaming
-- `docs/collections.md` — collections, tags and favorites
+- `docs/events.md` — the renderer-local regions event
+- `docs/playback.md` — waveform surfaces the regions are drawn on
+- `docs/database.md` — schema version 3 and the new tables
+- `docs/commands.md` — the `file:analyze` palette action
+- `docs/architecture/application.md` — routes and hook slices

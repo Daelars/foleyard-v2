@@ -30,6 +30,7 @@ const input: PaletteInput = {
   toggleAutoplay: noop,
   toggleFavoriteCurrent: noop,
   addCurrentToShelf: noop,
+  analyzeCurrentFile: noop,
   playSound: noop,
   moveNext: noop,
   movePrev: noop,

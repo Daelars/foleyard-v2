@@ -70,6 +70,8 @@ import {
   VariantIProvider,
 } from "@/components/variant-i";
 import { SOUND_SHELF_CHANGED_EVENT } from "@/lib/shelf-events";
+import { postFileAnalysis } from "@/lib/dossier/client";
+import { dispatchFileAnalysisChanged } from "@/lib/dossier/analysis-events";
 import { useLibraryFiles } from "../library/use-library-files";
 import { useLibraryOrganization } from "../library/use-library-organization";
 import { useLibraryView } from "../library/use-library-view";
@@ -679,6 +681,26 @@ function AppV3Content() {
     },
     addCurrentToShelf: () => {
       void extUi.handleAddCurrentToShelf();
+    },
+    analyzeCurrentFile: () => {
+      const current = selectionApiRef.current.get();
+      if (!current) return;
+      void postFileAnalysis(current.id, { force: true })
+        .then((state) => {
+          if (state.status === "failed") {
+            toast.error(state.error);
+          } else {
+            dispatchFileAnalysisChanged(current.id);
+            if (state.status === "ready") {
+              toast.success("Levels measured.");
+            } else {
+              toast.message("Measuring levels…");
+            }
+          }
+        })
+        .catch((error: unknown) => {
+          toast.error(error instanceof Error ? error.message : "Analysis failed");
+        });
     },
     playSound: (fileId) => {
       const match = orderedFiles.find((file) => file.id === fileId);

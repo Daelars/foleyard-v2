@@ -90,3 +90,35 @@ export const fileCollections = sqliteTable(
     index('idx_file_collections_file_id').on(table.fileId),
   ],
 );
+
+/** Cached level measurement for one Audio file (Dossier). */
+export const fileAnalysis = sqliteTable('file_analysis', {
+  fileId: text('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  sourceSize: integer('source_size').notNull(),
+  sourceMtimeMs: integer('source_mtime_ms').notNull(),
+  analyzerVersion: integer('analyzer_version').notNull(),
+  samplePeakDb: real('sample_peak_db'),
+  truePeakDb: real('true_peak_db'),
+  integratedLufs: real('integrated_lufs'),
+  durationSeconds: real('duration_seconds').notNull(),
+  analyzedAt: text('analyzed_at').notNull(),
+});
+
+/** Named in/out regions saved per Audio file (Dossier). */
+export const fileRegions = sqliteTable(
+  'file_regions',
+  {
+    id: text('id').primaryKey(),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    startSeconds: real('start_seconds').notNull(),
+    endSeconds: real('end_seconds').notNull(),
+    createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index('idx_file_regions_file').on(table.fileId, table.startSeconds)],
+);

@@ -8,8 +8,9 @@
 ## What it does
 
 Catalogs the notifications the product actually emits: seven desktop IPC
-push events and one renderer-local shelf event. Internal callbacks that
-are not subscriptions are listed separately. UI intents are request/result
+push events and three renderer-local events (shelf changes, saved-region
+changes and fresh-measurement requests). Internal callbacks that are not
+subscriptions are listed separately. UI intents are request/result
 protocol, not events, and there is no generic application event bus.
 
 ## Responsibilities and boundaries
@@ -47,6 +48,8 @@ justifies a separate contract.
 | `desktop:action-error` | desktop | ipc | yes | `message: string` → toast |
 | `desktop:window-state` | desktop | ipc | yes | `DesktopWindowState { isMaximized }` → title bar |
 | `sound-shelf:changed` | renderer | renderer-local | yes (`addEventListener`) | `CustomEvent`, no payload schema/persistence/cross-process |
+| `file-regions:changed` | renderer | renderer-local | yes (`addEventListener`) | `FileRegionsChangedDetail { fileId, sourceId? }`; emitted by `useFileRegions` after a saved-region mutation, ignored by the emitting hook |
+| `file-analysis:changed` | renderer | renderer-local | yes (`addEventListener`) | `FileAnalysisChangedDetail { fileId, sourceId? }`; emitted by `useFileAnalysis.analyze()` and the `file:analyze` command, ignored by the emitting hook |
 
 ### Internal callbacks (not subscribable)
 
@@ -94,6 +97,13 @@ const unsubscribe = getV2Events().subscribe("settings-changed", reread);
 
 - Shelf events do not cross processes and do not persist; a reload loses
   anything not already in the shelf store.
+- Region events do not cross processes and carry no region payload: a
+  subscriber rereads `GET /api/regions`. The emitting hook ignores its own
+  event through `sourceId`, but two hooks for the same file each keep
+  their own copy until the next read.
+- Analysis events carry no measurement payload for the same reason: a
+  subscriber rereads `GET /api/analysis`. They announce a request, not a
+  completed measurement.
 - `desktop:simulate-update` is declared but only registered when
   `!app.isPackaged`, so it is unreachable in packaged builds.
 - Scan callbacks are optional and synchronous to the run; missed polls just
@@ -108,6 +118,8 @@ const unsubscribe = getV2Events().subscribe("settings-changed", reread);
 - `electron/preload.cjs` — IPC listener exposure
 - `src/lib/desktop.ts` — bridge types, late-injection setter trap
 - `src/lib/shelf-events.ts` — `SOUND_SHELF_CHANGED_EVENT`
+- `src/lib/region-events.ts` — `FILE_REGIONS_CHANGED_EVENT`
+- `src/lib/dossier/analysis-events.ts` — `FILE_ANALYSIS_CHANGED_EVENT`
 - `src/lib/scanner/scan-runner.ts` — progress and completion callbacks
 - `src/lib/extensions-v2/jobs.ts` — job transition callback
 
@@ -132,3 +144,4 @@ curl /api/scan   # { running, phase, completed, total, ... } until running=false
 - `docs/runtime.md` — events section of the snapshot
 - `docs/architecture/desktop.md` — IPC channels and handlers
 - `docs/scanning.md` — scan lifecycle behind the progress callback
+- `docs/dossier.md` — the saved-region event and its hook

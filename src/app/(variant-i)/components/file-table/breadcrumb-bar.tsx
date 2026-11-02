@@ -1,9 +1,9 @@
 "use client";
 
 // app-v3 adapter for FileTableBreadcrumbBar: same navigation contract, V8
-// breadcrumb (36px line, round back button, mono crumbs, the current folder
+// breadcrumb (36px line, square back button, mono crumbs, the current folder
 // in full-strength text).
-import { ChevronLeft, ChevronRight, ListMusic } from "lucide-react";
+import { ArrowLeft, ChevronRight, ListMusic } from "lucide-react";
 
 import {
   basename,
@@ -39,7 +39,7 @@ export function V3BreadcrumbBar({
         disabled={atLibrary}
         onClick={onBack}
       >
-        <ChevronLeft aria-hidden />
+        <ArrowLeft aria-hidden />
       </button>
       <nav aria-label="Breadcrumb">
         <span className="v8t-crumb">

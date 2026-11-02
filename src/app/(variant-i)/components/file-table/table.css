@@ -26,13 +26,15 @@
   padding: 0 20px 0 14px;
 }
 
+/* The prototype's `.t3-act`: a 24px square, 4px radius, a 14px stroke-1.7
+   ArrowLeft (`.v8-crumbs .t3-act svg`). */
 .v8t-back {
   display: grid;
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 4px;
   color: var(--fy-text-3);
   transition:
     background-color 120ms ease,
@@ -40,7 +42,7 @@
 }
 
 .v8t-back:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.09);
   color: var(--fy-text-1);
 }
 
@@ -51,6 +53,7 @@
 .v8t-back svg {
   width: 14px;
   height: 14px;
+  stroke-width: 1.7;
 }
 
 .v8t-crumbs nav {

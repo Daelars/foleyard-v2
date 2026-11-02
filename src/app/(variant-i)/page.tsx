@@ -808,6 +808,15 @@ function AppV3Content() {
     onOpenSettings: settingsScan.openSettings,
   };
 
+  // The prototype titles the column with the folder it is in while browsing
+  // (`tableTitle = folders.crumbs.at(-1).label`), and with the scope name when
+  // a search flattens the list. The library root's crumb is "Library".
+  const browsingFolder =
+    (currentView === "all" || currentView === "directory") &&
+    view.browseFolders &&
+    !searchQuery.trim();
+  const browseCrumbLabel = selectedDirectory?.label ?? "Library";
+
   const viewHeading =
     currentView === "favorites"
       ? "Favorites"
@@ -821,8 +830,8 @@ function AppV3Content() {
               ? "Auto tag"
               : currentView === "collection"
                 ? (selectedCollectionName ?? "Library")
-                : currentView === "directory"
-                  ? (selectedDirectory?.label ?? "All files")
+                : browsingFolder
+                  ? browseCrumbLabel
                   : "All files";
 
   const {

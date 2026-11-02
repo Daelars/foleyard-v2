@@ -1235,8 +1235,9 @@ function AppV3Content() {
           {/* The stage lives inside the workspace column, the way the
               prototype's `.v6t-stage` sits inside `.fy-shell`, so it centres on
               the column at any sidebar width without knowing it. Both pills
-              share the slot; the bulk pill replaces the card. */}
-          {selectedIds.length > 1 ? (
+              share the slot; the bulk pill replaces the card. First run hides
+              the stage entirely, as the prototype's `firstRun` does. */}
+          {!settingsScan.showOnboarding && selectedIds.length > 1 ? (
             <V3SelectionBulkBar
               count={selectedIds.length}
               tags={org.tags}
@@ -1269,6 +1270,7 @@ function AppV3Content() {
             </V3SelectionBulkBar>
           ) : null}
 
+          {settingsScan.showOnboarding ? null : (
           <div className={selectedIds.length > 1 ? "hidden" : undefined}>
             {/* The player slot. The bulk pill replaces the card inside this stage. */}
             <div className="v8p-stage">
@@ -1315,6 +1317,7 @@ function AppV3Content() {
               />
             </div>
           </div>
+          )}
 
           {/* The toast host shares the stage's axis: mounted in the column, it
               spans the column, so one line sits over the pill it belongs to. */}

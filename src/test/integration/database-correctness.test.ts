@@ -56,6 +56,8 @@ vi.mock("@/lib/db", () => ({
   updateTagColor: (id: string, color: string | null) =>
     state.tags!.updateTagColor(id, color),
   getAllCollections: () => state.collections!.getAllCollections(),
+  getCollectionsForFiles: (ids: string[]) =>
+    state.collections!.getCollectionsForFiles(ids),
   collectionExists: (id: string) => state.collections!.collectionExists(id),
   collectionNameExists: (name: string, exceptId?: string) =>
     state.collections!.collectionNameExists(name, exceptId),
@@ -483,6 +485,23 @@ describe("database correctness", () => {
       url: `http://localhost/api/files?collectionId=${state.collections!.getAllCollections()[0].id}&tagId=${tagId}`,
     });
     expect(filtered.status).toBe(200);
+
+    // A page carries each file's regular-collection membership so the detail
+    // pane can show placement without one request per row.
+    const withPlacement = await callRoute<{
+      files: Array<{
+        id: string;
+        collections: Array<{ id: string; name: string }>;
+      }>;
+    }>(getFilesRoute, { method: "GET", url: "http://localhost/api/files" });
+    expect(
+      withPlacement.body.files.find((file) => file.id === listed[0].id)
+        ?.collections,
+    ).toEqual([{ id: state.collections!.getAllCollections()[0].id, name: "Session" }]);
+    expect(
+      withPlacement.body.files.find((file) => file.id !== listed[0].id)
+        ?.collections,
+    ).toEqual([]);
 
     // The single-record lookups behind the routes: missing ids and paths are
     // null rather than throws, and path batches partition the same way pages do.

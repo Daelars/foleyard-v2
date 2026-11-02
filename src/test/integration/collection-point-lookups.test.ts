@@ -73,6 +73,29 @@ describe("collection point lookups", () => {
     expect(listed?.fileCount).toBe(fetched?.fileCount);
   });
 
+  it("groups collection membership by file for a page of rows", () => {
+    const kick = files.getFileByPath("/lib/kick.wav")!;
+    const snare = files.getFileByPath("/lib/snare.wav")!;
+    const impacts = collections.createCollection("Impacts");
+    const tails = collections.createCollection("Tails");
+    collections.attachFileToCollection(kick.id, impacts);
+    collections.attachFileToCollection(kick.id, tails);
+    collections.attachFileToCollection(snare.id, tails);
+
+    const byFile = collections.getCollectionsForFiles([
+      kick.id,
+      snare.id,
+      "unfiled",
+    ]);
+    expect(byFile.get(kick.id)).toEqual([
+      { id: impacts, name: "Impacts" },
+      { id: tails, name: "Tails" },
+    ]);
+    expect(byFile.get(snare.id)).toEqual([{ id: tails, name: "Tails" }]);
+    expect(byFile.has("unfiled")).toBe(false);
+    expect(collections.getCollectionsForFiles([]).size).toBe(0);
+  });
+
   it("rejects duplicate names at the storage layer", () => {
     collections.createCollection("Impacts");
     expect(() => collections.createCollection("Impacts")).toThrowError(

@@ -1,4 +1,4 @@
-import { and, asc, count, eq, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { v4 as uuid } from "uuid";
 
@@ -185,6 +185,44 @@ export class SqliteCollectionRepository implements CollectionRepository {
     this.db.delete(schema.collections).where(eq(schema.collections.id, collectionId)).run();
   }
 
+  /**
+   * Regular-collection membership for one page of files, keyed by file id.
+   * One indexed join for the whole page; a file with no membership is absent
+   * from the map rather than stored as an empty entry.
+   */
+  getCollectionsForFiles(
+    fileIds: string[],
+  ): Map<string, Array<{ id: string; name: string }>> {
+    const byFile = new Map<string, Array<{ id: string; name: string }>>();
+    if (fileIds.length === 0) {
+      return byFile;
+    }
+    const rows = this.db
+      .select({
+        fileId: schema.fileCollections.fileId,
+        id: schema.collections.id,
+        name: schema.collections.name,
+      })
+      .from(schema.fileCollections)
+      .innerJoin(
+        schema.collections,
+        eq(schema.collections.id, schema.fileCollections.collectionId),
+      )
+      .where(inArray(schema.fileCollections.fileId, fileIds))
+      .orderBy(asc(schema.collections.name))
+      .all();
+    for (const row of rows) {
+      const list = byFile.get(row.fileId);
+      const entry = { id: row.id, name: row.name };
+      if (list) {
+        list.push(entry);
+      } else {
+        byFile.set(row.fileId, [entry]);
+      }
+    }
+    return byFile;
+  }
+
   attachFileToCollection(fileId: string, collectionId: string): void {
     this.db.insert(schema.fileCollections)
       .values({ fileId, collectionId })
@@ -260,6 +298,7 @@ export const renameCollection = (id: string, name: string) => getCollectionRepo(
 export const updateCollectionColor = (id: string, color: string | null) => getCollectionRepo().updateCollectionColor(id, color);
 export const updateCollectionFilter = (id: string, filter: string) => getCollectionRepo().updateCollectionFilter(id, filter);
 export const deleteCollection = (collectionId: string) => getCollectionRepo().deleteCollection(collectionId);
+export const getCollectionsForFiles = (fileIds: string[]) => getCollectionRepo().getCollectionsForFiles(fileIds);
 export const attachFileToCollection = (fileId: string, collectionId: string) => getCollectionRepo().attachFileToCollection(fileId, collectionId);
 export const detachFileFromCollection = (fileId: string, collectionId: string) => getCollectionRepo().detachFileFromCollection(fileId, collectionId);
 export const convertToRegularCollection = (collectionId: string) => getCollectionRepo().convertToRegularCollection(collectionId);

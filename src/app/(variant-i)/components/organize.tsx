@@ -113,18 +113,27 @@ function Dot({
   label,
   onClick,
 }: {
-  color: string;
+  color: string | null;
   label?: string;
   onClick?: () => void;
 }) {
+  const style = color ? { background: color } : undefined;
   if (!onClick) {
-    return <span aria-hidden className="v8o-dot" style={{ background: color }} />;
+    return (
+      <span
+        aria-hidden
+        className="v8o-dot"
+        data-empty={color ? undefined : "true"}
+        style={style}
+      />
+    );
   }
   return (
     <button
       type="button"
       className="v8o-dot"
-      style={{ background: color }}
+      data-empty={color ? undefined : "true"}
+      style={style}
       aria-label={label}
       title="Colour"
       onClick={onClick}
@@ -167,8 +176,8 @@ function OrgRow({
   lead: ReactNode;
   name: ReactNode;
   meta?: ReactNode;
-  count?: number;
-  acts?: ReactNode;
+  count: number;
+  acts: ReactNode;
   tail?: ReactNode;
 }) {
   return (
@@ -176,13 +185,11 @@ function OrgRow({
       {lead}
       <span className="v8o-name">{name}</span>
       {meta ? <span className="v8o-meta">{meta}</span> : null}
-      {tail !== undefined ? (
-        <span className="v8o-tail">{tail}</span>
-      ) : (
-        <span className="v8o-slot">
-          <span className="v8o-count mono">{count ?? 0}</span>
+      {tail ?? (
+        <>
+          <span className="v8o-count mono">{count}</span>
           <span className="v8o-acts">{acts}</span>
-        </span>
+        </>
       )}
     </li>
   );
@@ -418,7 +425,7 @@ export function V3OrganizeView({
                           done();
                         }}
                       />
-                    ) : mode === "rename" ? null : undefined
+                    ) : null
                   }
                 />
               );
@@ -542,7 +549,7 @@ export function V3OrganizeView({
                           done();
                         }}
                       />
-                    ) : mode === "rename" || mode === "filter" ? null : undefined
+                    ) : null
                   }
                 />
               );

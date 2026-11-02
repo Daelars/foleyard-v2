@@ -56,6 +56,54 @@ export function baseName(path: string): string {
 }
 
 /**
+ * Parent folder of a file path (forward or back slashes). Used by the
+ * shelf to report the destination folder a gather actually wrote into;
+ * a path with no parent returns an empty string.
+ */
+export function parentPath(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  if (slash < 0) return "";
+  return slash === 0 ? trimmed.slice(0, 1) : trimmed.slice(0, slash);
+}
+
+/**
+ * Clip a display string to a shelf contract bound, keeping the tail so a
+ * long path still ends with its useful folder name. `maxLength` includes
+ * the leading ellipsis.
+ */
+export function clippedText(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  if (maxLength <= 1) return value.slice(0, Math.max(0, maxLength));
+  return `…${value.slice(value.length - (maxLength - 1))}`;
+}
+
+/** Human-readable byte size for shelf detail lines. */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  const rounded =
+    unit === 0 || value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  return `${rounded} ${units[unit]}`;
+}
+
+/** Stable, short shelf row id for a source folder path (FNV-1a). */
+export function sourceRowId(path: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < path.length; index += 1) {
+    hash ^= path.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `source-${(hash >>> 0).toString(36)}`;
+}
+
+/**
  * The flat output name for a gathered file. `preserveFolderNames`
  * prefixes the source folder name (v2 gathers into one flat destination
  * folder — the copy op forbids path separators — so grouping shows up

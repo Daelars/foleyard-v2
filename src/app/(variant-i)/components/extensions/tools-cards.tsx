@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
 
 import {
   validateV2SettingValue,
@@ -9,18 +8,11 @@ import {
 } from "@yard-core";
 import {
   Button,
+  ConfirmInline,
   Dialog,
-  DialogDescription,
-  DialogDivider,
-  DialogTitle,
-  Field,
-  Select,
-  SettingRow,
   StatusBadge,
-  Switch,
   ToolCard,
 } from "@/components/variant-i";
-import { cn } from "@/lib/utils";
 import { V2_RUN_LABELS } from "@/components/extensions-v2/run-labels";
 import { useV2ExtensionEntries } from "@/components/extensions-v2/use-v2-extension-entries";
 import type { V2ExtensionSettingsEntry, V2SettingRow } from "@/components/extensions-v2/settings";
@@ -29,6 +21,8 @@ import {
   pollV2JobUntilSettled,
   requestV2JobCancel,
 } from "@/lib/extensions-v2/job-client";
+
+import "../flows.css";
 
 /**
  * v2 extension cards for the Tools grid, rendered with the library
@@ -118,7 +112,9 @@ export function V3ToolsCards({
   );
 }
 
-function V3ExtensionDetailsDialog({
+const DETAILS_TITLE_ID = "v3-extension-details-title";
+
+export function V3ExtensionDetailsDialog({
   entry,
   onOpenChange,
   onUpdateSetting,
@@ -133,129 +129,150 @@ function V3ExtensionDetailsDialog({
   onApprove: (permissions: string[]) => void;
   onRun?: { label: string; run: () => void };
 }) {
-  const denied =
-    entry?.declaredPermissions.filter(
-      (permission) => !entry.effectivePermissions.includes(permission),
-    ) ?? [];
   return (
-    <Dialog open={entry !== null} onClose={() => onOpenChange(false)} maxWidth="max-w-xl">
-      <DialogTitle>{entry?.name ?? "Extension details"}</DialogTitle>
+    <Dialog
+      open={entry !== null}
+      onClose={() => onOpenChange(false)}
+      labelledBy={DETAILS_TITLE_ID}
+      maxWidth="max-w-[520px]"
+      className="rounded-[14px] border-[color:var(--fy-line-strong)] bg-[color:var(--fy-shell)] p-0 shadow-[0_24px_64px_rgba(0,0,0,0.5)]"
+    >
       {entry ? (
-        <>
-          <DialogDescription>
-            <span className="block">{entry.description}</span>
-            <span className="mt-1 block font-mono text-xs text-zinc-600">
-              Foleyard · v{entry.version} · v2
-            </span>
-          </DialogDescription>
-          <DialogDivider />
-          <div className="vi-scroll max-h-[70vh] space-y-5 overflow-y-auto pr-1 text-sm">
-            {onRun ? (
-              <div className="min-w-0 space-y-2">
-                <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                  Actions
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  <Button tone="secondary" size="sm" onClick={onRun.run} title={`Run: ${onRun.label}`}>
-                    <ArrowUpRight />
-                    {onRun.label}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="min-w-0 space-y-2">
-              <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                Permissions
-              </h3>
-              {entry.declaredPermissions.length ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {entry.declaredPermissions.map((permission) => {
-                    const granted =
-                      entry.effectivePermissions.includes(permission);
-                    return (
-                      <span
-                        key={permission}
-                        className={cn(
-                          "rounded border px-1.5 py-0.5 font-mono text-[10.5px]",
-                          granted
-                            ? "border-emerald-300/25 bg-emerald-300/[0.06] text-emerald-200"
-                            : "border-[color-mix(in_oklab,var(--accent-fill)_45%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_8%,transparent)] text-accent-text",
-                        )}
-                        title={
-                          granted
-                            ? `Permission "${permission}" is granted; the host authorizes each operation.`
-                            : `Permission "${permission}" is declared but not granted; commands needing it stay disabled with a reason.`
-                        }
-                      >
-                        {permission}
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-xs text-zinc-500">No permissions declared.</p>
-              )}
-              {denied.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[11px] text-zinc-500">
-                    {denied.length} declared permission(s) not granted —
-                    affected commands show why they are unavailable instead of
-                    failing.
-                  </p>
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    onClick={() => onApprove(entry.declaredPermissions)}
-                  >
-                    Approve all
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="min-w-0 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                  Settings
-                </h3>
-                <Button
-                  tone="ghost"
-                  size="sm"
-                  onClick={onReset}
-                  title="Reset all settings to declared defaults"
-                >
-                  Reset
-                </Button>
-              </div>
-              {entry.rows.length ? (
-                <div
-                  className={cn(
-                    "space-y-2",
-                    !entry.enabled && "pointer-events-none opacity-50",
-                  )}
-                  aria-disabled={!entry.enabled}
-                >
-                  {entry.rows.map((row) => (
-                    <V3SettingControl
-                      key={row.declaration.id}
-                      extensionId={entry.id}
-                      row={row}
-                      disabled={!entry.enabled}
-                      onUpdate={(settingId, value) =>
-                        onUpdateSetting(settingId, value)
-                      }
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-zinc-500">No settings declared.</p>
-              )}
-            </div>
-          </div>
-        </>
+        <ExtensionDetailsBody
+          key={entry.id}
+          entry={entry}
+          onUpdateSetting={onUpdateSetting}
+          onReset={onReset}
+          onApprove={onApprove}
+          onRun={onRun}
+        />
       ) : null}
     </Dialog>
+  );
+}
+
+function ExtensionDetailsBody({
+  entry,
+  onUpdateSetting,
+  onReset,
+  onApprove,
+  onRun,
+}: {
+  entry: V2ExtensionSettingsEntry;
+  onUpdateSetting: (settingId: string, value: unknown) => void;
+  onReset: () => void;
+  onApprove: (permissions: string[]) => void;
+  onRun?: { label: string; run: () => void };
+}) {
+  const [approving, setApproving] = useState(false);
+  const denied = entry.declaredPermissions.filter(
+    (permission) => !entry.effectivePermissions.includes(permission),
+  );
+
+  return (
+    <div className="v8f">
+      <header className="v8f-head">
+        <h2 id={DETAILS_TITLE_ID}>{entry.name}</h2>
+        <span className="v8f-head-meta">v{entry.version} · v2</span>
+      </header>
+      <div className="vi-scroll v8f-body">
+        <p className="v8f-note">{entry.description}</p>
+
+        {onRun ? (
+          <div className="v8f-sec">
+            <div className="v8f-sec-head">
+              <span>Actions</span>
+            </div>
+            <div>
+              <button
+                type="button"
+                className="v8f-btn"
+                onClick={onRun.run}
+                title={`Run: ${onRun.label}`}
+              >
+                {onRun.label}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="v8f-sec">
+          <div className="v8f-sec-head">
+            <span>Permissions</span>
+            {denied.length > 0 ? (
+              approving ? (
+                <ConfirmInline
+                  verb={`Approve ${denied.length}`}
+                  destructive={false}
+                  onCancel={() => setApproving(false)}
+                  onConfirm={() => {
+                    setApproving(false);
+                    onApprove(entry.declaredPermissions);
+                  }}
+                />
+              ) : (
+                <button type="button" className="v8f-btn" onClick={() => setApproving(true)}>
+                  Approve all
+                </button>
+              )
+            ) : null}
+          </div>
+          {entry.declaredPermissions.length ? (
+            <div className="v8f-perms" aria-label="Permissions">
+              {entry.declaredPermissions.map((permission) => {
+                const granted = entry.effectivePermissions.includes(permission);
+                return (
+                  <span
+                    key={permission}
+                    className="v8f-perm"
+                    data-granted={granted}
+                    title={
+                      granted
+                        ? `Permission "${permission}" is granted; the host authorizes each operation.`
+                        : `Permission "${permission}" is declared but not granted; commands needing it stay disabled with a reason.`
+                    }
+                  >
+                    {permission}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="v8f-note">No permissions declared.</p>
+          )}
+        </div>
+
+        <div className="v8f-sec">
+          <div className="v8f-sec-head">
+            <span>Settings</span>
+            <button
+              type="button"
+              className="v8f-btn"
+              data-tone="ghost"
+              onClick={onReset}
+              title="Reset all settings to declared defaults"
+            >
+              Reset
+            </button>
+          </div>
+          {entry.rows.length ? (
+            <div className="v8f-rows" data-disabled={!entry.enabled}>
+              {entry.rows.map((row) => (
+                <V3SettingControl
+                  key={row.declaration.id}
+                  extensionId={entry.id}
+                  row={row}
+                  disabled={!entry.enabled}
+                  onUpdate={(settingId, value) => onUpdateSetting(settingId, value)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="v8f-note">No settings declared.</p>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -327,45 +344,53 @@ export function V3SettingControl({
   const { draft, setDraft, error, commit, choose, toggle } = useV2SettingDraft(row, onUpdate);
 
   return (
-    <SettingRow
-      title={declaration.label}
-      description={
-        <>
-          {declaration.description ? (
-            <span className="block">{declaration.description}</span>
-          ) : null}
-          <span className="mt-0.5 block font-mono text-[10px] text-zinc-600">
-            Default: {String(declaration.defaultValue ?? "—")}
+    <div className="v8f-row">
+      <span className="v8f-row-text">
+        <span className="v8f-row-label">{declaration.label}</span>
+        {declaration.description ? (
+          <span className="v8f-row-desc">{declaration.description}</span>
+        ) : null}
+        <span className="v8f-row-default">
+          Default: {String(declaration.defaultValue ?? "—")}
+        </span>
+        {error ? (
+          <span role="alert" className="v8f-row-error">
+            {error}
           </span>
-          {error ? (
-            <span role="alert" className="mt-1 block text-xs text-accent-text">
-              {error}
-            </span>
-          ) : null}
-        </>
-      }
-    >
+        ) : null}
+      </span>
       {declaration.type === "boolean" ? (
-        <div className="flex justify-end">
-          <Switch
-            label={declaration.label}
-            checked={row.value === true}
-            onCheckedChange={toggle}
-          />
-        </div>
+        <button
+          type="button"
+          role="switch"
+          className="v8f-switch"
+          aria-checked={row.value === true}
+          aria-label={declaration.label}
+          disabled={disabled}
+          onClick={() => toggle(row.value !== true)}
+        >
+          <i aria-hidden />
+        </button>
       ) : declaration.type === "enum" ? (
-        <Select
-          label={declaration.label}
-          value={String(row.value ?? declaration.defaultValue ?? "")}
-          onChange={choose}
-          options={(declaration.options ?? []).map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-        />
-      ) : (
-        <Field
+        <select
           id={inputId}
+          aria-label={declaration.label}
+          className="v8f-select"
+          disabled={disabled}
+          value={String(row.value ?? declaration.defaultValue ?? "")}
+          onChange={(event) => choose(event.target.value)}
+        >
+          {(declaration.options ?? []).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input
+          id={inputId}
+          aria-label={declaration.label}
+          className="v8f-input mono"
           disabled={disabled}
           type={declaration.type === "number" ? "number" : "text"}
           value={draft}
@@ -379,7 +404,7 @@ export function V3SettingControl({
           }}
         />
       )}
-    </SettingRow>
+    </div>
   );
 }
 

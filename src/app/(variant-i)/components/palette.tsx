@@ -1,27 +1,17 @@
 "use client";
 
-// app-v3 adapter for CommandPalette: same props, real palette entries,
-// I command panel treatment with section headers and shortcut footer.
+// app-v3 adapter for CommandPalette, drawn in V8 (flows.css): one search
+// row, then plain command rows with the bound key on the right. The same
+// entries, cursor, hover and selection behavior as before.
 import { useEffect, useRef, type RefObject } from "react";
-import { AudioLines, FileMusic, Library, Play, Search, Sparkles } from "lucide-react";
+import { Search } from "lucide-react";
 
-import {
-  CommandFooter,
-  CommandPanel,
-  CommandRow,
-  CommandSection,
-  Kbd,
-} from "@/components/variant-i";
+import type { PaletteEntry } from "@/components/CommandPalette/command-palette";
 
-import type { PaletteEntry, PaletteSection } from "@/components/CommandPalette/command-palette";
+import "./palette.css";
 
-const SECTION_ICONS: Record<PaletteSection, React.ReactNode> = {
-  view: <Library />,
-  transport: <Play />,
-  sound: <AudioLines />,
-  tool: <Sparkles />,
-  file: <FileMusic />,
-};
+/** Section names are navigation metadata, not row detail (V8 shows none). */
+const SECTION_HINTS = new Set(["view", "transport", "file", "tool", "sound"]);
 
 export function V3CommandPalette({
   open,
@@ -58,63 +48,64 @@ export function V3CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 p-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-[14vh]"
       onClick={onClose}
     >
-      <div className="w-full max-w-lg" onClick={(event) => event.stopPropagation()}>
-        <CommandPanel>
-          <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4">
-            <Search className="size-4 shrink-0 text-zinc-500" />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder="Type a command or sound…"
-              aria-label="Type a command or sound"
-              aria-controls="command-palette-results"
-              aria-activedescendant={
-                activeIndex >= 0 ? `command-palette-entry-${activeIndex}` : undefined
-              }
-              className="h-12 w-full bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-600"
-            />
-            <Kbd>esc</Kbd>
-          </div>
-          <div
-            id="command-palette-results"
-            role="listbox"
-            aria-label="Command results"
-            className="vi-scroll grid max-h-80 gap-0.5 overflow-y-auto p-1.5"
-          >
-            {entries.length === 0 ? (
-              <p className="px-3 py-6 text-center text-sm text-zinc-500">No matches.</p>
-            ) : (
-              entries.map((entry, index) => {
-                const newSection = index === 0 || entries[index - 1].section !== entry.section;
-                return (
-                  <div key={entry.id}>
-                    {newSection ? <CommandSection>{entry.section}</CommandSection> : null}
-                    <CommandRow
-                      ref={(node) => {
-                        entryRefs.current[index] = node;
-                      }}
-                      id={`command-palette-entry-${index}`}
-                      role="option"
-                      aria-selected={index === activeIndex}
-                      active={index === activeIndex}
-                      hint={entry.hint}
-                      icon={SECTION_ICONS[entry.section]}
-                      onClick={() => onSelectEntry(entry)}
-                      onMouseEnter={() => onHoverEntry(index)}
-                    >
-                      {entry.label}
-                    </CommandRow>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <CommandFooter count={entries.length} />
-        </CommandPanel>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="v8f-pal"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <label className="v8f-pal-search">
+          <Search aria-hidden />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder="Type a command or sound…"
+            aria-label="Type a command or sound"
+            aria-controls="command-palette-results"
+            aria-activedescendant={
+              activeIndex >= 0 ? `command-palette-entry-${activeIndex}` : undefined
+            }
+          />
+        </label>
+        <div
+          id="command-palette-results"
+          role="listbox"
+          aria-label="Command results"
+          className="vi-scroll v8f-pal-list"
+        >
+          {entries.length === 0 ? (
+            <p className="v8f-pal-empty">No matches.</p>
+          ) : (
+            entries.map((entry, index) => (
+              <button
+                key={entry.id}
+                ref={(node) => {
+                  entryRefs.current[index] = node;
+                }}
+                type="button"
+                id={`command-palette-entry-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                data-on={index === activeIndex}
+                className="v8f-pal-row"
+                onClick={() => onSelectEntry(entry)}
+                onMouseEnter={() => onHoverEntry(index)}
+              >
+                <span>{entry.label}</span>
+                {entry.shortcut ? (
+                  <kbd className="v8f-pal-hint">{entry.shortcut}</kbd>
+                ) : entry.hint && !SECTION_HINTS.has(entry.hint) ? (
+                  <span className="v8f-pal-hint">{entry.hint}</span>
+                ) : null}
+              </button>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

@@ -36,4 +36,14 @@ describe("palette extension-view gating", () => {
     expect(ids({ ...BASE, shelfEnabled: true })).not.toContain("view:auto-tag");
     expect(ids({ ...BASE, autoTagEnabled: true })).toContain("view:auto-tag");
   });
+
+  it("carries the bound shortcut for commands that have one", () => {
+    const entries = buildPaletteEntries({
+      ...BASE,
+      hasCurrentFile: true,
+      shortcuts: { "transport:toggle-play": "Space" },
+    });
+    expect(entries.find((entry) => entry.id === "transport:toggle-play")?.shortcut).toBe("Space");
+    expect(entries.find((entry) => entry.id === "view:library")?.shortcut).toBeUndefined();
+  });
 });

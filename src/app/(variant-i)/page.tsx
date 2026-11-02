@@ -53,7 +53,8 @@ import { V3DesktopTitleBar } from "./components/title-bar";
 import { V3ExtensionGrid } from "./components/extensions/extension-grid";
 import { V3FolderJanitorDialog } from "./components/ext-flows/folder-janitor";
 import { V3LibraryGathererDialog } from "./components/ext-flows/library-gatherer";
-import { V3OnboardingDialog } from "./components/onboarding";
+import { V3DropRulesV2PreviewDialog } from "./components/ext-flows/drop-rules-v2";
+import { V3FirstRun } from "./components/onboarding";
 import { V3FileTable } from "./components/file-table/file-table";
 import { V3OrganizeView } from "./components/organize";
 import { V3SettingsDialog } from "./components/settings/settings-dialog";
@@ -384,6 +385,18 @@ function AppV3Content() {
     source: MakePackV2Source;
     fileIds: string[];
   } | null>(null);
+  const [dropPreviewV2, setDropPreviewV2] = useState<string[] | null>(null);
+  const openDropPreviewV2 = useCallback((fileIds: string[]) => {
+    setDropPreviewV2(fileIds);
+  }, []);
+  const dropPreviewFilenames = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const id of dropPreviewV2 ?? []) {
+      const file = orderedFiles.find((candidate) => candidate.id === id);
+      if (file) names[id] = file.filename;
+    }
+    return names;
+  }, [dropPreviewV2, orderedFiles]);
   const [similarV2, setSimilarV2] = useState<null | {
     source: string;
     state: "unavailable" | "empty" | "ready";
@@ -416,6 +429,7 @@ function AppV3Content() {
     {
       onOpenJanitor: extUi.openJanitorLibrary,
       onOpenGather: extUi.openGatherDialog,
+      onOpenDropRulesPreview: openDropPreviewV2,
     },
   );
   const makePackV2Enabled = useMemo(
@@ -852,6 +866,19 @@ function AppV3Content() {
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-transparent">
           <V3DesktopTitleBar />
 
+          {settingsScan.showOnboarding ? (
+            <V3FirstRun
+              scanStatus={settingsScan.scanStatus}
+              onSaveRoot={settingsScan.saveLibraryRoot}
+              onStartScan={settingsScan.startLibraryScan}
+              onComplete={settingsScan.handleCompleteOnboarding}
+              onDone={() => {
+                settingsScan.setShowOnboarding(false);
+                void reloadAfterScan();
+              }}
+            />
+          ) : (
+            <>
           <header className="shrink-0 px-4 pt-4 md:px-5">
             <div className="flex items-center gap-3">
               <Button
@@ -1114,6 +1141,8 @@ function AppV3Content() {
               </div>
             </>
           )}
+            </>
+          )}
         </main>
       </div>
 
@@ -1238,14 +1267,6 @@ function AppV3Content() {
         onRemoveDefaultChange={settingsScan.handleRemoveDefaultChange}
       />
 
-      <V3OnboardingDialog
-        open={settingsScan.showOnboarding}
-        onOpenChange={settingsScan.setShowOnboarding}
-        onSaveRoot={settingsScan.saveLibraryRoot}
-        onStartScan={settingsScan.startLibraryScan}
-        onComplete={settingsScan.handleCompleteOnboarding}
-      />
-
       <V3FolderJanitorDialog
         open={extUi.folderJanitorOpen}
         onOpenChange={extUi.setFolderJanitorOpen}
@@ -1269,6 +1290,15 @@ function AppV3Content() {
         }}
         initialSource={packV2?.source ?? "selection"}
         initialFileIds={packV2?.fileIds ?? []}
+      />
+
+      <V3DropRulesV2PreviewDialog
+        open={dropPreviewV2 !== null}
+        onOpenChange={(open) => {
+          if (!open) setDropPreviewV2(null);
+        }}
+        fileIds={dropPreviewV2 ?? []}
+        filenames={dropPreviewFilenames}
       />
 
       <V3SimilarSoundsDialog

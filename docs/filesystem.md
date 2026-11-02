@@ -56,10 +56,14 @@ temporary paths, and job-owned cleanup removes only the current
 job's resources. The Library Gatherer shelf lists folders from its
 latest real scan and reuses the last destination grant for its Gather
 verb; that grant still expires on restart, so the shelf asks for a
-fresh destination rather than writing without one. The B12 manifest-sidecar class is fixed by
-construction (the manifest travels as an in-memory archive entry,
-never a predictable dot-tmp file), and the fix is pinned by the Make
-Pack v2 integration suite instead of an expected-failure entry.
+fresh destination rather than writing without one. `files.deleteOutput`
+deletes one file the extension wrote into a live destination grant (a
+single name resolved inside the grant root, never a Library file,
+directory, or the root itself) and requires `files:delete`; Drop Rules'
+undo uses it to delete a drop's copy. The B12 manifest-sidecar class is
+fixed by construction (the manifest travels as an in-memory archive
+entry, never a predictable dot-tmp file), and the fix is pinned by the
+Make Pack v2 integration suite instead of an expected-failure entry.
 
 ## Contracts
 

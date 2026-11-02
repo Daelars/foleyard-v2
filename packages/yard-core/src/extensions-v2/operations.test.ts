@@ -277,6 +277,79 @@ describe("v2 file operations and grants", () => {
   });
 });
 
+describe("v2 output deletion", () => {
+  function deletionSetup() {
+    const grants = new V2GrantStore(() => "2026-09-06T00:00:00.000Z");
+    const grant = grants.issue("fixture-greeter", "/grant");
+    const { ports, bytes } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant"],
+      initialText: { "/lib/a.mp3": "audio-a", "/grant/copy.mp3": "copy" },
+    });
+    return { grants, grant, ports, bytes };
+  }
+
+  it("deletes one output file inside a live destination grant", async () => {
+    const { grants, grant, ports, bytes } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({
+        grants,
+        files: ports,
+        library: libraryFake([record("a")]),
+        effectivePermissions: [
+          "library:read",
+          "files:read",
+          "files:copy",
+          "files:write",
+          "files:delete",
+        ],
+      }),
+    );
+    const deleted = await services.files.deleteOutput(grant.grantId, "copy.mp3");
+    expect(deleted.path).toBe("/grant/copy.mp3");
+    expect(bytes.has("/grant/copy.mp3")).toBe(false);
+    // Deletion is not job-owned cleanup: dispose has nothing to report.
+    expect(services.workspace.ownedPaths()).toEqual([]);
+  });
+
+  it("denies deletion without files:delete", async () => {
+    const { grants, grant, ports } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: ports, library: libraryFake([record("a")]) }),
+    );
+    await expect(services.files.deleteOutput(grant.grantId, "copy.mp3")).rejects.toThrowError(
+      /"files:delete"/,
+    );
+  });
+
+  it("rejects paths and files that are not a live grant output", async () => {
+    const { grants, grant, ports } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({
+        grants,
+        files: ports,
+        library: libraryFake([record("a")]),
+        effectivePermissions: [
+          "library:read",
+          "files:read",
+          "files:copy",
+          "files:write",
+          "files:delete",
+        ],
+      }),
+    );
+    await expect(
+      services.files.deleteOutput(grant.grantId, "../outside.mp3"),
+    ).rejects.toThrowError(/single file name/);
+    await expect(
+      services.files.deleteOutput(grant.grantId, "missing.mp3"),
+    ).rejects.toThrowError(/no longer in the destination/);
+    await expect(
+      services.files.deleteOutput("nope", "copy.mp3"),
+    ).rejects.toThrowError(/unknown or was revoked/);
+  });
+});
+
 describe("v2 named selection sources", () => {
   function sources(): V2NamedSelectionSource[] {
     return [

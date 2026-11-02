@@ -105,6 +105,13 @@ repository-resolved match counts. New-pack-style dialog intents stay
 renderer-owned: the tail names an existing command and the sidebar
 routes it to the dialog instead of executing it headless.
 
+Drop Rules v2 is the deletion-shaped reference: `drop-rules-v2.list-shelf`
+reads a bounded recent-drop history from extension state, and its
+destructive `drop-rules-v2.undo-drop` verb deletes the copy through
+`files.deleteOutput` inside the recorded destination grant. Grants are
+process-scoped, so a restart expires that access; the verb then reports
+the typed grant reason and the row stays.
+
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →
 registry → catalog/availability → host → operations → jobs/plans;

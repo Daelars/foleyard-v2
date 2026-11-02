@@ -55,7 +55,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 48 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 50 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -84,6 +84,8 @@ approval; settings namespaces exist only where the port declares settings
 | `drop-rules-v2.apply` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.prepare-drag` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.open-settings` | global | — | | — | yes | `commands` |
+| `drop-rules-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `drop-rules-v2.undo-drop` | global | — | destructive | yes | yes | `commands` |
 | `folder-janitor-v2.scan-library` | global | — | | yes | yes | `commands` |
 | `folder-janitor-v2.scan-folder` | folder | — | | yes | yes | `commands` |
 | `folder-janitor-v2.remove-files` | selection | required | | — | yes | `commands` |
@@ -117,7 +119,9 @@ Shelf list commands (`*.list-shelf`) return a `V2ShelfPage` validated by the
 shelf contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`)
 rather than a command `result` schema. Each list reads its tool's persisted
 state; it does not start a scan. Make Pack's `forget-pack` is the shelf's
-destructive verb and removes only the history record, never files.
+destructive verb and removes only the history record, never files. Drop
+Rules' `drop-rules-v2.undo-drop` deletes one copy the tool made through the
+authorized output-delete op.
 
 ## Runtime behavior
 

@@ -12,20 +12,23 @@ mark sounds as used.
 
 ## Layout
 
-- `src/definition.ts` — v2 definition: id `drop-rules-v2`, four
+- `src/definition.ts` - v2 definition: id `drop-rules-v2`, six
   commands (`.preview`, `.apply`, `.prepare-drag` drop scope;
-  `.open-settings` global), five settings, eight contributions
+  `.open-settings`, `.list-shelf`, `.undo-drop` global), five
+  settings, nine contributions
   (palette ×4, drop-menu ×3, settings ×1). Permissions:
   `library:read`, `files:read`, `files:copy`, `files:write`,
-  `drop:read`, `drop:modify`, `settings:read`. No
+  `files:delete`, `drop:read`, `drop:modify`, `settings:read`. No
   `requiredCapabilities`.
 - `src/policy.ts` — pure rename-pattern expansion (`{name}`,
   `{index}`, `{ext}`, `{format}`, `{date}`, `{time}`), sanitizing,
   in-run unique-name planning, and the `MAX_DROP_FILES` (100) bound.
-- `src/handlers.ts` — preview (immediate, no side effects), apply
+- `src/handlers.ts` - preview (immediate, no side effects), apply
   (review plan in `direct` mode; copy + used report in `apply`/`job`
   modes), prepare-drag (single-file staging), open-settings
-  (immediate settings surface). No v1 imports, no direct filesystem
+  (immediate settings surface), list-shelf (bounded recent-drop
+  history as a `V2ShelfPage`), undo-drop (delete one copy through the
+  authorized output-delete op). No v1 imports, no direct filesystem
   access, no raw staging paths.
 
 ## Run-mode contract
@@ -42,8 +45,15 @@ mark sounds as used.
   drag-out. When no copy or rename is needed it hands back the Library
   path unstaged. Failures never strand files silently: a failed copy
   throws with a reason and stages nothing.
-- **open-settings** — immediate. Returns the five setting IDs so the
+- **open-settings** - immediate. Returns the five setting IDs so the
   settings surface can open.
+- **list-shelf** - immediate. Reads the bounded, persisted recent-drop
+  history (newest first) and returns a `V2ShelfPage`; nothing is
+  written.
+- **undo-drop** - immediate. Deletes the copy one recorded drop made
+  through `files.deleteOutput` while that drop's destination grant is
+  still live, then removes the row. A missing/expired grant or a copy
+  that is already gone fails with a reason and keeps the row.
 
 ## Policies
 
@@ -86,9 +96,44 @@ directories (grant-scoped staging instead), overwriting existing
 destination files, distinguishing unreadable files (no `stat` op —
 absent files report as missing), and silent v1→v2 settings migration.
 
+## Shelf
+
+`drop-rules-v2.shelf-drops` is the V8 sidebar shelf. Its list command is
+`drop-rules-v2.list-shelf`; rows are the copies a completed `apply` made,
+newest first, with the source filename as the label and a `Copied` (same
+name) or `Renamed` (pattern changed the name) status word. Detail lines
+show the output name, the drop time and whether the used report was
+written.
+
+- **Real data, not fake state.** History is written only after a
+  successful `apply`/`job` execution, from the copies that actually
+  landed. A `direct` review plan records nothing. It is bounded to 20
+  entries and stored in this extension's state.
+- **Delete copy.** The single verb is `drop-rules-v2.undo-drop`, declared
+  destructive, so the shared inline confirm asks before it runs. It
+  deletes one file inside the destination grant recorded with the drop;
+  it never touches Library files, directories, or the grant root.
+- **What undo cannot do.** Destination grants are in-memory and expire on
+  restart, and the recorded grant ID is only a reference. Undo therefore
+  works while the drop's grant is live; afterwards the row stays visible
+  and the verb fails with the grant's typed reason. The row is not
+  silently removed. The shared `foleyard-used.json` report is not
+  rewritten either: a collision stops a later report, so deleting it
+  would change another drop's record.
+- **Preview tail.** The tail names the real
+  `drop-rules-v2.preview` command, the same one the Drop Rules preview
+  dialog runs. A shelf tail invokes a command with no input, and preview
+  is `drop` scope, so the host must supply the preview dialog's
+  selection/drop context (as the palette bridge does); a bare execute
+  call denies with the typed drop-context reason.
+- **Drag-out staging is not listed.** `prepare-drag` copies are
+  short-lived staging output that the tool cleans up on its own timer,
+  not user-visible drop results.
+
 ## Use it
 
 1. Settings → Extensions → **Drop Rules v2** → enable.
-2. Approve the declared permissions.
+2. Approve the declared permissions (including `files:delete`, which
+   Delete copy needs).
 3. Drop sounds onto the Library drop zone and pick Preview/Apply, or
    run Prepare Drag from the palette with a staging grant.

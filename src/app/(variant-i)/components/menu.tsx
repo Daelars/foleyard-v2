@@ -9,7 +9,6 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import "./menu.css";
-
 export function V8Menu({
   label,
   className,

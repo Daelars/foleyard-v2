@@ -11,7 +11,7 @@ import { getDirectorySubtitle } from "@/lib/directory-navigation";
 import { fileTableGridClass } from "@/components/FileTable/layout";
 import type { FileTableDirectory } from "@/components/FileTable/types";
 
-import { V8MenuItem } from "./menu";
+import { V8MenuItem } from "../menu";
 
 export const V3DirectoryRow = memo(function V3DirectoryRow({
   dir,

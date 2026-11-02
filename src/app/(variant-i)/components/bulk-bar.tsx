@@ -11,7 +11,7 @@ import { ConfirmInline } from "@/components/variant-i";
 import type { FileTableFileTag } from "@/components/FileTable/types";
 
 import "./bulk-bar.css";
-import { V8Menu, V8MenuItem } from "./file-table/menu";
+import { V8Menu, V8MenuItem } from "./menu";
 
 export function BulkChip({
   icon,

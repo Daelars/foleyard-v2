@@ -23,7 +23,6 @@ import { V3EmptyState } from "./empty-state";
 import { V3FileRow } from "./file-row";
 import { V3RowMenuItems } from "./row-menu";
 import { RowContextMenu, useRowContextMenu } from "../context-menu";
-import { MenuSeparator } from "@/components/variant-i";
 
 export type { FileTableProps } from "@/components/FileTable/types";
 
@@ -337,6 +336,12 @@ export const V3FileTable = memo(function V3FileTable({
                 allTags={allTags}
                 onToggleFileTag={onToggleFileTag}
                 onRemoveFile={onRemoveFile}
+                onClose={rowMenu.closeMenu}
+                onRevealInExplorer={
+                  desktopActions.desktop
+                    ? desktopActions.handleRevealInExplorer
+                    : undefined
+                }
                 resolveV2FileItems={resolveV2FileItems}
                 onV2Command={
                   onV2Command ? (item) => onV2Command(item, target.file) : undefined
@@ -345,10 +350,7 @@ export const V3FileTable = memo(function V3FileTable({
             );
           }
           return (
-            <>
-              <MenuSeparator />
-              <DirectoryScanAction dir={target.dir} onScanFolder={onScanFolder} />
-            </>
+            <DirectoryScanAction dir={target.dir} onScanFolder={onScanFolder} />
           );
         })()}
       </RowContextMenu>
@@ -396,6 +398,8 @@ function V3FileMenu({
   allTags,
   onToggleFileTag,
   onRemoveFile,
+  onClose,
+  onRevealInExplorer,
   resolveV2FileItems,
   onV2Command,
 }: {
@@ -410,6 +414,8 @@ function V3FileMenu({
   allTags?: FileTableProps["allTags"];
   onToggleFileTag?: (fileId: string, tagId: string) => void;
   onRemoveFile?: (file: FileTableProps["files"][number]) => Promise<void>;
+  onClose?: () => void;
+  onRevealInExplorer?: (file: FileTableProps["files"][number]) => void;
   resolveV2FileItems?: (fileId: string) => ReturnType<NonNullable<FileTableProps["resolveV2FileItems"]>>;
   onV2Command?: (item: Parameters<NonNullable<FileTableProps["onV2Command"]>>[0]) => void;
 }) {
@@ -431,6 +437,8 @@ function V3FileMenu({
         allTags={allTags}
         onToggleFileTag={onToggleFileTag}
         onRemoveFile={onRemoveFile}
+        onClose={onClose}
+        onRevealInExplorer={onRevealInExplorer}
         v2Items={resolveV2FileItems?.(file.id) ?? []}
         onV2Command={onV2Command}
       />

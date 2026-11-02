@@ -77,6 +77,7 @@ helpers grouped):
 | `GET/PATCH /api/extensions-v2/extensions*` | v2 enablement + approvals |
 | `POST /api/extensions-v2/grants` | v2 destination-grant bridge |
 | `GET/PUT/POST /api/extensions-v2/settings/*` | v2 settings read/write/reset |
+| `GET /api/extensions-v2/sources/[source]` | file ids a named Make Pack source (`shelf`, `recent`) resolves to; read-only |
 | `GET /api/runtime` | read-only runtime snapshot |
 | `GET /api/docs`, `GET /api/docs/[...id]` | version-matched docs |
 | `desktop/*` (`file`, `grants`, `path`) | main-process helpers (resolve, grants, path checks) |

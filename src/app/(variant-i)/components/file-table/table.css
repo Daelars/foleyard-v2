@@ -523,3 +523,41 @@ button.v8t-art:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* --- Failed load ---------------------------------------------------------- */
+
+/* A failed read is not an empty library: the error keeps the empty state's
+   quiet measure but leads with the problem and a Retry. */
+.v8t-error {
+  max-width: 460px;
+  padding: 44px 12px;
+}
+
+.v8t-error-title {
+  color: var(--fy-text-1);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.v8t-error-hint {
+  margin-top: 4px;
+  color: var(--fy-text-3);
+  font-size: 13px;
+}
+
+.v8t-error button {
+  margin-top: 14px;
+  padding: 3px 12px;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 6px;
+  color: var(--fy-text-1);
+  font-size: 12.5px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.v8t-error button:hover {
+  border-color: var(--fy-text-4);
+  background: rgba(255, 255, 255, 0.06);
+}

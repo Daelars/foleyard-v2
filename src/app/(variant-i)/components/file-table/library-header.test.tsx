@@ -40,6 +40,12 @@ describe("V3LibraryHeader", () => {
     expect(screen.getByText("1 file")).toBeTruthy();
   });
 
+  it("omits the count when the population is unknown", () => {
+    const { container } = renderHeader({ count: null });
+    expect(container.querySelector(".v8lh-count")).toBeNull();
+    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+  });
+
   it("scopes the search field", () => {
     renderHeader();
     const input = screen.getByLabelText("Search sounds");

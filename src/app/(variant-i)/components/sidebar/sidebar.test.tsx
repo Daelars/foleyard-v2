@@ -214,6 +214,13 @@ describe("V3WorkspaceSidebar places", () => {
     expect(props.onSelectOrganize).toHaveBeenCalled();
   });
 
+  it("shows the full library count instead of capping it at 999+", () => {
+    renderSidebar({ libraryCount: 15877 });
+    const row = screen.getByRole("button", { name: "All files, 15877" });
+    expect(row.textContent).toContain("15877");
+    expect(screen.queryByText("999+")).toBeNull();
+  });
+
   it("marks Tags current only while the Tags list is open", () => {
     const { rerender, props } = renderSidebar({
       currentView: "organize",

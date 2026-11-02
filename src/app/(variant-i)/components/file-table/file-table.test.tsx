@@ -111,6 +111,24 @@ describe("V3FileTable V8 surfaces", () => {
     expect(screen.getByLabelText("Row density")).toBeTruthy();
   });
 
+  it("shows a failed load with Retry instead of the empty state", () => {
+    const onRetry = vi.fn();
+    renderTable({
+      files: [],
+      selectedFileId: null,
+      error: "Couldn't load your library",
+      onRetry,
+    });
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Couldn't load your library",
+    );
+    expect(screen.queryByText("Nothing here yet.")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("flips sort from the column head", () => {
     const onFlipSort = vi.fn();
     renderTable({ onFlipSort });

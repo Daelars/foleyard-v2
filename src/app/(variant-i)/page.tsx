@@ -227,6 +227,7 @@ function AppV3Content() {
   const {
     files,
     totalFiles,
+    filesError,
     orderedFiles,
     sortKey,
     sortDir,
@@ -271,6 +272,9 @@ function AppV3Content() {
     () => void loadMoreFiles(),
     [loadMoreFiles],
   );
+  // Retry is an explicit refresh: it must reach the server even though the
+  // query has not changed since the failure.
+  const handleRetryFiles = useCallback(() => void loadFiles(true), [loadFiles]);
 
   const { loadSettingsScan } = settingsScan;
   const { loadOrganization } = org;
@@ -283,7 +287,7 @@ function AppV3Content() {
 
   const reloadAfterScan = useCallback(() => {
     const loaders: Partial<Record<RefetchSlice, () => Promise<unknown>>> = {
-      files: loadFiles,
+      files: () => loadFiles(true),
       collections: org.loadCollections,
     };
     return Promise.all(
@@ -363,7 +367,7 @@ function AppV3Content() {
     const handleSoundShelfChanged = () => {
       void loadSoundShelfCount();
       if (currentViewRef.current === "shelf") {
-        void loadFiles();
+        void loadFiles(true);
       }
     };
 
@@ -865,8 +869,10 @@ function AppV3Content() {
 
   const libraryHeader: LibraryHeaderConfig = {
     title: viewHeading,
-    // The scope's real population from `/api/files`, not the loaded page.
-    count: totalFiles ?? files.length,
+    // The scope's real population from `/api/files`, not the loaded page. A
+    // failed first load has no total and no rows to count, so the line is
+    // absent rather than "0 files" over an empty-looking library.
+    count: totalFiles ?? (filesError ? null : files.length),
     query: searchQuery,
     onSearchCommit: setSearchQuery,
     density,
@@ -1149,6 +1155,8 @@ function AppV3Content() {
                       onToggleFavorite={handleToggleFavorite}
                       searchQuery={debouncedSearchQuery}
                       isLoading={isLoadingFiles}
+                      error={filesError}
+                      onRetry={handleRetryFiles}
                       hasMore={hasMoreFiles}
                       onLoadMore={handleLoadMoreFiles}
                       onClearSearch={() => setSearchQuery("")}

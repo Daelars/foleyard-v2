@@ -40,7 +40,11 @@ so the Dossier can render the selected row without extra requests.
 Removal is soft by default (`removedAt` set); permanent delete unlinks the
 file (see `docs/filesystem.md`) and marks it removed. The
 `use-library-files.ts` hook loads and coordinates the file list on the
-client.
+client: one request per list query (a repeated ask for the same query is a
+no-op, while scan settle and Retry force a refresh), the scope's real total
+for the header, and an inline error with Retry when `/api/files` fails, so a
+failed read never renders as an empty library. The sidebar's All files badge
+reports the same library population as the header, uncapped.
 
 ## Contracts
 

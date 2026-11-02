@@ -33,6 +33,7 @@ import "./table.css";
 import { V3BreadcrumbBar } from "./breadcrumb-bar";
 import { V3DirectoryRow, DirectoryScanAction } from "./directory-row";
 import { V3EmptyState } from "./empty-state";
+import { V3LoadError } from "./error-state";
 import { V3FileRow } from "./file-row";
 import { V3LibraryHeader, type LibraryDensity } from "./library-header";
 import { V3RowMenuItems } from "./row-menu";
@@ -45,7 +46,8 @@ export type { LibraryDensity } from "./library-header";
 /** The library header bar's state, owned by the workspace root. */
 export type LibraryHeaderConfig = {
   title: string;
-  count: number;
+  /** Null when the scope's population is unknown (a failed first load). */
+  count: number | null;
   query: string;
   onSearchCommit: (value: string) => void;
   density: LibraryDensity;
@@ -94,7 +96,14 @@ export const V3FileTable = memo(function V3FileTable({
   sortDir,
   onFlipSort,
   header,
-}: FileTableProps & { header?: LibraryHeaderConfig }) {
+  error,
+  onRetry,
+}: FileTableProps & {
+  header?: LibraryHeaderConfig;
+  /** A failed list load; replaces the empty state with Retry. */
+  error?: string | null;
+  onRetry?: () => void;
+}) {
   const parentRef = useRef<HTMLDivElement>(null);
   const desktopActions = useFileTableDesktopActions(onSelect, selectedIds);
   // The prototype hides the tags column while a file is open in the dossier.
@@ -297,8 +306,13 @@ export const V3FileTable = memo(function V3FileTable({
           </div>
         ) : null}
 
-        {items.length === 0 && !isLoading ? (
-          <V3EmptyState searchQuery={searchQuery} onClearSearch={onClearSearch} />
+        {!isLoading && error ? (
+          <V3LoadError message={error} onRetry={onRetry} />
+        ) : items.length === 0 && !isLoading ? (
+          <V3EmptyState
+            searchQuery={searchQuery}
+            onClearSearch={onClearSearch}
+          />
         ) : (
           <div
             className="v8t-body"

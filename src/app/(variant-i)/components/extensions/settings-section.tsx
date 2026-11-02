@@ -217,7 +217,6 @@ function SettingControlRow({
             className="mono"
             disabled={disabled}
             type="number"
-            min={0}
             value={draft}
             aria-invalid={error !== null}
             onChange={(event) => setDraft(event.target.value)}

@@ -22,12 +22,21 @@ peak waveform generated locally with FFmpeg.
 
 ## Runtime behavior
 
-`AudioPlayer` composes `player.tsx` with `use-audio-element.ts`
-(element lifecycle), `use-audio-playback.ts` (play/pause/seek state),
+`AudioPlayer` composes `player.tsx` (the variant I route adapter) with
+`use-audio-element.ts` (element lifecycle), `use-audio-playback.ts`
+(play/pause/seek state and waveform data),
 `use-transport-queue.ts` + `transport-queue.ts` (queue order),
-`use-waveform-peaks.ts` (peak fetching via `src/lib/client-waveform.ts`),
-`use-volume-preferences.ts`, `volume-control.tsx`, `favorite-button.tsx`,
-and `collection-menu.tsx`.
+`use-waveform-peaks.ts` (peak fetching via `src/lib/client-waveform.ts`)
+and `use-volume-preferences.ts` (persisted volume and mute). The variant I
+player renders that engine as the V8 pill-to-deck: a 56px pill that
+expands into a deck. The deck keeps loop, collection, tag, favourite and
+play on the bar; volume, autoplay, playback speed and queue stepping live
+in one `…` layer. Loop sets `HTMLAudioElement.loop` (an ended track
+restarts instead of advancing the queue) and speed sets
+`HTMLAudioElement.playbackRate`; both are session state in the player,
+passed to the element through `use-audio-playback`'s options. Tag toggling
+and collection filing call the app's existing tag and collection
+callbacks.
 `GET /api/audio?id=…` resolves the record via `getFileById`, confines the
 path with `resolveExistingPathWithinRoots(file.path, getLibraryRoots())`,
 serves `Range` bytes (`parseByteRange`, suffix ranges supported, 206
@@ -74,13 +83,19 @@ must not be read as a playback guarantee for every browser.
   (`Failed to generate waveform`); the player still streams audio.
 - `/api/audio` unconditionally records a recent Make Pack entry on
   success — clients cannot opt out per request.
+- No gain, normalisation or output-device selection: gain would need
+  WebAudio routing and device choice `HTMLMediaElement.setSinkId` plus
+  desktop support. Neither is implemented, so the player omits both rather
+  than showing a control with no effect.
 
 ## Source map (real file paths)
 
-- `src/app/(variant-i)/components/player.tsx`, `use-audio-element.ts`,
+- `src/app/(variant-i)/components/player.tsx`, `player.css` — V8 deck adapter
+- `src/components/AudioPlayer/use-audio-element.ts`,
   `use-audio-playback.ts`, `use-transport-queue.ts`, `transport-queue.ts`,
-  `use-waveform-peaks.ts`, `use-volume-preferences.ts`, `volume-control.tsx`,
-  `favorite-button.tsx`, `collection-menu.tsx`, `types.ts`
+  `use-waveform-peaks.ts`, `use-volume-preferences.ts`, `types.ts`
+- `src/components/variant-i/components/player.tsx` — `Scrubber` and the
+  transport panel primitives the deck uses
 - `src/app/api/audio/route.ts` — Range streaming + recent-recording side effect
 - `src/app/api/waveform/route.ts` — waveform endpoint
 - `src/lib/waveform-cache.ts`, `src/lib/waveform-generator.ts`,

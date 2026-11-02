@@ -1,35 +1,86 @@
 "use client";
 
-// app-v3 adapter for AudioPlayer: identical props/ref contract, real audio
-// via the shipped useAudioPlayback engine, I transport treatment (red disc
-// play button, glow shell, bar scrubber, glass volume slider, collection
-// popup, favorite/autoplay/dismiss).
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FolderOpen, Heart, Repeat, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
-
+// app-v3 adapter for AudioPlayer in the V8 design: the transport is one
+// foldable object whose round accent play never moves. Small is a 56px pill;
+// full opens the same card into a deck with a seekable waveform. The bar keeps
+// the verbs reached for between sounds (loop, collection, tag); volume,
+// autoplay, speed and the queue fold into one `…`.
+//
+// Same props/ref contract and the shipped playback engine as before, so the
+// queue, autoplay, favourites, collections and tags stay real.
 import {
-  Button,
-  IconButton,
-  Menu,
-  MenuItem,
-  MenuSeparator,
-  PlayButton,
-  Scrubber,
-  Slider,
-  TransportPanel,
-} from "@/components/variant-i";
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { CSSProperties, ReactNode } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Ellipsis,
+  FolderPlus,
+  Heart,
+  Pause,
+  Play,
+  Repeat,
+  Search,
+  SkipBack,
+  SkipForward,
+  Tag,
+  X,
+} from "lucide-react";
+
+import { Scrubber } from "@/components/variant-i";
 import { useAudioPlayback } from "@/components/AudioPlayer/use-audio-playback";
 import type {
   AudioPlayerProps,
   AudioPlayerRef,
 } from "@/components/AudioPlayer/types";
 import { formatTime } from "@/lib/format";
-import { cn } from "@/lib/utils";
+
+import "./player.css";
 
 export type { AudioPlayerProps, AudioPlayerRef } from "@/components/AudioPlayer/types";
 
-/** Transport scrubber bar pitch in px: 2px bar + 2px gap, like the specimen. */
+type Mode = "full" | "small";
+type LayerId = "loop" | "collection" | "tags" | "more";
+
+/** Playback speeds. `playbackRate` is native HTMLAudioElement. */
+const RATES = [
+  { value: 0.5, label: "0.50×" },
+  { value: 0.75, label: "0.75×" },
+  { value: 1, label: "1.00×" },
+  { value: 1.25, label: "1.25×" },
+  { value: 1.5, label: "1.50×" },
+] as const;
+
+/** Transport scrubber bar pitch in px: 2px bar + 2px gap. */
 const BAR_PITCH = 4;
+
+/** The same downsampling as the scrubber, for the identity tile's peaks. */
+function samplePeaks(data: readonly number[], barCount: number): number[] {
+  if (data.length === 0) return [];
+  const max = Math.max(1, ...data);
+  const normalized = data.map((peak) => Math.min(1, peak / max));
+  if (normalized.length <= barCount) return normalized;
+  const bucket = normalized.length / barCount;
+  return Array.from({ length: barCount }, (_, index) => {
+    const start = Math.floor(index * bucket);
+    const end = Math.floor((index + 1) * bucket);
+    let peak = 0;
+    for (let i = start; i < end; i += 1) {
+      const value = normalized[i] ?? 0;
+      if (value > peak) peak = value;
+    }
+    return peak;
+  });
+}
 
 /**
  * Width-adaptive bar buckets for the scrubber: downsamples the full
@@ -52,43 +103,48 @@ function useAdaptivePeaks(data: readonly number[], trackRef: React.RefObject<HTM
 
   return useMemo(() => {
     if (data.length === 0) return [];
-    const max = Math.max(1, ...data);
-    const normalized = data.map((peak) => Math.min(1, peak / max));
     const barCount = Math.max(16, Math.min(256, Math.floor((trackWidth || 1) / BAR_PITCH)));
-    if (normalized.length <= barCount) return normalized;
-    const bucket = normalized.length / barCount;
-    return Array.from({ length: barCount }, (_, index) => {
-      const start = Math.floor(index * bucket);
-      const end = Math.floor((index + 1) * bucket);
-      let peak = 0;
-      for (let i = start; i < end; i += 1) {
-        const value = normalized[i] ?? 0;
-        if (value > peak) peak = value;
-      }
-      return peak;
-    });
+    return samplePeaks(data, barCount);
   }, [data, trackWidth]);
 }
 
+/** One open layer at a time. A pointer outside the card and Escape close it. */
+function usePlayerLayer(cardRef: React.RefObject<HTMLDivElement | null>) {
+  const [open, setOpen] = useState<LayerId | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (!cardRef.current?.contains(target)) setOpen(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [cardRef, open]);
+
+  return {
+    open,
+    toggle: (id: LayerId) =>
+      setOpen((current) => (current === id ? null : id)),
+    close: () => setOpen(null),
+  };
+}
+
 export const V3AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(
-  function V3AudioPlayer(
-    {
-      selectedFile,
-      onClose,
-      onPlaybackChange,
-      onEnded,
-      onNext,
-      onPrev,
-      autoplay,
-      onToggleAutoplay,
-      nextTitle,
-      onToggleFavorite,
-      collections,
-      onAddToCollection,
-      onCreateCollection,
-    },
-    ref,
-  ) {
+  function V3AudioPlayer(props, ref) {
+    const { selectedFile } = props;
+    const [mode, setMode] = useState<Mode>("full");
+    const [rate, setRate] = useState(1);
+    const [loop, setLoop] = useState(false);
+
     if (!selectedFile) {
       return null;
     }
@@ -97,19 +153,14 @@ export const V3AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(
       <V3AudioPlayerContent
         ref={ref}
         key={selectedFile.id}
+        {...props}
         selectedFile={selectedFile}
-        onClose={onClose}
-        onPlaybackChange={onPlaybackChange}
-        onEnded={onEnded}
-        onNext={onNext}
-        onPrev={onPrev}
-        autoplay={autoplay}
-        onToggleAutoplay={onToggleAutoplay}
-        nextTitle={nextTitle}
-        onToggleFavorite={onToggleFavorite}
-        collections={collections}
-        onAddToCollection={onAddToCollection}
-        onCreateCollection={onCreateCollection}
+        mode={mode}
+        onMode={setMode}
+        rate={rate}
+        onRate={setRate}
+        loop={loop}
+        onLoop={setLoop}
       />
     );
   },
@@ -119,6 +170,12 @@ const V3AudioPlayerContent = forwardRef<
   AudioPlayerRef,
   Omit<AudioPlayerProps, "selectedFile"> & {
     selectedFile: NonNullable<AudioPlayerProps["selectedFile"]>;
+    mode: Mode;
+    onMode: (next: Mode) => void;
+    rate: number;
+    onRate: (value: number) => void;
+    loop: boolean;
+    onLoop: (value: boolean) => void;
   }
 >(function V3AudioPlayerContent(
   {
@@ -135,274 +192,544 @@ const V3AudioPlayerContent = forwardRef<
     collections,
     onAddToCollection,
     onCreateCollection,
+    tags = [],
+    onToggleTag,
+    mode,
+    onMode,
+    rate,
+    onRate,
+    loop,
+    onLoop,
   },
   ref,
 ) {
-  const playback = useAudioPlayback(selectedFile, onPlaybackChange, onEnded);
+  const playback = useAudioPlayback(selectedFile, onPlaybackChange, onEnded, {
+    playbackRate: rate,
+    loop,
+  });
 
   useImperativeHandle(ref, () => ({
     togglePlayback: playback.togglePlayback,
   }));
 
-  const scrubberTrackRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const layer = usePlayerLayer(cardRef);
+  const [expanded, setExpanded] = useState<"speed" | null>(null);
+  const [tagQuery, setTagQuery] = useState("");
 
-  // Same 512-sample peaks as the file row, decimated to the transport
-  // track width so both render the same waveform shape.
+  const scrubberTrackRef = useRef<HTMLDivElement>(null);
   const peaks = useAdaptivePeaks(playback.waveformData, scrubberTrackRef);
 
-  const [collOpen, setCollOpen] = useState(false);
-  const [collPos, setCollPos] = useState<{ top: number; left: number } | null>(null);
-  const collTriggerRef = useRef<HTMLButtonElement>(null);
-  const collMenuRef = useRef<HTMLDivElement>(null);
+  const duration = playback.effectiveDuration;
+  const progress = Math.max(0, Math.min(1, playback.currentTime / Math.max(duration, 1)));
+  const volumePercent = Math.round((playback.isMuted ? 0 : playback.volume) * 100);
+  const rateLabel = RATES.find((entry) => entry.value === rate)?.label ?? "1.00×";
 
-  const measureCollMenu = useCallback(() => {
-    const trigger = collTriggerRef.current;
-    if (!trigger) return;
-    const rect = trigger.getBoundingClientRect();
-    setCollPos({ top: rect.bottom + 6, left: Math.max(8, rect.right - 240) });
-  }, []);
+  const attachedIds = useMemo(
+    () => new Set(selectedFile.tags.map((tag) => tag.id)),
+    [selectedFile.tags],
+  );
+  const attachedName = selectedFile.tags[0]?.name ?? null;
+  const shownTags = useMemo(() => {
+    const query = tagQuery.trim().toLowerCase();
+    return query ? tags.filter((tag) => tag.name.toLowerCase().includes(query)) : tags;
+  }, [tagQuery, tags]);
 
-  useEffect(() => {
-    if (!collOpen) return;
-    measureCollMenu();
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!collTriggerRef.current?.contains(target) && !collMenuRef.current?.contains(target)) {
-        setCollOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setCollOpen(false);
-        collTriggerRef.current?.focus();
-      }
-    };
-    const onReposition = () => measureCollMenu();
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", onReposition, true);
-    window.addEventListener("resize", onReposition);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", onReposition, true);
-      window.removeEventListener("resize", onReposition);
-    };
-  }, [collOpen, measureCollMenu]);
+  const smallMeta = [selectedFile.format, `${formatTime(playback.currentTime)} / ${formatTime(duration)}`]
+    .filter(Boolean)
+    .join(" · ");
 
-  const meta = useMemo(() => {
-    const parts: string[] = [];
-    if (selectedFile.format) {
-      parts.push(selectedFile.format);
-    }
-    if (nextTitle) {
-      parts.push(`next: ${nextTitle}`);
-    }
-    return parts.join(" · ");
-  }, [selectedFile.format, nextTitle]);
+  const more = (withLoop: boolean) => (
+    <div className="v8p-menu">
+      <label className="v8p-volume">
+        <span>Volume</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={volumePercent}
+          aria-label="Volume"
+          onChange={(event) => playback.handleVolumeChange(Number(event.target.value) / 100)}
+        />
+        <span className="v8p-volume-value mono">{volumePercent}%</span>
+      </label>
+
+      <button
+        type="button"
+        className="v8p-row"
+        data-sub="true"
+        aria-expanded={expanded === "speed"}
+        onClick={() => setExpanded((current) => (current === "speed" ? null : "speed"))}
+      >
+        <span className="v8p-row-main">
+          <span className="v8p-row-name">Speed</span>
+          <span className="v8p-row-meta">{rateLabel}</span>
+        </span>
+        <ChevronRight
+          aria-hidden
+          className="v8p-row-chevron"
+          data-open={expanded === "speed" ? "true" : undefined}
+        />
+      </button>
+      {expanded === "speed"
+        ? RATES.map((entry) => (
+            <Row
+              key={entry.value}
+              name={entry.label}
+              selected={rate === entry.value}
+              onSelect={() => onRate(entry.value)}
+            />
+          ))
+        : null}
+
+      {withLoop ? (
+        <>
+          <div className="v8p-divider" role="separator" />
+          <Row
+            name="Loop file"
+            meta="restart at the end"
+            selected={loop}
+            onSelect={() => onLoop(!loop)}
+          />
+        </>
+      ) : null}
+
+      <div className="v8p-divider" role="separator" />
+      <Row
+        name="Autoplay"
+        meta="next sound when one ends"
+        selected={autoplay}
+        onSelect={() => onToggleAutoplay(!autoplay)}
+      />
+
+      <div className="v8p-divider" role="separator" />
+      <ActionRow
+        name="Previous sound"
+        icon={<SkipBack aria-hidden />}
+        onSelect={() => {
+          layer.close();
+          onPrev();
+        }}
+      />
+      <ActionRow
+        name="Next sound"
+        icon={<SkipForward aria-hidden />}
+        meta={nextTitle ? `next: ${nextTitle}` : undefined}
+        onSelect={() => {
+          layer.close();
+          onNext();
+        }}
+      />
+
+      <div className="v8p-divider" role="separator" />
+      <ActionRow
+        name="Close player"
+        icon={<X aria-hidden />}
+        onSelect={() => {
+          layer.close();
+          onClose();
+        }}
+      />
+    </div>
+  );
+
+  const play = (
+    <button
+      type="button"
+      className="v8p-round"
+      aria-label={playback.isPlaying ? "Pause audio" : "Play audio"}
+      title={playback.isPlaying ? "Pause" : "Play"}
+      onClick={playback.togglePlayback}
+    >
+      {playback.isPlaying ? <Pause aria-hidden /> : <Play aria-hidden />}
+    </button>
+  );
+
+  const moreAnchor = (withLoop: boolean, align: "start" | "end") => (
+    <span className="v8p-anchor">
+      <Chip
+        icon={Ellipsis}
+        label=""
+        compact
+        title="More controls"
+        open={layer.open === "more"}
+        onClick={() => layer.toggle("more")}
+      />
+      {layer.open === "more" ? (
+        <Layer label="More controls" width={252} align={align}>
+          {more(withLoop)}
+        </Layer>
+      ) : null}
+    </span>
+  );
+
+  if (mode === "small") {
+    return (
+      <div
+        ref={cardRef}
+        className="v8p"
+        data-mode="small"
+        onDoubleClick={() => onMode("full")}
+      >
+        <div className="v8p-pill">
+          <PeaksTile peaks={playback.waveformData} bars={9} pill />
+          <span className="v8p-ident">
+            <span className="v8p-name" title={selectedFile.filename}>
+              {playback.title || selectedFile.filename}
+            </span>
+            <span className="v8p-sub mono">{smallMeta}</span>
+          </span>
+          {moreAnchor(true, "end")}
+          <ModeToggle mode={mode} onMode={onMode} />
+          {play}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
-      <div className="pointer-events-auto w-full max-w-3xl">
-        <TransportPanel>
-          <div className="flex items-center gap-3">
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                tone="ghost"
-                size="icon"
-                className="size-8 rounded-full"
-                aria-label="Previous in queue"
-                onClick={onPrev}
-              >
-                <SkipBack fill="currentColor" className="size-4" />
-              </Button>
-              <PlayButton
-                playing={playback.isPlaying}
-                label={playback.isPlaying ? "Pause audio" : "Play audio"}
-                onClick={playback.togglePlayback}
-              />
-              <Button
-                tone="ghost"
-                size="icon"
-                className="size-8 rounded-full"
-                aria-label="Next in queue"
-                onClick={onNext}
-              >
-                <SkipForward fill="currentColor" className="size-4" />
-              </Button>
-            </div>
-
-            <div ref={scrubberTrackRef} className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold leading-tight text-zinc-100">
-                {playback.title || selectedFile.filename}
-                {meta ? (
-                  <span className="ml-2 font-mono text-[11px] font-normal text-zinc-500">
-                    {meta}
-                  </span>
-                ) : null}
-              </p>
-              <Scrubber
-                peaks={peaks}
-                progress={Math.max(0, Math.min(1, playback.currentTime / Math.max(playback.effectiveDuration, 1)))}
-                duration={Math.max(playback.effectiveDuration, 1)}
-                onSeek={playback.handleSeek}
-                label={`Seek through ${selectedFile.filename}`}
-              />
-            </div>
-
-            <span className="hidden shrink-0 font-mono text-[11px] tabular-nums text-zinc-400 sm:block">
-              {formatTime(playback.currentTime)} / {formatTime(playback.effectiveDuration)}
-            </span>
-          </div>
-
-          <div className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-white/[0.06] pt-2.5">
-            <IconButton
-              label={selectedFile.isFavorite ? "Unlike file" : "Like file"}
-              tone={selectedFile.isFavorite ? "danger" : "secondary"}
-              aria-pressed={selectedFile.isFavorite}
-              onClick={() => void onToggleFavorite(selectedFile.id)}
-              className="size-9 rounded-full"
-            >
-              <Heart
-                fill={selectedFile.isFavorite ? "currentColor" : "none"}
-                className={selectedFile.isFavorite ? "text-accent-text" : undefined}
-              />
-            </IconButton>
-            <button
-              ref={collTriggerRef}
-              type="button"
-              aria-label="Add to collection"
-              aria-haspopup="menu"
-              aria-expanded={collOpen}
-              title="Add to collection"
-              onClick={() => {
-                if (collOpen) setCollOpen(false);
-                else {
-                  measureCollMenu();
-                  setCollOpen(true);
-                }
-              }}
-              className="grid size-8 shrink-0 place-items-center rounded-full border border-transparent text-zinc-400 outline-none transition-[background-color,border-color,box-shadow,color,transform] duration-150 hover:border-[var(--vi-edge)] hover:bg-white/[0.06] hover:text-zinc-100 motion-safe:hover:-translate-y-px motion-safe:active:scale-95 focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--accent-fill)_55%,transparent)] motion-reduce:transition-none [&_svg]:size-4"
-            >
-              <FolderOpen />
-            </button>
-            <div className="flex w-28 shrink-0 items-center gap-1">
-              <Button
-                tone="ghost"
-                size="icon"
-                className="size-8 rounded-full"
-                aria-label={playback.isMuted || playback.volume === 0 ? "Unmute audio" : "Mute audio"}
-                onClick={() => playback.setIsMuted((current) => !current)}
-              >
-                {playback.isMuted || playback.volume === 0 ? <VolumeX /> : <Volume2 />}
-              </Button>
-              <div className="min-w-0 flex-1">
-                <Slider
-                  label="Volume"
-                  value={playback.isMuted ? 0 : playback.volume}
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  onChange={(next) => playback.handleVolumeChange(next)}
-                  formatValue={(next) => `${Math.round(next * 100)}%`}
-                />
-              </div>
-            </div>
-            <Button
-              tone="ghost"
-              size="icon"
-              className="size-8 rounded-full"
-              aria-label={autoplay ? "Turn autoplay off" : "Turn autoplay on"}
-              aria-pressed={autoplay}
-              title={autoplay ? "Autoplay on" : "Autoplay off"}
-              onClick={() => onToggleAutoplay(!autoplay)}
-            >
-              <Repeat className={cn(autoplay && "text-accent-text")} />
-            </Button>
-            <span className="flex-1" />
-            {autoplay ? (
-              <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] text-accent-text min-[560px]:block">
-                Auto
-              </span>
-            ) : null}
-            <Button
-              tone="ghost"
-              size="icon"
-              className="size-8 rounded-full [&_svg]:size-3.5"
-              aria-label="Close player"
-              onClick={onClose}
-            >
-              <X />
-            </Button>
-          </div>
-        </TransportPanel>
+    <div
+      ref={cardRef}
+      className="v8p"
+      data-mode="full"
+      onDoubleClick={() => onMode("small")}
+    >
+      <div className="v8p-deck">
+        <PeaksTile peaks={playback.waveformData} bars={12} />
+        <span className="v8p-ident">
+          <span className="v8p-name" title={selectedFile.filename}>
+            {playback.title || selectedFile.filename}
+          </span>
+          <span className="v8p-sub mono">{selectedFile.format ?? "—"}</span>
+        </span>
+        <div ref={scrubberTrackRef} className="v8p-wave">
+          <Scrubber
+            peaks={peaks}
+            progress={progress}
+            duration={Math.max(duration, 1)}
+            onSeek={playback.handleSeek}
+            label={`Seek through ${selectedFile.filename}`}
+            height={58}
+          />
+        </div>
+        <span className="v8p-clock mono">
+          {formatTime(playback.currentTime)}
+          <i>/</i>
+          {formatTime(duration)}
+        </span>
       </div>
 
-      {collOpen && collPos ? (
-        <div
-          ref={collMenuRef}
-          role="menu"
-          aria-label="Collections"
-          style={{ top: collPos.top, left: collPos.left }}
-          className="fixed z-[70] w-60 [animation:vi-menu-in_0.14s_ease-out] motion-reduce:[animation:none]"
-        >
-          <Menu label="Collections">
-            {collections.length === 0 ? (
-              <MenuItem disabled>No collections yet.</MenuItem>
-            ) : (
-              collections.map((collection) => (
-                <MenuItem
-                  key={collection.id}
-                  icon={collection.isSmart ? <SparklesGlyph /> : <FolderOpen />}
-                  meta={
-                    collection.isSmart
-                      ? "Smart"
-                      : typeof collection.fileCount === "number"
-                        ? collection.fileCount
-                        : undefined
-                  }
-                  onClick={() => {
-                    setCollOpen(false);
-                    void onAddToCollection(collection.id);
-                  }}
-                >
-                  {collection.name}
-                </MenuItem>
-              ))
-            )}
-            {onCreateCollection ? (
-              <>
-                <MenuSeparator />
-                <MenuItem
-                  icon={<PlusGlyph />}
-                  onClick={() => {
-                    setCollOpen(false);
-                    onCreateCollection();
-                  }}
-                >
-                  New collection…
-                </MenuItem>
-              </>
+      <div className="v8p-bar">
+        <div className="v8p-chips">
+          <span className="v8p-anchor">
+            <Chip
+              icon={Repeat}
+              label={loop ? "Looping" : "Loop"}
+              pressed={loop}
+              open={layer.open === "loop"}
+              onClick={() => layer.toggle("loop")}
+            />
+            {layer.open === "loop" ? (
+              <Layer label="Loop" width={232}>
+                <div className="v8p-menu">
+                  <div className="v8p-section">Loop</div>
+                  <Row
+                    name="Off"
+                    meta="play once"
+                    selected={!loop}
+                    onSelect={() => {
+                      onLoop(false);
+                      layer.close();
+                    }}
+                  />
+                  <Row
+                    name="Loop file"
+                    meta="restart at the end"
+                    selected={loop}
+                    onSelect={() => {
+                      onLoop(true);
+                      layer.close();
+                    }}
+                  />
+                </div>
+              </Layer>
             ) : null}
-          </Menu>
+          </span>
+
+          <span className="v8p-chip-divider" aria-hidden />
+
+          <span className="v8p-anchor">
+            <Chip
+              icon={FolderPlus}
+              label="Add to"
+              open={layer.open === "collection"}
+              onClick={() => layer.toggle("collection")}
+            />
+            {layer.open === "collection" ? (
+              <Layer label="Add to collection" width={252}>
+                <div className="v8p-menu">
+                  <div className="v8p-section">Collections</div>
+                  {collections.length === 0 ? (
+                    <p className="v8p-empty">No collections yet.</p>
+                  ) : (
+                    collections.map((collection) => (
+                      <Row
+                        key={collection.id}
+                        name={collection.name}
+                        meta={
+                          collection.isSmart
+                            ? "Smart"
+                            : typeof collection.fileCount === "number"
+                              ? `${collection.fileCount} ${collection.fileCount === 1 ? "file" : "files"}`
+                              : undefined
+                        }
+                        onSelect={() => {
+                          layer.close();
+                          void onAddToCollection(collection.id);
+                        }}
+                      />
+                    ))
+                  )}
+                  {onCreateCollection ? (
+                    <>
+                      <div className="v8p-divider" role="separator" />
+                      <ActionRow
+                        name="New collection…"
+                        icon={<FolderPlus aria-hidden />}
+                        onSelect={() => {
+                          layer.close();
+                          onCreateCollection();
+                        }}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              </Layer>
+            ) : null}
+          </span>
+
+          <span className="v8p-anchor">
+            <Chip
+              icon={Tag}
+              label={attachedName ? `#${attachedName}` : "Tag"}
+              open={layer.open === "tags"}
+              onClick={() => layer.toggle("tags")}
+            />
+            {layer.open === "tags" ? (
+              <Layer label="Tags" width={304}>
+                <label className="v8p-search">
+                  <Search aria-hidden />
+                  <input
+                    type="search"
+                    value={tagQuery}
+                    placeholder="Search tags…"
+                    aria-label="Search tags"
+                    onChange={(event) => setTagQuery(event.target.value)}
+                  />
+                </label>
+                <div className="v8p-layer-list">
+                  {shownTags.length === 0 ? (
+                    <p className="v8p-empty">No tag matches.</p>
+                  ) : (
+                    shownTags.map((tag) => (
+                      <Row
+                        key={tag.id}
+                        name={`#${tag.name}`}
+                        selected={attachedIds.has(tag.id)}
+                        onSelect={() => void onToggleTag?.(selectedFile.id, tag.id)}
+                      />
+                    ))
+                  )}
+                </div>
+              </Layer>
+            ) : null}
+          </span>
+
+          {moreAnchor(false, "start")}
         </div>
-      ) : null}
+
+        <div className="v8p-end">
+          <ModeToggle mode={mode} onMode={onMode} />
+          <button
+            type="button"
+            className="v8p-icon"
+            aria-label={selectedFile.isFavorite ? "Unfavourite" : "Favourite"}
+            aria-pressed={selectedFile.isFavorite}
+            title={selectedFile.isFavorite ? "Unfavourite" : "Favourite"}
+            onClick={() => void onToggleFavorite(selectedFile.id)}
+          >
+            <Heart
+              aria-hidden
+              className={selectedFile.isFavorite ? "v8p-heart-on" : undefined}
+            />
+          </button>
+          <span
+            className="v8p-ring"
+            role="img"
+            aria-label={`${Math.round(progress * 100)}% through the sound`}
+            title={`${Math.round(progress * 100)}%`}
+          >
+            <svg viewBox="0 0 18 18" aria-hidden>
+              <circle cx="9" cy="9" r="6.6" className="v8p-ring-track" />
+              <circle
+                cx="9"
+                cy="9"
+                r="6.6"
+                className="v8p-ring-arc"
+                strokeDasharray={`${2 * Math.PI * 6.6 * progress} ${2 * Math.PI * 6.6}`}
+                transform="rotate(-90 9 9)"
+              />
+            </svg>
+          </span>
+          {play}
+        </div>
+      </div>
     </div>
   );
 });
 
-function SparklesGlyph() {
+// --- Controls ---------------------------------------------------------------
+
+function PeaksTile({
+  peaks,
+  bars,
+  pill = false,
+}: {
+  peaks: readonly number[];
+  bars: number;
+  pill?: boolean;
+}) {
+  const shown = useMemo(() => samplePeaks(peaks, bars), [bars, peaks]);
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />
-    </svg>
+    <span className="v8p-tile" data-size={pill ? "pill" : undefined} aria-hidden>
+      <span className="v8p-tile-bars">
+        {shown.map((peak, index) => (
+          <i key={index} style={{ height: `${Math.max(8, peak * 100)}%` }} />
+        ))}
+      </span>
+    </span>
   );
 }
 
-function PlusGlyph() {
+function Chip({
+  icon: Icon,
+  label,
+  open,
+  pressed,
+  compact = false,
+  title,
+  onClick,
+}: {
+  icon: typeof Repeat;
+  label: string;
+  open?: boolean;
+  pressed?: boolean;
+  compact?: boolean;
+  title?: string;
+  onClick: () => void;
+}) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 5v14M5 12h14" />
-    </svg>
+    <button
+      type="button"
+      className="v8p-chip"
+      data-open={open ? "true" : "false"}
+      data-compact={compact ? "true" : undefined}
+      aria-pressed={pressed}
+      aria-expanded={open}
+      aria-haspopup="dialog"
+      aria-label={label ? undefined : title}
+      title={title}
+      onClick={onClick}
+    >
+      <Icon aria-hidden />
+      <span className="v8p-chip-label">{label}</span>
+      {label ? <ChevronDown aria-hidden className="v8p-chip-chevron" /> : null}
+    </button>
+  );
+}
+
+function Layer({
+  label,
+  width,
+  align = "start",
+  children,
+}: {
+  label: string;
+  width: number;
+  align?: "start" | "end";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="v8p-layer"
+      data-align={align}
+      style={{ "--v8p-layer-w": `${width}px` } as CSSProperties}
+      role="dialog"
+      aria-label={label}
+    >
+      <div className="v8p-layer-body">{children}</div>
+    </div>
+  );
+}
+
+function Row({
+  name,
+  meta,
+  selected = false,
+  onSelect,
+}: {
+  name: string;
+  meta?: string;
+  selected?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button type="button" className="v8p-row" aria-pressed={selected} onClick={onSelect}>
+      <span className="v8p-row-main">
+        <span className="v8p-row-name">{name}</span>
+        {meta ? <span className="v8p-row-meta">{meta}</span> : null}
+      </span>
+      {selected ? <Check aria-hidden className="v8p-check" /> : null}
+    </button>
+  );
+}
+
+function ActionRow({
+  name,
+  icon,
+  meta,
+  onSelect,
+}: {
+  name: string;
+  icon: ReactNode;
+  meta?: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button type="button" className="v8p-row" onClick={onSelect}>
+      <span className="v8p-row-main">
+        <span className="v8p-row-name">
+          {icon}
+          {name}
+        </span>
+        {meta ? <span className="v8p-row-meta">{meta}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+function ModeToggle({ mode, onMode }: { mode: Mode; onMode: (next: Mode) => void }) {
+  const full = mode === "full";
+  return (
+    <button
+      type="button"
+      className="v8p-icon"
+      aria-label={full ? "Collapse player" : "Expand player"}
+      title={full ? "Collapse" : "Expand"}
+      onClick={() => onMode(full ? "small" : "full")}
+    >
+      {full ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+    </button>
   );
 }

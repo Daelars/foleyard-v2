@@ -1141,6 +1141,8 @@ function AppV3Content() {
       ) : null}
 
       <div className={selectedIds.length > 1 ? "hidden" : undefined}>
+        {/* The player slot. The bulk pill replaces the card inside this stage. */}
+        <div className="v8p-stage">
         <V3AudioPlayer
           ref={audioPlayerRef}
           selectedFile={selectedFile}
@@ -1179,7 +1181,10 @@ function AppV3Content() {
           collections={org.collections}
           onAddToCollection={extUi.handleAddToCollection}
           onCreateCollection={settingsScan.openSettings}
+          tags={org.tags}
+          onToggleTag={handleToggleFileTag}
         />
+        </div>
       </div>
 
       <V3CommandPalette

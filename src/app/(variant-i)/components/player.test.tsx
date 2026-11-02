@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/client-waveform", () => ({
+  computeAndCachePeaks: vi.fn(async () => [0.2, 0.6, 0.9, 0.4, 0.7, 0.3]),
+}));
+
+import { V3AudioPlayer } from "./player";
+
+// Area: app-v3 player adapter, V8 pill-to-deck. The deck keeps only the
+// verbs heard between sounds (loop, collection, tag, favourite, play) and
+// folds volume, autoplay and speed into one More layer. Loop and speed are
+// real HTMLAudioElement state; tags and collections go through the app's
+// tag/collection callbacks.
+
+class FakeAudio extends EventTarget {
+  static instances: FakeAudio[] = [];
+
+  src = "";
+  preload = "";
+  volume = 1;
+  currentTime = 0;
+  duration = 0;
+  paused = true;
+  loop = false;
+  playbackRate = 1;
+
+  constructor(src?: string) {
+    super();
+    this.src = src ?? "";
+    FakeAudio.instances.push(this);
+  }
+
+  play() {
+    this.paused = false;
+    this.dispatchEvent(new Event("play"));
+    return Promise.resolve();
+  }
+
+  pause() {
+    this.paused = true;
+    this.dispatchEvent(new Event("pause"));
+  }
+
+  load() {}
+
+  removeAttribute() {}
+}
+
+class FakeResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const FILE = {
+  id: "f1",
+  filename: "rain.wav",
+  path: "C:/sounds/rain.wav",
+  format: "wav",
+  duration: 32,
+  fileSize: 1024,
+  mtimeMs: 1,
+  isFavorite: false,
+  tags: [{ id: "t1", name: "rain" }],
+};
+
+function baseProps() {
+  return {
+    selectedFile: FILE,
+    onClose: vi.fn(),
+    onToggleFavorite: vi.fn(async () => {}),
+    onNext: vi.fn(),
+    onPrev: vi.fn(),
+    autoplay: false,
+    onToggleAutoplay: vi.fn(),
+    nextTitle: null,
+    collections: [
+      { id: "c1", name: "Field recordings", fileCount: 2 },
+      { id: "c2", name: "Rain only", isSmart: true },
+    ],
+    onAddToCollection: vi.fn(async () => {}),
+    onCreateCollection: vi.fn(),
+    tags: [
+      { id: "t1", name: "rain" },
+      { id: "t2", name: "storm" },
+    ],
+    onToggleTag: vi.fn(async () => {}),
+  };
+}
+
+beforeEach(() => {
+  FakeAudio.instances = [];
+  vi.stubGlobal("Audio", FakeAudio);
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+});
+
+/** Render, then let the waveform fetch settle so React updates stay inside act. */
+async function renderPlayer(props: ReturnType<typeof baseProps> = baseProps()) {
+  const result = render(<V3AudioPlayer {...props} />);
+  await act(async () => {});
+  return result;
+}
+
+describe("V3AudioPlayer (V8 deck)", () => {
+  it("keeps the deck's verbs and hides the settings behind More", async () => {
+    await renderPlayer();
+
+    expect(screen.getByRole("button", { name: "Loop" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add to" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "#rain" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Favourite" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pause audio" })).toBeTruthy();
+    // No send targets exist in the app, so the deck has no Send chip.
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+    // Settings stay folded away.
+    expect(screen.queryByRole("slider", { name: "Volume" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Autoplay/ })).toBeNull();
+  });
+
+  it("plays and pauses the real element, and favourites through the callback", async () => {
+    const props = baseProps();
+    await renderPlayer(props);
+
+    expect(FakeAudio.instances[0]?.paused).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Pause audio" }));
+    expect(FakeAudio.instances[0]?.paused).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Favourite" }));
+    expect(props.onToggleFavorite).toHaveBeenCalledWith("f1");
+  });
+
+  it("loops the audio element from the Loop layer", async () => {
+    await renderPlayer();
+
+    fireEvent.click(screen.getByRole("button", { name: "Loop" }));
+    fireEvent.click(screen.getByRole("button", { name: /Loop file/ }));
+
+    expect(FakeAudio.instances[0]?.loop).toBe(true);
+    expect(screen.getByRole("button", { name: "Looping" })).toBeTruthy();
+  });
+
+  it("sets native playbackRate from the More speed submenu", async () => {
+    await renderPlayer();
+
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    fireEvent.click(screen.getByRole("button", { name: /Speed/ }));
+    fireEvent.click(screen.getByRole("button", { name: "1.50×" }));
+
+    expect(FakeAudio.instances[0]?.playbackRate).toBe(1.5);
+  });
+
+  it("toggles autoplay from More", async () => {
+    const props = baseProps();
+    await renderPlayer(props);
+
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    fireEvent.click(screen.getByRole("button", { name: /Autoplay/ }));
+
+    expect(props.onToggleAutoplay).toHaveBeenCalledWith(true);
+  });
+
+  it("adds the sound to a collection", async () => {
+    const props = baseProps();
+    await renderPlayer(props);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add to" }));
+    fireEvent.click(screen.getByRole("button", { name: /Field recordings/ }));
+
+    expect(props.onAddToCollection).toHaveBeenCalledWith("c1");
+  });
+
+  it("toggles a tag through the player's tag layer", async () => {
+    const props = baseProps();
+    await renderPlayer(props);
+
+    fireEvent.click(screen.getByRole("button", { name: "#rain" }));
+    fireEvent.click(screen.getByRole("button", { name: "#storm" }));
+
+    expect(props.onToggleTag).toHaveBeenCalledWith("f1", "t2");
+  });
+
+  it("collapses to the pill and back without losing the transport", async () => {
+    await renderPlayer();
+    expect(screen.getByRole("slider", { name: /Seek through rain.wav/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse player" }));
+    expect(screen.queryByRole("slider", { name: /Seek through rain.wav/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "More controls" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand player" }));
+    expect(screen.getByRole("slider", { name: /Seek through rain.wav/ })).toBeTruthy();
+  });
+
+  it("closes the player from More", async () => {
+    const props = baseProps();
+    await renderPlayer(props);
+
+    fireEvent.click(screen.getByRole("button", { name: "More controls" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close player" }));
+
+    expect(props.onClose).toHaveBeenCalled();
+  });
+});

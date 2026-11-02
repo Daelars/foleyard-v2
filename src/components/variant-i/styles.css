@@ -34,11 +34,12 @@
   /* Focus ring, shared by every interactive control. */
   --vi-focus: color-mix(in oklab, var(--accent-fill) 55%, transparent);
 
-  /* V8 redesign tokens. Surfaces converted to V8 (settings first) read
+  /* V8 redesign tokens. Surfaces converted to V8 (settings, player) read
      these; the accent stays on the global accent contract. */
   --fy-canvas: #09090b;
   --fy-shell: #0c0c0f;
   --fy-panel: #15151a;
+  --fy-raised: #1e1e24;
   --fy-line: rgba(255, 255, 255, 0.06);
   --fy-line-strong: rgba(255, 255, 255, 0.12);
   --fy-text-1: #f5f4f2;

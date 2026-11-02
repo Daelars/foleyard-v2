@@ -57,6 +57,12 @@ import { V3DropRulesV2PreviewDialog } from "./components/ext-flows/drop-rules-v2
 import { V3FirstRun } from "./components/onboarding";
 import { V3FileTable } from "./components/file-table/file-table";
 import { V3DossierPane } from "./components/dossier/dossier-pane";
+import {
+  V3DossierBlind,
+  V3DossierLevels,
+  V3DossierRegions,
+} from "./components/dossier/analysis-workbench";
+import { useDossierWorkbench } from "./components/dossier/use-dossier-workbench";
 import { V3OrganizeView } from "./components/organize";
 import { V3SettingsDialog } from "./components/settings/settings-dialog";
 import { V3IconRail } from "./components/rail";
@@ -473,6 +479,11 @@ function AppV3Content() {
       ),
     [v2Catalog.extensions],
   );
+  // One workbench state for the Dossier slots: levels, saved regions and the
+  // blind candidate share a single analysis read and region list.
+  const dossierWorkbench = useDossierWorkbench(selectedFile, {
+    similarEnabled: autoTagEnabled,
+  });
   const openPackV2 = useCallback(
     (source: MakePackV2Source, fileIds: string[]) => {
       setPackV2({ source, fileIds });
@@ -1200,6 +1211,23 @@ function AppV3Content() {
                         handleV2RowCommand(item, selectedFile)
                       }
                       similarEnabled={autoTagEnabled}
+                      slots={{
+                        levels: (
+                          <V3DossierLevels workbench={dossierWorkbench} />
+                        ),
+                        regions: (
+                          <V3DossierRegions workbench={dossierWorkbench} />
+                        ),
+                        compare: dossierWorkbench.candidate ? (
+                          <V3DossierBlind
+                            fileId={selectedFile.id}
+                            filename={selectedFile.filename}
+                            analysis={dossierWorkbench.analysis}
+                            candidate={dossierWorkbench.candidate}
+                            onOpenFile={handleOpenDossierFile}
+                          />
+                        ) : null,
+                      }}
                     />
                   </div>
                 ) : null}

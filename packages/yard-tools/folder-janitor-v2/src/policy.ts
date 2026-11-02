@@ -137,6 +137,53 @@ export function deriveIndexIssues(
   return issues;
 }
 
+/**
+ * Findings the V8 shelf can act on. Each is file-scoped and removable
+ * from the Library index through `remove-finding`; duplicates need a
+ * keep-one decision, empty folders need the reviewed delete path, and
+ * missing files are report-only, so none of those enter the shelf.
+ */
+export const SHELF_FINDING_KINDS = [
+  "tiny-file",
+  "broken",
+  "weird-format",
+] as const;
+
+export type ShelfFindingKind = (typeof SHELF_FINDING_KINDS)[number];
+
+export function isShelfFindingKind(
+  kind: JanitorIssueKind,
+): kind is ShelfFindingKind {
+  return (SHELF_FINDING_KINDS as readonly string[]).includes(kind);
+}
+
+/** Short status word the shelf row shows for one finding kind. */
+export function shelfFindingLabel(kind: ShelfFindingKind): string {
+  switch (kind) {
+    case "tiny-file":
+      return "Tiny";
+    case "broken":
+      return "Empty";
+    case "weird-format":
+      return "Format";
+  }
+}
+
+/** Human file size for shelf detail lines; `—` when the index has none. */
+export function formatFileSize(bytes: number | null): string {
+  if (bytes === null) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Containing directory for a path, with forward separators. */
+export function directoryOf(path: string): string {
+  const normalized = path.replace(/[\\/]+/g, "/");
+  const cut = normalized.lastIndexOf("/");
+  return cut > 0 ? normalized.slice(0, cut) : normalized;
+}
+
 /** Flatten issues into the parallel-array result shape (schema-friendly). */
 export function toReportArrays(issues: readonly JanitorIssue[]): {
   issueKinds: string[];

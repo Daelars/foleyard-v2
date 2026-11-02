@@ -23,6 +23,10 @@ import { getAvailableCapabilityIds } from "@/lib/capabilities";
 import { useDesktopApp } from "@/lib/desktop";
 import dynamic from "next/dynamic";
 import { useV2PaletteBridge } from "@/components/extensions-v2/use-v2-palette";
+import {
+  runV2CommandOutcome,
+  type V2CommandOpeners,
+} from "@/components/extensions-v2/command-outcomes";
 import { V3MakePackV2Dialog } from "./components/ext-flows/make-pack-v2";
 import {
   MAKE_PACK_V2_ID,
@@ -33,10 +37,7 @@ import {
   AUTO_TAG_V2_ID,
 } from "@foleyard/auto-tag-v2";
 import {
-  FOLDER_JANITOR_V2_DELETE_FOLDERS,
   FOLDER_JANITOR_V2_ID,
-  FOLDER_JANITOR_V2_SCAN_FOLDER,
-  FOLDER_JANITOR_V2_SCAN_LIBRARY,
 } from "@foleyard/folder-janitor-v2";
 import { LIBRARY_GATHERER_V2_ID } from "@foleyard/library-gatherer-v2";
 import { SMART_COLLECTIONS_V2_ID } from "@foleyard/smart-collections-v2";
@@ -441,6 +442,40 @@ function AppV3Content() {
     state: "unavailable" | "empty" | "ready";
     matches: Array<{ fileId: string; filename: string; score: number }>;
   }>(null);
+  // Where each v2 command's outcome goes. Palette entries and the row, menu
+  // and sidebar contributions share one dispatcher, so a command always opens
+  // its dialog, shows its list or status, or runs and reports what it wrote —
+  // never a generic "completed" toast over a discarded result. The openers are
+  // pulled out first so the palette bridge keeps a stable identity.
+  const { openJanitorLibrary, openGatherDialog, setShowSaveSearch } = extUi;
+  const { openSettingsTab } = settingsScan;
+  const { requestClearShelf } = shelf;
+  const v2CommandOpeners: V2CommandOpeners = useMemo(
+    () => ({
+      openJanitor: openJanitorLibrary,
+      openGather: openGatherDialog,
+      openDropPreview: openDropPreviewV2,
+      openSaveSearch: () => setShowSaveSearch(true),
+      showShelf,
+      showAutoTag: () => {
+        setAutoTagPage("coverage");
+        showAutoTag();
+      },
+      openExtensionSettings: () => openSettingsTab("extensions"),
+      requestClearShelf,
+    }),
+    [
+      openJanitorLibrary,
+      openGatherDialog,
+      setShowSaveSearch,
+      openDropPreviewV2,
+      showShelf,
+      showAutoTag,
+      setAutoTagPage,
+      openSettingsTab,
+      requestClearShelf,
+    ],
+  );
   // The renderer derives the same available-capability set the server passes
   // to execution preflight; desktop.native follows the desktop bridge (#244).
   const desktopAvailable = useDesktopApp();
@@ -465,11 +500,7 @@ function AppV3Content() {
     selectedIds,
     v2Catalog.catalog,
     v2UiState,
-    {
-      onOpenJanitor: extUi.openJanitorLibrary,
-      onOpenGather: extUi.openGatherDialog,
-      onOpenDropRulesPreview: openDropPreviewV2,
-    },
+    v2CommandOpeners,
   );
   const makePackV2Enabled = useMemo(
     () =>
@@ -536,55 +567,34 @@ function AppV3Content() {
   );
   const invokeV2RowCommand = useCallback(
     (item: V2ResolvedContribution, fileIds: string[]) => {
-      if (item.extensionId === MAKE_PACK_V2_ID) {
-        openPackV2("selection", fileIds);
-        return;
-      }
-      // Dialog-owned tools: scans and deletes need the janitor report UI
-      // and gather needs the grant-orchestrating dialog; invoking them
-      // headless strands review plans with nowhere to confirm. Index
-      // removals stay headless (immediate, toast-confirmed below).
+      // Find similar reads the returned matches into the comparison dialog,
+      // which is page state the route table cannot build on its own.
       if (
-        item.extensionId === FOLDER_JANITOR_V2_ID &&
-        (item.commandId === FOLDER_JANITOR_V2_SCAN_LIBRARY ||
-          item.commandId === FOLDER_JANITOR_V2_SCAN_FOLDER ||
-          item.commandId === FOLDER_JANITOR_V2_DELETE_FOLDERS)
+        item.extensionId === AUTO_TAG_V2_ID &&
+        item.commandId === AUTO_TAG_V2_FIND_SIMILAR
       ) {
-        extUi.openJanitorLibrary();
-        return;
-      }
-      if (item.extensionId === LIBRARY_GATHERER_V2_ID) {
-        extUi.openGatherDialog();
-        return;
-      }
-      void invokeV2Command({
-        extensionId: item.extensionId,
-        commandId: item.commandId,
-        fileIds,
-      }).then((result) => {
-        if (!result.ok) {
-          toast.error(result.message);
-          return;
-        }
-        const body = result.body as {
-          ok?: boolean;
-          error?: { message?: string };
-        };
-        if (!body?.ok) {
-          toast.error(body?.error?.message ?? "Extension command failed.");
-          return;
-        }
-        if (
-          item.extensionId === AUTO_TAG_V2_ID &&
-          item.commandId === AUTO_TAG_V2_FIND_SIMILAR
-        ) {
-          const outcome = (
-            result.body as {
-              outcome?: { kind?: string; value?: Record<string, unknown> };
-            }
-          ).outcome;
+        void invokeV2Command({
+          extensionId: item.extensionId,
+          commandId: item.commandId,
+          fileIds,
+        }).then((result) => {
+          if (!result.ok) {
+            toast.error(result.message);
+            return;
+          }
+          const body = result.body as {
+            ok?: boolean;
+            error?: { message?: string };
+            outcome?: { kind?: string; value?: Record<string, unknown> };
+          };
+          if (body?.ok !== true) {
+            toast.error(body?.error?.message ?? `“${item.title}” failed.`);
+            return;
+          }
           const value =
-            outcome?.kind === "immediate" ? outcome.value : undefined;
+            body.outcome?.kind === "immediate"
+              ? body.outcome.value
+              : undefined;
           const matches = Array.isArray(value?.matches)
             ? value.matches.flatMap((entry) => {
                 if (typeof entry !== "string") return [];
@@ -614,12 +624,21 @@ function AppV3Content() {
                   : "empty",
             matches,
           });
-          return;
-        }
-        toast.success("Extension command completed.");
+        });
+        return;
+      }
+      // Everything else opens its dialog, shows its surface, or runs and
+      // reports the value it returned (scan reports and review plans stay in
+      // the janitor and gather dialogs, which can confirm them).
+      void runV2CommandOutcome({
+        extensionId: item.extensionId,
+        commandId: item.commandId,
+        title: item.title,
+        fileIds,
+        openers: v2CommandOpeners,
       });
     },
-    [openPackV2, extUi.openJanitorLibrary, extUi.openGatherDialog],
+    [v2CommandOpeners],
   );
   // Stable row-command handler for the memoized table (#259): selection
   // membership is a Set lookup, and the identity only changes when the

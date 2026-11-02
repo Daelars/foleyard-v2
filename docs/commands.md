@@ -140,7 +140,16 @@ reviewed work goes through the plans routes. Full contracts and author
 examples live in `docs/extensions-v2.md`.
 
 The palette projects v2 commands as `v2tool:<extensionId>:<commandId>`
-entries through the v2 bridge.
+entries through the v2 bridge. Offering one is a promise about its outcome:
+`src/components/extensions-v2/command-outcomes.ts` routes each command to the
+dialog that orchestrates it, the view that shows its list or status, or the
+action it runs with a message built from the returned value. A command whose
+result has nowhere to go is not offered, and the row, menu and sidebar
+contributions dispatch through the same table. Drop Rules' `apply` and
+`prepare-drag` are absent from the palette on purpose: they need a
+staging/destination grant from the drop menu. `drop-rules-v2.open-settings`
+opens the Settings Extensions tab, Sound Shelf's `list` opens the Shelf view,
+and Auto Tag's `clap-status` and `list-candidates` open the Auto Tag board.
 
 ## Contracts
 

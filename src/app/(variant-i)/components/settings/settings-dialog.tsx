@@ -1,13 +1,23 @@
 "use client";
 
 // app-v3 adapter for SettingsDialog: same props, tabs and callbacks. Drawn in
-// the V8 visual language (settings.css): head with version and status, top
-// tab bar, then the active tab.
-import { useState } from "react";
+// the V8 visual language (settings.css): the prototype's scrim, 768px panel,
+// head with version, status pill and close button, top tab bar, then the
+// active tab.
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Database, FolderOpen, Info, Layers, ListMusic, Monitor, SlidersHorizontal } from "lucide-react";
+import {
+  Database,
+  FolderOpen,
+  Info,
+  Layers,
+  ListMusic,
+  Monitor,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 
-import { Dialog, TabPanel } from "@/components/variant-i";
+import { TabPanel } from "@/components/variant-i";
 
 import { cn } from "@/lib/utils";
 
@@ -40,21 +50,22 @@ const SETTINGS_TABS = [
 export function V3SettingsDialog({ open, onOpenChange, ...props }: SettingsDialogProps) {
   const resetKey = `${open ? "open" : "closed"}:${props.initialTab ?? "library"}:${props.settings.libraryRoot ?? ""}`;
 
+  if (!open) return null;
+
   return (
-    <Dialog
-      open={open}
-      onClose={() => onOpenChange(false)}
-      labelledBy="v3-settings-title"
-      describedBy="v3-settings-desc"
-      maxWidth="max-w-3xl"
-      className="rounded-[14px] border-[color:var(--fy-line-strong)] bg-[color:var(--fy-shell)] p-0 shadow-[0_24px_64px_rgba(0,0,0,0.5)]"
+    <div
+      className="v8s-scrim"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onOpenChange(false);
+      }}
     >
-      {open ? <V3SettingsDialogBody key={resetKey} {...props} /> : null}
-    </Dialog>
+      <V3SettingsDialogBody key={resetKey} onClose={() => onOpenChange(false)} {...props} />
+    </div>
   );
 }
 
 function V3SettingsDialogBody({
+  onClose,
   initialTab = "library",
   settings,
   onSaveRoot,
@@ -77,23 +88,42 @@ function V3SettingsDialogBody({
   onResetShortcuts,
   removeDefault,
   onRemoveDefaultChange,
-}: SettingsDialogBodyProps) {
+}: SettingsDialogBodyProps & { onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   return (
-    <div className="v8s">
+    <div className="v8s" role="dialog" aria-modal="true" aria-labelledby="v3-settings-title" aria-describedby="v3-settings-desc">
       <header className="v8s-head">
         <div className="v8s-title">
           <h2 id="v3-settings-title">
             <Database aria-hidden />
             Settings
           </h2>
-          <p id="v3-settings-desc">v{APP_VERSION} · Foleyard Core</p>
+          <p id="v3-settings-desc" className="mono">
+            v{APP_VERSION} · Foleyard Core
+          </p>
         </div>
-        <div className="v8s-status">
+        <span className="v8s-status" role="status">
           <i aria-hidden data-live={scanStatus.running} />
-          <span>{scanStatus.running ? scanStatus.phase : "Service Online"}</span>
-        </div>
+          {scanStatus.running ? scanStatus.phase : "Service Online"}
+        </span>
+        <button ref={closeRef} type="button" className="v8s-close" aria-label="Close settings" onClick={onClose}>
+          <X aria-hidden />
+        </button>
       </header>
 
       <div role="tablist" aria-label="Settings sections" className="v8s-tabs">

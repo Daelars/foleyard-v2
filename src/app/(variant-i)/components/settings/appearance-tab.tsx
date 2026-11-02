@@ -32,7 +32,7 @@ export function V3SettingsAppearanceTab({ zoom = 100, onUpdateZoom }: Appearance
           value={zoom}
           onChange={(event) => handleSliderChange(Number(event.target.value))}
         />
-        <div aria-hidden className="v8s-marks">
+        <div aria-hidden className="v8s-marks mono">
           <span>50%</span>
           <span>100%</span>
           <span>200%</span>

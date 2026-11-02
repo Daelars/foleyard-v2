@@ -87,7 +87,7 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
                     <span>{collection.name}</span>
                     {isSmart && <span className="v8s-pill">Smart</span>}
                   </span>
-                  <span className="v8s-item-count">{collection.fileCount ?? 0}</span>
+                  <span className="v8s-item-count mono">{collection.fileCount ?? 0}</span>
                   {confirming ? null : (
                     <span className="v8s-item-acts">
                       {isSmart && onConvertToRegularCollection && (
@@ -115,19 +115,17 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
                       )}
                     </span>
                   )}
-                  <span className={confirming ? undefined : "v8s-item-acts"}>
-                    <RemoveAction
-                      label={`Delete collection ${collection.name}`}
-                      verb="Delete"
-                      asking={confirming}
-                      onAsk={() => setConfirmingDelete({ kind: "collection", id: collection.id })}
-                      onCancel={() => setConfirmingDelete(null)}
-                      onConfirm={() => {
-                        setConfirmingDelete(null);
-                        void handleDeleteCollection(collection.id);
-                      }}
-                    />
-                  </span>
+                  <RemoveAction
+                    label={`Delete collection ${collection.name}`}
+                    verb="Delete"
+                    asking={confirming}
+                    onAsk={() => setConfirmingDelete({ kind: "collection", id: collection.id })}
+                    onCancel={() => setConfirmingDelete(null)}
+                    onConfirm={() => {
+                      setConfirmingDelete(null);
+                      void handleDeleteCollection(collection.id);
+                    }}
+                  />
                 </div>
               );
             })
@@ -149,7 +147,7 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
           />
           <SettingsButton tone="primary" onClick={handleCreateTag} disabled={!newTagName.trim()}>
             <Plus aria-hidden />
-            Add
+            Create
           </SettingsButton>
         </div>
 
@@ -161,23 +159,26 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
               const confirming = isConfirming("tag", tag.id);
               return (
                 <div key={tag.id} className="v8s-item">
-                  <span aria-hidden className="v8s-dot" style={{ backgroundColor: tag.color }} />
+                  <span
+                    aria-hidden
+                    className="v8s-dot"
+                    data-empty={tag.color ? undefined : "true"}
+                    style={tag.color ? { backgroundColor: tag.color } : undefined}
+                  />
                   <span className="v8s-item-name">
                     <span>{tag.name}</span>
                   </span>
-                  <span className={confirming ? undefined : "v8s-item-acts"}>
-                    <RemoveAction
-                      label={`Delete tag ${tag.name}`}
-                      verb="Delete"
-                      asking={confirming}
-                      onAsk={() => setConfirmingDelete({ kind: "tag", id: tag.id })}
-                      onCancel={() => setConfirmingDelete(null)}
-                      onConfirm={() => {
-                        setConfirmingDelete(null);
-                        void handleDeleteTag(tag.id);
-                      }}
-                    />
-                  </span>
+                  <RemoveAction
+                    label={`Delete tag ${tag.name}`}
+                    verb="Delete"
+                    asking={confirming}
+                    onAsk={() => setConfirmingDelete({ kind: "tag", id: tag.id })}
+                    onCancel={() => setConfirmingDelete(null)}
+                    onConfirm={() => {
+                      setConfirmingDelete(null);
+                      void handleDeleteTag(tag.id);
+                    }}
+                  />
                 </div>
               );
             })

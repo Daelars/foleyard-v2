@@ -86,6 +86,20 @@ export {
   upsertFileEmbedding,
 } from "@/lib/database/embedding-repository";
 
+export {
+  deleteFileAnalysisRecord,
+  getFileAnalysisRecord,
+  upsertFileAnalysisRecord,
+} from "@/lib/database/analysis-repository";
+
+export {
+  createFileRegion,
+  deleteFileRegion,
+  getFileRegion,
+  listFileRegions,
+  updateFileRegion,
+} from "@/lib/database/region-repository";
+
 import { sqlite } from "@/lib/database/connection";
 import { SqliteAudioFileRepository } from "@/lib/database/file-repository";
 import { SqliteTagRepository } from "@/lib/database/tag-repository";

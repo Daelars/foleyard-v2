@@ -58,6 +58,9 @@ import { V3FileTable } from "./components/file-table/file-table";
 import { V3OrganizeView } from "./components/organize";
 import { V3SettingsDialog } from "./components/settings/settings-dialog";
 import { V3IconRail } from "./components/rail";
+import { V3WorkspaceSidebar } from "./components/sidebar/sidebar";
+import { resolveSidebarExtensions } from "./components/sidebar/model";
+import { isV8SidebarEnabled } from "@/lib/v8-flags";
 import {
   Button,
   Dialog,
@@ -671,6 +674,47 @@ function AppV3Content() {
 
   const railView = view.railView;
 
+  // V8 pieces 7 and 8: the column replaces the icon rail behind a build flag.
+  // Extensions come from today's `sidebar` contributions through the shared
+  // availability evaluator, so a row appears only while its extension is
+  // enabled and every declared permission is approved.
+  const v8Sidebar = isV8SidebarEnabled();
+  const sidebarExtensions = useMemo(
+    () => resolveSidebarExtensions(v2Catalog.catalog, v2UiState),
+    [v2Catalog.catalog, v2UiState],
+  );
+  // Sound Shelf's item count is already loaded for the rail badge; every
+  // other extension has no cheap count, so its badge is the running pip only.
+  const sidebarExtensionCounts = useMemo(
+    () => ({ [SOUND_SHELF_V2_ID]: shelf.soundShelfItemCount }),
+    [shelf.soundShelfItemCount],
+  );
+  const invokeSidebarContribution = useCallback(
+    (item: V2ResolvedContribution) => invokeV2RowCommand(item, []),
+    [invokeV2RowCommand],
+  );
+  const sidebarProps = {
+    currentView,
+    selectedCollection,
+    libraryCount: settingsScan.settings.stats.activeFiles,
+    favoritesCount,
+    tagsCount: org.tags.length,
+    collections: org.collections,
+    hasLibrary: settingsScan.settings.libraryRoots.length > 0,
+    scanRunning: settingsScan.scanStatus.running,
+    scanPhase: settingsScan.scanStatus.phase,
+    extensions: sidebarExtensions,
+    extensionCounts: sidebarExtensionCounts,
+    onSelectAll: showLibrary,
+    onSelectFavorites: showFavorites,
+    onSelectOrganize: showOrganize,
+    onSelectCollection: handleOpenCollection,
+    onManageCollections: showOrganize,
+    onInvokeContribution: invokeSidebarContribution,
+    onManageExtensions: () => settingsScan.openSettingsTab("extensions"),
+    onOpenSettings: settingsScan.openSettings,
+  };
+
   const viewHeading =
     currentView === "favorites"
       ? "Favorites"
@@ -723,22 +767,26 @@ function AppV3Content() {
     <VariantIProvider className="relative flex h-full flex-col overflow-hidden bg-canvas font-sans">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in_oklab,var(--accent-fill)_13%,transparent),transparent_38%),radial-gradient(circle_at_bottom_right,color-mix(in_oklab,var(--accent-fill)_6%,transparent),transparent_40%)]" />
       <div className="relative flex min-h-0 flex-1">
-        <V3IconRail
-          className="hidden md:flex"
-          activeView={railView}
-          favoritesCount={favoritesCount}
-          shelfCount={shelf.soundShelfItemCount}
-          onSelectLibrary={showLibrary}
-          onSelectFavorites={showFavorites}
-          onSelectShelf={showShelf}
-          showShelf={soundShelfEnabled}
-          onSelectExtensions={handleShowExtensions}
-          onSelectOrganize={showOrganize}
-          showAutoTag={autoTagEnabled}
-          onSelectAutoTag={showAutoTag}
-          onOpenSettings={settingsScan.openSettings}
-          settingsActive={settingsScan.showSettings}
-        />
+        {v8Sidebar ? (
+          <V3WorkspaceSidebar className="v8sb-desktop" {...sidebarProps} />
+        ) : (
+          <V3IconRail
+            className="hidden md:flex"
+            activeView={railView}
+            favoritesCount={favoritesCount}
+            shelfCount={shelf.soundShelfItemCount}
+            onSelectLibrary={showLibrary}
+            onSelectFavorites={showFavorites}
+            onSelectShelf={showShelf}
+            showShelf={soundShelfEnabled}
+            onSelectExtensions={handleShowExtensions}
+            onSelectOrganize={showOrganize}
+            showAutoTag={autoTagEnabled}
+            onSelectAutoTag={showAutoTag}
+            onOpenSettings={settingsScan.openSettings}
+            settingsActive={settingsScan.showSettings}
+          />
+        )}
 
         <Dialog
           open={view.showMobileSidebar}
@@ -750,42 +798,50 @@ function AppV3Content() {
             <DialogTitle id="app-v3-mobile-nav-title">
               <span className="sr-only">Navigation Menu</span>
             </DialogTitle>
-            <V3IconRail
-              activeView={railView}
-              favoritesCount={favoritesCount}
-              shelfCount={shelf.soundShelfItemCount}
-              onSelectLibrary={() => {
-                showLibrary();
-                view.closeMobileSidebar();
-              }}
-              onSelectFavorites={() => {
-                showFavorites();
-                view.closeMobileSidebar();
-              }}
-              onSelectShelf={() => {
-                showShelf();
-                view.closeMobileSidebar();
-              }}
-              showShelf={soundShelfEnabled}
-              onSelectExtensions={() => {
-                handleShowExtensions();
-                view.closeMobileSidebar();
-              }}
-              onSelectOrganize={() => {
-                showOrganize();
-                view.closeMobileSidebar();
-              }}
-              showAutoTag={autoTagEnabled}
-              onSelectAutoTag={() => {
-                showAutoTag();
-                view.closeMobileSidebar();
-              }}
-              onOpenSettings={() => {
-                settingsScan.openSettings();
-                view.closeMobileSidebar();
-              }}
-              settingsActive={settingsScan.showSettings}
-            />
+            {v8Sidebar ? (
+              <V3WorkspaceSidebar
+                className="v8sb-dialog"
+                {...sidebarProps}
+                onNavigate={view.closeMobileSidebar}
+              />
+            ) : (
+              <V3IconRail
+                activeView={railView}
+                favoritesCount={favoritesCount}
+                shelfCount={shelf.soundShelfItemCount}
+                onSelectLibrary={() => {
+                  showLibrary();
+                  view.closeMobileSidebar();
+                }}
+                onSelectFavorites={() => {
+                  showFavorites();
+                  view.closeMobileSidebar();
+                }}
+                onSelectShelf={() => {
+                  showShelf();
+                  view.closeMobileSidebar();
+                }}
+                showShelf={soundShelfEnabled}
+                onSelectExtensions={() => {
+                  handleShowExtensions();
+                  view.closeMobileSidebar();
+                }}
+                onSelectOrganize={() => {
+                  showOrganize();
+                  view.closeMobileSidebar();
+                }}
+                showAutoTag={autoTagEnabled}
+                onSelectAutoTag={() => {
+                  showAutoTag();
+                  view.closeMobileSidebar();
+                }}
+                onOpenSettings={() => {
+                  settingsScan.openSettings();
+                  view.closeMobileSidebar();
+                }}
+                settingsActive={settingsScan.showSettings}
+              />
+            )}
           </div>
         </Dialog>
 
@@ -1149,6 +1205,7 @@ function AppV3Content() {
       <V3SettingsDialog
         open={settingsScan.showSettings}
         onOpenChange={settingsScan.setShowSettings}
+        initialTab={settingsScan.settingsTab}
         settings={settingsScan.settings}
         onSaveRoot={settingsScan.handleSaveRoot}
         onRemoveRoot={settingsScan.handleRemoveRoot}

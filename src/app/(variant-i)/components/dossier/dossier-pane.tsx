@@ -21,7 +21,6 @@ import {
 import { Pause, Play, Plus, X } from "lucide-react";
 
 import { useWaveformPeaks } from "@/components/AudioPlayer/use-waveform-peaks";
-import type { TagOrigin } from "@yard-core";
 
 import type {
   FileCollectionRecord,
@@ -139,7 +138,7 @@ function splitFilename(filename: string): { stem: string; ext: string } {
 
 function originText(tag: FileRecord["tags"][number]): string | null {
   if (!tag.origin) return null;
-  const label = ORIGIN_LABEL[tag.origin as TagOrigin];
+  const label = ORIGIN_LABEL[tag.origin];
   return typeof tag.confidence === "number"
     ? `${label} ${tag.confidence.toFixed(2)}`
     : label;
@@ -318,28 +317,31 @@ export function V3DossierPane({
             Tags <span className="mono">{file.tags.length}</span>
           </h2>
           <div className="ds-chips">
-            {file.tags.map((tag) => (
-              <span
-                key={tag.id}
-                className="ds-chip"
-                data-origin={tag.origin ?? "manual"}
-              >
-                <span className="ds-chip-dot" aria-hidden />
-                <span className="ds-chip-name">{tag.name}</span>
-                {originText(tag) ? (
-                  <span className="ds-chip-origin">{originText(tag)}</span>
-                ) : null}
-                <button
-                  type="button"
-                  className="ds-chip-x"
-                  aria-label={`Remove tag ${tag.name}`}
-                  title={`Remove ${tag.name}`}
-                  onClick={() => void onToggleTag(file.id, tag.id)}
+            {file.tags.map((tag) => {
+              const origin = originText(tag);
+              return (
+                <span
+                  key={tag.id}
+                  className="ds-chip"
+                  data-origin={tag.origin ?? "manual"}
                 >
-                  <X aria-hidden />
-                </button>
-              </span>
-            ))}
+                  <span className="ds-chip-dot" aria-hidden />
+                  <span className="ds-chip-name">{tag.name}</span>
+                  {origin ? (
+                    <span className="ds-chip-origin">{origin}</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="ds-chip-x"
+                    aria-label={`Remove tag ${tag.name}`}
+                    title={`Remove ${tag.name}`}
+                    onClick={() => void onToggleTag(file.id, tag.id)}
+                  >
+                    <X aria-hidden />
+                  </button>
+                </span>
+              );
+            })}
 
             <form
               className="ds-chip ds-chip--suggest ds-tagadd"

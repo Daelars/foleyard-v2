@@ -27,6 +27,7 @@ import {
   getV2Registry,
   unregisterV2Extension,
 } from "@/lib/extensions-v2/host";
+import { deleteV2SettingsRow } from "@/lib/extensions-v2/settings-state";
 
 const PROBE_ID = "discovery-probe";
 let handlerCalls = 0;
@@ -69,6 +70,14 @@ afterEach(() => {
     unregisterV2Extension(PROBE_ID);
   } catch {
     // absence is explicit, not fatal
+  }
+  // Unregister persists `enabled=false` for the probe. Delete that row so the
+  // file leaves no state behind; `vitest.setup.ts` already pointed the host at
+  // a throwaway database, never the checkout's `foleyard.sqlite`.
+  try {
+    deleteV2SettingsRow(`v2:enablement:${PROBE_ID}`);
+  } catch {
+    // the database was never opened by this file
   }
   handlerCalls = 0;
 });

@@ -205,24 +205,26 @@ export const MAX_RECENT_DROPS = 20;
 function readRecentDrops(ctx: V2HandlerContext): DropRulesV2RecentDrop[] {
   const raw = ctx.operations.state.read(RECENT_DROPS_KEY);
   if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is DropRulesV2RecentDrop => {
-    if (typeof entry !== "object" || entry === null) return false;
-    const value = entry as Partial<DropRulesV2RecentDrop>;
-    return (
-      typeof value.id === "string" &&
-      value.id.length > 0 &&
-      typeof value.fileId === "string" &&
-      typeof value.filename === "string" &&
-      value.filename.length > 0 &&
-      typeof value.outputName === "string" &&
-      value.outputName.length > 0 &&
-      (value.kind === "copied" || value.kind === "renamed") &&
-      typeof value.destGrantId === "string" &&
-      value.destGrantId.length > 0 &&
-      typeof value.usedReportWritten === "boolean" &&
-      typeof value.at === "string"
-    );
-  });
+  return raw
+    .filter((entry): entry is DropRulesV2RecentDrop => {
+      if (typeof entry !== "object" || entry === null) return false;
+      const value = entry as Partial<DropRulesV2RecentDrop>;
+      return (
+        typeof value.id === "string" &&
+        value.id.length > 0 &&
+        typeof value.fileId === "string" &&
+        typeof value.filename === "string" &&
+        value.filename.length > 0 &&
+        typeof value.outputName === "string" &&
+        value.outputName.length > 0 &&
+        (value.kind === "copied" || value.kind === "renamed") &&
+        typeof value.destGrantId === "string" &&
+        value.destGrantId.length > 0 &&
+        typeof value.usedReportWritten === "boolean" &&
+        typeof value.at === "string"
+      );
+    })
+    .slice(0, MAX_RECENT_DROPS);
 }
 
 function writeRecentDrops(

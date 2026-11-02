@@ -14,7 +14,7 @@
     { "id": "filesystem", "path": "docs/filesystem.md", "title": "Filesystem", "status": "current", "audience": "developers" },
     { "id": "settings", "path": "docs/settings.md", "title": "Settings", "status": "current", "audience": "developers" },
     { "id": "database", "path": "docs/database.md", "title": "Database", "status": "current", "audience": "developers" },
-    { "id": "dossier", "path": "docs/dossier.md", "title": "Dossier analysis", "status": "current", "audience": "developers" },
+    { "id": "dossier-analysis", "path": "docs/dossier.md", "title": "Dossier analysis", "status": "current", "audience": "developers" },
     { "id": "extensions", "path": "docs/extensions.md", "title": "Bundled extensions", "status": "historical", "audience": "developers" },
     { "id": "extensions-v2", "path": "docs/extensions-v2.md", "title": "Extension authoring (v2 API)", "status": "current", "audience": "developers" },
     { "id": "extensions-v2-migration", "path": "docs/extensions-v2-migration.md", "title": "Extension v1 to v2 retirement", "status": "current", "audience": "developers" },

@@ -17,11 +17,11 @@ import {
   type DropRulesV2ApplyResult,
 } from "@foleyard/drop-rules-v2";
 
-import { Dialog } from "@/components/variant-i";
 import { getDesktopBridge, isDesktopApp } from "@/lib/desktop";
 import { invokeV2Command } from "@/lib/extensions-v2/contributions";
 
 import "../flows.css";
+import { V8FlowModal } from "./v8-modal";
 
 type PreviewValue = {
   fileIds: string[];
@@ -91,24 +91,14 @@ export function V3DropRulesV2PreviewDialog({
   filenames: Record<string, string>;
 }) {
   const idsKey = fileIds.join("\0");
-  return (
-    <Dialog
-      open={open}
-      onClose={() => onOpenChange(false)}
-      labelledBy={TITLE_ID}
-      maxWidth="max-w-[520px]"
-      className="rounded-[14px] border-[color:var(--fy-line-strong)] bg-[color:var(--fy-shell)] p-0 shadow-[0_24px_64px_rgba(0,0,0,0.5)]"
-    >
-      {open ? (
-        <DropRulesPreviewBody
-          key={idsKey}
-          idsKey={idsKey}
-          filenames={filenames}
-          onOpenChange={onOpenChange}
-        />
-      ) : null}
-    </Dialog>
-  );
+  return open ? (
+    <DropRulesPreviewBody
+      key={idsKey}
+      idsKey={idsKey}
+      filenames={filenames}
+      onOpenChange={onOpenChange}
+    />
+  ) : null;
 }
 
 function DropRulesPreviewBody({
@@ -318,74 +308,73 @@ function DropRulesPreviewBody({
   }, [ids, onOpenChange]);
 
   return (
-    <div className="v8f">
-      <header className="v8f-head">
-        <h2 id={TITLE_ID}>Drop Rules</h2>
-      </header>
+    <V8FlowModal
+      title="Drop Rules"
+      titleId={TITLE_ID}
+      onClose={() => onOpenChange(false)}
+      footer={
+        <>
+          <button
+            type="button"
+            className="v8f-btn"
+            data-tone="ghost"
+            onClick={() => onOpenChange(false)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="v8f-btn"
+            data-tone="primary"
+            disabled={busy || phase !== "ready" || ok === 0}
+            title={
+              isDesktopApp()
+                ? undefined
+                : "Copying requires the desktop app (destination grant unavailable)"
+            }
+            onClick={() => void handleCopy()}
+          >
+            {settings.copyOnDrop ? `Copy ${ok}` : `Apply to ${ok}`}
+          </button>
+        </>
+      }
+    >
+      <p className="v8f-desc mono">
+        {phase === "ready" && !settings.renameOnDrop
+          ? "Names unchanged"
+          : settings.renamePattern}
+      </p>
 
-      <div className="vi-scroll v8f-body">
-        <p className="v8f-note mono">
-          {phase === "ready" && !settings.renameOnDrop
-            ? "Names unchanged"
-            : settings.renamePattern}
+      {phase === "loading" ? (
+        <p className="v8f-note" role="status">
+          Planning output names…
         </p>
+      ) : null}
 
-        {phase === "loading" ? (
-          <p className="v8f-note" role="status">
-            Planning output names…
-          </p>
-        ) : null}
+      {phase === "ready" ? (
+        <ul className="v8f-preview" aria-label="Drop preview">
+          {rows.map((row) => (
+            <li key={row.id} data-missing={row.missing ? "true" : undefined}>
+              <span className="v8f-preview-src">{row.filename}</span>
+              <span className="v8f-preview-out mono">
+                {row.missing ? "Missing" : row.output}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-        {phase === "ready" ? (
-          <ul className="v8f-preview" aria-label="Drop preview">
-            {rows.map((row) => (
-              <li key={row.id} data-missing={row.missing ? "true" : undefined}>
-                <span className="v8f-preview-src">{row.filename}</span>
-                <span className="v8f-preview-out mono">
-                  {row.missing ? "Missing" : row.output}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+      {warnings.map((warning) => (
+        <p key={warning} className="v8f-validation">
+          {warning}
+        </p>
+      ))}
 
-        {warnings.map((warning) => (
-          <p key={warning} className="v8f-validation">
-            {warning}
-          </p>
-        ))}
-
-        {error ? (
-          <p role="alert" className="v8f-validation" data-tone="error">
-            {error}
-          </p>
-        ) : null}
-      </div>
-
-      <footer className="v8f-foot">
-        <button
-          type="button"
-          className="v8f-btn"
-          data-tone="ghost"
-          onClick={() => onOpenChange(false)}
-        >
-          Close
-        </button>
-        <button
-          type="button"
-          className="v8f-btn"
-          data-tone="primary"
-          disabled={busy || phase !== "ready" || ok === 0 || !isDesktopApp()}
-          title={
-            isDesktopApp()
-              ? undefined
-              : "Copying requires the desktop app (destination grant unavailable)"
-          }
-          onClick={() => void handleCopy()}
-        >
-          {settings.copyOnDrop ? `Copy ${ok}` : `Apply to ${ok}`}
-        </button>
-      </footer>
-    </div>
+      {error ? (
+        <p role="alert" className="v8f-validation" data-tone="error">
+          {error}
+        </p>
+      ) : null}
+    </V8FlowModal>
   );
 }

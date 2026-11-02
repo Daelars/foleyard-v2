@@ -5,6 +5,13 @@ import { toast } from "sonner";
 
 import type { ExtensionV2Catalog } from "@yard-core";
 import {
+  MAKE_PACK_V2_ID,
+  MAKE_PACK_V2_SOURCE_RECENT,
+  MAKE_PACK_V2_SOURCE_SELECTION,
+  MAKE_PACK_V2_SOURCE_SHELF,
+  type MakePackV2Source,
+} from "@foleyard/make-pack-v2";
+import {
   FOLDER_JANITOR_V2_DELETE_FOLDERS,
   FOLDER_JANITOR_V2_ID,
   FOLDER_JANITOR_V2_SCAN_FOLDER,
@@ -21,6 +28,7 @@ import {
   resolveV2UiPoint,
   type V2UiState,
 } from "@/lib/extensions-v2/contributions";
+import { requestMakePack } from "@/lib/make-pack-request";
 
 /**
  * Bridge between the v2 catalog and the existing command palette
@@ -49,6 +57,12 @@ export type V2PaletteDialogOpeners = {
   onOpenGather?: () => void;
   /** Open the Drop Rules preview over the current selection. */
   onOpenDropRulesPreview?: (fileIds: string[]) => void;
+};
+
+const MAKE_PACK_SOURCES: Record<string, MakePackV2Source> = {
+  [MAKE_PACK_V2_SOURCE_SELECTION]: "selection",
+  [MAKE_PACK_V2_SOURCE_SHELF]: "shelf",
+  [MAKE_PACK_V2_SOURCE_RECENT]: "recent",
 };
 
 export function useV2PaletteBridge(
@@ -86,7 +100,6 @@ export function useV2PaletteBridge(
     );
     return [...resolved, ...dropPreview];
   }, [catalog, selectionKey, uiState]);
-
   const { onOpenJanitor, onOpenGather, onOpenDropRulesPreview } = openers;
   const runV2Command = useCallback(
     (extensionId: string, commandId: string) => {
@@ -105,6 +118,16 @@ export function useV2PaletteBridge(
       }
       if (extensionId === LIBRARY_GATHERER_V2_ID && onOpenGather) {
         onOpenGather();
+        return;
+      }
+      // Make Pack is dialog-owned: its commands return a review plan, so
+      // running them headless leaves nowhere to confirm. Hand the source to
+      // the dialog the row and shelf entry points use.
+      if (extensionId === MAKE_PACK_V2_ID) {
+        requestMakePack({
+          source: MAKE_PACK_SOURCES[commandId] ?? "recent",
+          fileIds: selectionKey.split("\0").filter(Boolean),
+        });
         return;
       }
       if (

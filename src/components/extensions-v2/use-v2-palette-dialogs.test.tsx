@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useExtensionUi } from "@/app/library/use-extension-ui";
 import { emptyV2UiState } from "@/lib/extensions-v2/contributions";
+import { subscribeMakePack } from "@/lib/make-pack-request";
 import { useV2PaletteBridge } from "./use-v2-palette";
 
 // Area: v2 dialog routing. v2 scan/gather commands return values and
@@ -75,8 +76,7 @@ describe("v2 palette dialog routing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("opens the Drop Rules preview over the selection", () => {
-    const fetchMock = vi.fn(async () => ({
+  it("opens the Drop Rules preview over the selection", () => {    const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({ ok: true, outcome: { kind: "immediate", value: {} } }),
     }));
@@ -95,8 +95,32 @@ describe("v2 palette dialog routing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("stays headless without openers", () => {
+  it("hands make pack commands to the dialog instead of running headless", () => {
     const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true, outcome: { kind: "immediate", value: {} } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() =>
+      useV2PaletteBridge(["a", "b"], null, emptyV2UiState()),
+    );
+    const seen: Array<{ source: string; fileIds: string[] }> = [];
+    const unsubscribe = subscribeMakePack((request) => seen.push(request));
+
+    act(() => {
+      result.current.runV2Command("make-pack-v2", "make-pack-v2.from-shelf");
+      result.current.runV2Command("make-pack-v2", "make-pack-v2.from-recent");
+    });
+    unsubscribe();
+
+    expect(seen).toEqual([
+      { source: "shelf", fileIds: ["a", "b"] },
+      { source: "recent", fileIds: ["a", "b"] },
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("stays headless without openers", () => {    const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({ ok: true, outcome: { kind: "immediate", value: {} } }),
     }));

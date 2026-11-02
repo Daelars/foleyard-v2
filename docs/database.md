@@ -14,6 +14,10 @@ SQL in `src/lib/database/migrations.ts`; there is no drizzle-kit workflow
 unwired by design). `CURRENT_SCHEMA_VERSION = 3` with a `schema_migrations`
 ledger records what was applied.
 
+Two release guards run before any migration statement: a file-backed
+database is copied first, and a database whose ledger records a newer schema
+than this build implements is refused rather than "upgraded".
+
 There is no remote database, no public data SDK, and no external provider.
 
 ## Responsibilities and boundaries
@@ -68,6 +72,23 @@ to `CURRENT_SCHEMA_VERSION` without data loss; version recording is wrapped
 in a transaction and treated as diagnostic (schema application failure is
 what would throw, not ledger writes).
 
+Upgrade safety (`src/lib/database/backup.ts`): when a migration is pending
+for a file-backed database, `initializeDatabaseSchema` copies it first with
+`VACUUM INTO` to `<database>.bak-<UTC timestamp>-<from version>` next to the
+database. `VACUUM INTO` reads through the WAL, so committed frames still in
+`-wal` are in the copy; a plain file copy would miss them. The newest
+`RETAINED_MIGRATION_BACKUPS` (3) copies are kept per database file; older
+ones are pruned. In-memory databases, a brand-new file with no tables, and a
+database already at `CURRENT_SCHEMA_VERSION` are not copied. Desktop copies
+the file into `%APPDATA%/Foleyard` before the server opens it, so the backup
+lands there beside the user's database.
+
+Downgrade safety: `assertDatabaseSchemaSupported` reads the ledger before
+any DDL. If the highest recorded version is greater than
+`CURRENT_SCHEMA_VERSION`, it throws `DatabaseSchemaTooNewError` and nothing
+is written, so an older build cannot baseline the ledger down or add
+half-understood tables to a database a newer build wrote.
+
 v2 rows reuse this table with no new migration: `extension:*:setting:*`
 (authored settings), `v2state:<id>` (versioned workflow envelopes),
 `v2:approvals` (explicit permission approvals), `v2:jobs:snapshot`
@@ -93,6 +114,15 @@ Database paths (`src/lib/database-path.ts`):
   reports `not-initialized`; with a handle it reports `ready` +
   `unversioned` (no ledger) or `versioned` + `appliedVersion`. It never
   initializes or migrates.
+- `assertDatabaseSchemaSupported(sqlite)` returns the applied version (or
+  `null`) and throws `DatabaseSchemaTooNewError` when the ledger is ahead of
+  this build. `DatabaseSchemaTooNewError` carries `appliedVersion` and
+  `supportedVersion`.
+- `backupBeforeMigration(sqlite, fromVersion, toVersion, options?)` returns
+  the `MigrationBackup` it wrote (`path`, `fromVersion`, `toVersion`) or
+  `null` when there is nothing to copy. A failed copy throws
+  `DatabaseBackupError` and the migration does not run.
+  `RETAINED_MIGRATION_BACKUPS = 3`.
 - SQLite's `PRAGMA user_version` is not used as an app version and is never
   read or written by this module. Do not relabel that internal cookie as a
   migration version.
@@ -101,6 +131,13 @@ Database paths (`src/lib/database-path.ts`):
 
 - Probe failures (unreadable ledger, bad handle) report `unavailable` rather
   than throwing, so identity endpoints stay up when the DB is down.
+- A database from a newer build is refused with `DatabaseSchemaTooNewError`
+  before any write; the message says which version this build supports and
+  that the database was left untouched. Recovering means installing the
+  newer build, or restoring a pre-upgrade copy.
+- A pending migration with no writable backup location is refused: the copy
+  is written before the migration, and a copy failure aborts the migration
+  rather than proceeding unprotected.
 - `ensureDesktopDatabaseInitialized` copies a legacy/project database only
   when the target does not exist; it never merges or overwrites.
 - WAL files (`foleyard.sqlite-wal`/`-shm`) are normal operation artifacts,
@@ -118,7 +155,9 @@ Database paths (`src/lib/database-path.ts`):
 - `src/lib/database/analysis-repository.ts` — cached measurements
 - `src/lib/database/region-repository.ts` — saved regions
 - `src/lib/database/migrations.ts` — DDL, `CURRENT_SCHEMA_VERSION`,
-  `getDatabaseVersionInfo`, `initializeDatabaseSchema`
+  `getDatabaseVersionInfo`, `assertDatabaseSchemaSupported`,
+  `initializeDatabaseSchema`
+- `src/lib/database/backup.ts` — pre-migration copy, naming, retention
 - `src/lib/database-path.ts` — web/desktop/legacy path resolution
 - `electron/main/database.cjs` — packaged desktop DB ensure/reset
 - `src/lib/runtime-info.ts` — surfaces the version probe in snapshots
@@ -137,6 +176,12 @@ Check the ledger directly:
 
 ```sql
 SELECT version, applied_at FROM schema_migrations ORDER BY version DESC LIMIT 1;
+```
+
+Find the copies taken before an upgrade (newest last):
+
+```powershell
+Get-ChildItem "$env:APPDATA\Foleyard" -Filter "foleyard.sqlite.bak-*" | Sort-Object Name
 ```
 
 ## Related documentation

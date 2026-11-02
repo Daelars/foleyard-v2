@@ -27,9 +27,11 @@ redesign-plan.md
 # local app data
 /foleyard.sqlite
 /foleyard.sqlite-*
+/foleyard.sqlite.bak-*
 /foleyard.db
 /*.sqlite
 /*.sqlite-*
+/*.sqlite.bak-*
 /*.db
 /*.db-*
 /.waveform-cache/

@@ -142,7 +142,9 @@ export const V3FileTable = memo(function V3FileTable({
     estimateSize: () => (density === "dense" ? 44 : 60),
     // The column head sticks inside the scrollport; rows measure from below it.
     scrollMargin,
-    overscan: 20,
+    // Visible rows plus a small buffer. A larger overscan mounted dozens of
+    // offscreen rows (and their row tags plus waveform requests) per viewport.
+    overscan: 4,
   });
 
   // Density changes the row height every virtual item was measured at; drop

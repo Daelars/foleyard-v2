@@ -1,3 +1,4 @@
+export * from "./domain/analysis";
 export * from "./domain/audio-file";
 export * from "./domain/collection";
 export * from "./domain/library";

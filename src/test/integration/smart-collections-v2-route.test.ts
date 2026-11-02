@@ -35,6 +35,9 @@ vi.mock("@/lib/db", () => ({
   getLibraryRoots: () => state.settings!.getLibraryRoots(),
   createSmartCollection: (name: string, filter: string) => state.collections!.createSmartCollection(name, filter),
   getAllCollections: () => state.collections!.getAllCollections(),
+  getCollectionById: (id: string) => state.collections!.getCollectionById(id),
+  getSmartCollectionCount: (id: string) => state.collections!.getSmartCollectionCount(id),
+  deleteCollection: (id: string) => state.collections!.deleteCollection(id),
   batchMarkRemoved: () => {},
   batchUpsertFiles: () => {},
 }));
@@ -82,5 +85,43 @@ describe("Smart Collections v2 route", () => {
     );
     expect(created?.isSmart).toBeTruthy();
     expect(created?.filter).toBe(JSON.stringify({ q: "kick" }));
+  });
+
+  it("lists saved smart collections and deletes one through the shelf", async () => {
+    const collectionId = state.collections!.createSmartCollection(
+      "Kicks",
+      JSON.stringify({ q: "kick" }),
+    );
+
+    const listed = await callRoute<{
+      ok: boolean;
+      outcome: { value: { items: Array<{ id: string; lines: Array<{ value?: string }>; verbs: Array<{ commandId: string; input: unknown }> }>; total: number } };
+    }>(POST, {
+      url: "http://localhost/api/extensions-v2/execute",
+      body: {
+        extensionId: SMART_V2,
+        commandId: "smart-collections-v2.list-shelf",
+        input: {},
+      },
+    });
+    expect(listed.status).toBe(200);
+    expect(listed.body.ok).toBe(true);
+    expect(listed.body.outcome.value.total).toBe(1);
+    const row = listed.body.outcome.value.items[0];
+    expect(row?.id).toBe(collectionId);
+    expect(row?.lines[0]?.value).toBe("kick");
+
+    const remove = row!.verbs[0];
+    const deleted = await callRoute<{ ok: boolean }>(POST, {
+      url: "http://localhost/api/extensions-v2/execute",
+      body: {
+        extensionId: SMART_V2,
+        commandId: remove!.commandId,
+        input: remove!.input,
+      },
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.ok).toBe(true);
+    expect(state.collections!.getCollectionById(collectionId)).toBeNull();
   });
 });

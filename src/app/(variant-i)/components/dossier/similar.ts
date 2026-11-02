@@ -80,10 +80,7 @@ export function parseSimilarSoundsResponse(body: unknown): SimilarSoundsState {
   return { status: "ready", matches };
 }
 
-/** Ask the existing auto-tag command for the files closest to this one. */
-export async function findSimilarSounds(
-  fileId: string,
-): Promise<SimilarSoundsState> {
+async function requestSimilarSounds(fileId: string): Promise<SimilarSoundsState> {
   const result = await invokeV2Command({
     extensionId: AUTO_TAG_V2_ID,
     commandId: AUTO_TAG_V2_FIND_SIMILAR,
@@ -93,4 +90,25 @@ export async function findSimilarSounds(
     return { status: "unavailable", reason: result.message };
   }
   return parseSimilarSoundsResponse(result.body);
+}
+
+/**
+ * Concurrent readers for the same file share one command. The dossier's
+ * Similar panel and the workbench's blind candidate mount together, so this
+ * keeps the similarity pass single without caching a result past the mount.
+ */
+const inflight = new Map<string, Promise<SimilarSoundsState>>();
+
+/** Ask the existing auto-tag command for the files closest to this one. */
+export function findSimilarSounds(
+  fileId: string,
+): Promise<SimilarSoundsState> {
+  const running = inflight.get(fileId);
+  if (running) return running;
+
+  const task = requestSimilarSounds(fileId).finally(() => {
+    if (inflight.get(fileId) === task) inflight.delete(fileId);
+  });
+  inflight.set(fileId, task);
+  return task;
 }

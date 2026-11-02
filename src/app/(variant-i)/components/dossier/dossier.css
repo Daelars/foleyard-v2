@@ -181,6 +181,385 @@
   margin-top: 10px;
 }
 
+/* Slot content that is itself a panel should not stack two top margins. */
+.ds-slot > .ds-sec:first-child {
+  margin-top: 0;
+}
+
+/* --- Analysis workbench ---------------------------------------------------- */
+
+.ds-work {
+  overflow: hidden;
+  border: 1px solid var(--fy-line);
+  border-radius: 12px;
+  background: var(--fy-panel);
+}
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ds-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+}
+
+.ds-cell > span {
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.ds-cell > b {
+  color: var(--fy-text-1);
+  font-size: 13.5px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-grid .ds-cell {
+  border-right: 1px solid var(--fy-line);
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.ds-grid .ds-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.ds-grid .ds-cell:nth-child(n + 4) {
+  border-bottom: none;
+}
+
+.ds-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-status svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.ds-status[data-tone="error"] {
+  color: color-mix(in oklab, var(--fy-danger) 82%, white);
+}
+
+.ds-status-action {
+  color: var(--fy-accent);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ds-controlrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--fy-line);
+}
+
+.ds-controlrow-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--fy-text-1);
+}
+
+.ds-btn:disabled {
+  background: transparent;
+  color: var(--fy-text-4);
+  cursor: not-allowed;
+}
+
+.ds-btn[data-applied="true"] {
+  background: color-mix(in oklab, var(--fy-success) 14%, transparent);
+  color: var(--fy-success);
+}
+
+.ds-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ds-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ds-toggle:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.ds-toggle:disabled {
+  color: var(--fy-text-4);
+  cursor: not-allowed;
+}
+
+.ds-toggle[data-on="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.ds-toggle[data-on="true"] svg {
+  color: var(--fy-accent);
+}
+
+.ds-diffwave {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--fy-line);
+}
+
+.ds-diffwave-label {
+  color: var(--fy-text-4);
+  font-size: 10.5px;
+}
+
+/* --- Saved regions --------------------------------------------------------- */
+
+.ds-regionbar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-region {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.ds-region[data-active="true"] {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+}
+
+.ds-region-apply {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 9px;
+  text-align: left;
+}
+
+.ds-region-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--fy-text-2);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-region[data-active="true"] .ds-region-name {
+  color: var(--fy-text-1);
+}
+
+.ds-region-time {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-size: 11px;
+}
+
+.ds-region-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  flex: 0 0 24px;
+  color: var(--fy-text-4);
+}
+
+.ds-region-x:hover {
+  color: var(--fy-danger);
+}
+
+.ds-region-x:disabled {
+  cursor: not-allowed;
+}
+
+.ds-region-x svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* --- Blind comparison ------------------------------------------------------ */
+
+.ds-blind-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--fy-line);
+}
+
+.ds-blind-slot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.ds-blind-slot + .ds-blind-slot {
+  border-left: 1px solid var(--fy-line);
+}
+
+.ds-blind-num {
+  color: var(--fy-text-1);
+  font-size: 13px;
+}
+
+.ds-blind-figure {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ds-blind-gain {
+  color: var(--fy-text-3);
+  font-size: 11px;
+}
+
+.ds-blind-name {
+  overflow: hidden;
+  color: var(--fy-text-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-blind-pick {
+  height: 26px;
+  flex: 0 0 auto;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  font-size: 11.5px;
+}
+
+.ds-blind-pick:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+}
+
+.ds-blind-note,
+.ds-blind-reveal {
+  margin-top: 8px;
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-blind-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--fy-text-3);
+  font-size: 12.5px;
+}
+
+.ds-blind-score {
+  color: var(--fy-text-1);
+  font-size: 13px;
+}
+
+.ds-blind-word {
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-blind-again {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 6px;
+  color: var(--fy-text-4);
+}
+
+.ds-blind-again:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+}
+
+.ds-blind-again svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ds-blind-open {
+  margin-top: 6px;
+  color: var(--fy-accent);
+  font-size: 12px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* --- Tags ------------------------------------------------------------------ */
 
 .ds-chips {

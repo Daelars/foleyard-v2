@@ -282,6 +282,18 @@ Shipped reference: Auto Tag v2 contributes
 `auto-tag-v2.promote-candidate` is Accept and
 `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
 
+Shipped reference: Drop Rules v2 contributes
+`drop-rules-v2.shelf-drops`. Its rows are the copies the tool's `apply`
+made, newest first, marked Copied or Renamed. The destructive
+`drop-rules-v2.undo-drop` verb ("Delete copy") deletes that copy through
+the authorized output-delete op and forgets the row; it only works while
+the destination grant the drop used is still live (grants are
+process-scoped and expire on restart). History is bounded to 20 entries
+and persisted in extension state. The tail is the real
+`drop-rules-v2.preview` command; a host must supply the preview dialog's
+selection/drop context, because a shelf tail invokes a command with no
+input.
+
 
 ## Contracts
 

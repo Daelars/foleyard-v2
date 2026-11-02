@@ -54,7 +54,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 36 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 38 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -83,6 +83,8 @@ approval; settings namespaces exist only where the port declares settings
 | `drop-rules-v2.apply` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.prepare-drag` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.open-settings` | global | — | | — | yes | `commands` |
+| `drop-rules-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `drop-rules-v2.undo-drop` | global | — | destructive | yes | yes | `commands` |
 | `folder-janitor-v2.scan-library` | global | — | | yes | yes | `commands` |
 | `folder-janitor-v2.scan-folder` | folder | — | | yes | yes | `commands` |
 | `folder-janitor-v2.remove-files` | selection | required | | — | yes | `commands` |
@@ -102,7 +104,9 @@ Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.
 `auto-tag-v2.list-shelf` returns a `V2ShelfPage` validated by the shelf
 contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`) rather
-than a command `result` schema.
+than a command `result` schema. `drop-rules-v2.list-shelf` does the same,
+and its `drop-rules-v2.undo-drop` verb deletes one copy the tool made
+through the authorized output-delete op.
 
 ## Runtime behavior
 

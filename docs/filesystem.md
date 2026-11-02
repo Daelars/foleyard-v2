@@ -53,10 +53,14 @@ token. Readable Library roots and writable destination grants stay
 distinct; missing, expired, or foreign grants deny. Operation
 services authorize the actual call, including derived output and
 temporary paths, and job-owned cleanup removes only the current
-job's resources. The B12 manifest-sidecar class is fixed by
-construction (the manifest travels as an in-memory archive entry,
-never a predictable dot-tmp file), and the fix is pinned by the Make
-Pack v2 integration suite instead of an expected-failure entry.
+job's resources. `files.deleteOutput` deletes one file the extension
+wrote into a live destination grant (a single name resolved inside the
+grant root, never a Library file, directory, or the root itself) and
+requires `files:delete`; Drop Rules' undo uses it to delete a drop's
+copy. The B12 manifest-sidecar class is fixed by construction (the
+manifest travels as an in-memory archive entry, never a predictable
+dot-tmp file), and the fix is pinned by the Make Pack v2 integration
+suite instead of an expected-failure entry.
 
 ## Contracts
 

@@ -513,6 +513,8 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         const data = (await res.json()) as {
           removed?: string[];
           failed?: Array<{ id: string }>;
+          trashed?: string[];
+          unlinked?: string[];
         };
         const removedIds = new Set(data.removed ?? ids);
         // Server truth wins: restore anything the server did not remove.
@@ -525,7 +527,12 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         );
         callbacksRef.current.onFilesRemoved(removedIds, mode);
         void loadFavoritesCount();
-        return { removedIds, failed: data.failed ?? [] };
+        return {
+          removedIds,
+          failed: data.failed ?? [],
+          trashed: data.trashed ?? [],
+          unlinked: data.unlinked ?? [],
+        };
       } catch {
         setFiles(snapshot);
         toast.error("Failed to remove files");
@@ -547,7 +554,19 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       if (result.failed.length > 0) {
         toast.error(`Could not remove ${result.failed.length} file(s)`);
       } else if (choice === "disk") {
-        toast.success(`Deleted ${result.removedIds.size} file(s) from disk`);
+        const trashed = result.trashed.length;
+        const unlinked = result.unlinked.length;
+        if (trashed > 0 && unlinked > 0) {
+          toast.success(
+            `Moved ${trashed} file(s) to the Recycle Bin, deleted ${unlinked} permanently`,
+          );
+        } else if (trashed > 0) {
+          toast.success(`Moved ${trashed} file(s) to the Recycle Bin`);
+        } else if (unlinked > 0) {
+          toast.success(`Deleted ${unlinked} file(s) from disk permanently`);
+        } else {
+          toast.success(`Deleted ${result.removedIds.size} file(s) from disk`);
+        }
       } else {
         toast.success(`Removed ${result.removedIds.size} file(s) from library`);
       }

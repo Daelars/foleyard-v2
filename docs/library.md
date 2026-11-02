@@ -37,8 +37,9 @@ the roots; its table-head folder toggle instead lists the library root
 derives folders from the files' paths. A file page also carries each
 file's tag attachments and regular-collection membership (`collections`)
 so the Dossier can render the selected row without extra requests.
-Removal is soft by default (`removedAt` set); permanent delete unlinks the
-file (see `docs/filesystem.md`) and marks it removed. The
+Removal is soft by default (`removedAt` set); permanent delete disposes of the
+file through the OS Recycle Bin / Trash where the runtime provides one and
+unlinks otherwise (see `docs/filesystem.md`), then marks it removed. The
 `use-library-files.ts` hook loads and coordinates the file list on the
 client.
 

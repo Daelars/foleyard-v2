@@ -81,7 +81,7 @@ export function V3SettingsShortcutsTab({ shortcutBindings, onRebindShortcut, onR
     {
       value: "disk",
       title: "Delete from disk",
-      body: "Permanently delete sounds from disk. This cannot be undone.",
+      body: "Move sounds to the Recycle Bin (or Trash). Where the system has no trash they are deleted permanently.",
     },
   ] as const;
 

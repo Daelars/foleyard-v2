@@ -114,6 +114,24 @@ async function startDragFile(event, payload) {
   });
 }
 
+const DESKTOP_TRASH_KEY = "__foleyardDesktopTrashItem";
+
+/**
+ * Hand the bundled Next server — same main process in packaged builds — the
+ * OS Recycle Bin / Trash action for permanent library deletion. The server
+ * cannot reach Electron itself, so the capability crosses as a single global
+ * that `src/lib/files/disposal.ts` reads; without it the server falls back to
+ * unlinking and reports that the file was not recoverable.
+ */
+function installDesktopTrashItem() {
+  globalThis[DESKTOP_TRASH_KEY] = async (target) => {
+    if (typeof target !== "string" || target.length === 0) {
+      throw new Error("A path is required to trash a file");
+    }
+    await shell.trashItem(target);
+  };
+}
+
 async function copyFilePath(fileId) {
   const resolved = await resolveIndexedFile(fileId);
   if (!resolved.ok) {
@@ -176,6 +194,7 @@ async function revealPath(candidatePath) {
 module.exports = {
   copyFilePath,
   grantDirectoryPath,
+  installDesktopTrashItem,
   openFileExternally,
   revealPath,
   revealInExplorer,

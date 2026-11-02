@@ -363,8 +363,10 @@ describe("database correctness", () => {
     expect(unknownAction.status, "an unknown action is a 400").toBe(400);
 
     // Deletion goes through the DELETE route against real files on disk: only
-    // indexed files inside the Library roots are unlinked, the rest — outside
-    // files, unknown ids, soft deletes, malformed ids — stay put or fail shut.
+    // indexed files inside the Library roots are disposed of, the rest —
+    // outside files, unknown ids, soft deletes, malformed ids — stay put or
+    // fail shut. No desktop trash is installed here, so the route reports the
+    // unlink fallback instead of claiming recoverability.
     const scratch = createScratchLibrary("foleyard-db-delete-");
     try {
       const libDir = scratch.directory("library");
@@ -383,7 +385,12 @@ describe("database correctness", () => {
       const softId = indexed.find((f) => f.path === soft)!.id;
       state.libraryRoots = [libDir];
 
-      const deleted = await callRoute<{ removed: string[]; failed: Array<{ id: string }> }>(
+      const deleted = await callRoute<{
+        removed: string[];
+        failed: Array<{ id: string }>;
+        trashed: string[];
+        unlinked: string[];
+      }>(
         deleteFilesRoute,
         {
           method: "DELETE",
@@ -394,6 +401,11 @@ describe("database correctness", () => {
       expect(deleted.status).toBe(200);
       expect(deleted.body.removed).toEqual([insideId]);
       expect(deleted.body.failed.map((f) => f.id)).toEqual([outsideId, "unknown"]);
+      expect(
+        deleted.body.unlinked,
+        "the test runtime has no OS trash, so the fallback unlinks and says so",
+      ).toEqual([insideId]);
+      expect(deleted.body.trashed).toEqual([]);
 
       const kept = await callRoute(deleteFilesRoute, {
         method: "DELETE",

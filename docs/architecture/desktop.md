@@ -60,6 +60,14 @@ back to the raw indexed file (`resolveIndexedFile`) when preparation fails.
 Missing ids or unresolvable files emit `desktop:action-error` instead of
 starting a drag.
 
+Trash: before the packaged Next server starts in the main process,
+`desktop-service.cjs` installs `shell.trashItem` on a main-process global
+(`__foleyardDesktopTrashItem`). The server's permanent-delete path reads it
+through `src/lib/files/disposal.ts`, so library deletion is recoverable from
+the OS Recycle Bin / Trash. Development (`next dev` in its own process) and
+web builds have no such capability and unlink, reporting `unlinked` to the
+renderer.
+
 v2 reuse: the desktop folder picker mints destinations that
 `POST /api/extensions-v2/grants` bridges into per-extension grant
 IDs, and the reveal/open actions back Make Pack v2's

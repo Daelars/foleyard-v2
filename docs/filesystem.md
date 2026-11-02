@@ -39,9 +39,13 @@ must present the token. Drop Rules stages drag copies in owned directories
 under its configured staging directory and removes owned stages older
 than 24 h (user directories and directory links excluded). Desktop reveal
 uses server grants. Permanent deletion (`deleteFiles` with
-`permanent: true`) unlinks without the recycle bin and requires an indexed
-file inside a Library root; Janitor folder deletion rechecks containment
-and emptiness immediately before removing the folder.
+`permanent: true`) requires an indexed file inside a Library root and disposes
+of its bytes through `src/lib/files/disposal.ts`: the packaged desktop runtime
+installs Electron's `shell.trashItem` for the bundled server, so files land in
+the OS Recycle Bin / Trash, and every other runtime falls back to unlinking.
+The DELETE response reports `trashed` and `unlinked` ids separately so the UI
+can say which files are recoverable. Janitor folder deletion rechecks
+containment and emptiness immediately before removing the folder.
 
 ## v2 grants and operation services beside it
 
@@ -74,9 +78,12 @@ Make Pack v2 integration suite instead of an expected-failure entry.
 
 ## Failure behavior and limitations
 
-- Destructive outcomes: permanent delete unlinks files without the
-  recycle bin — unrecoverable except from backup. Soft removal
-  (`removedAt`) is the default; only explicit permanent delete unlinks.
+- Destructive outcomes: permanent delete moves files to the OS Recycle Bin /
+  Trash when the runtime provides one (packaged desktop does) and otherwise
+  unlinks them, which is unrecoverable except from backup. The DELETE response
+  separates `trashed` from `unlinked` ids; a refused trash call fails the file
+  instead of escalating to unlink. Soft removal (`removedAt`) is the default;
+  only explicit permanent delete touches disk bytes.
 - Drop Rules "apply now" requires a grant: a write with no writable path
   is rejected via `resolveDropRuleCommand` (finding E04, #135; fixed and
   removed from the ledger).
@@ -94,7 +101,8 @@ Make Pack v2 integration suite instead of an expected-failure entry.
 ## Source map (real file paths)
 
 - `src/lib/filesystem-boundary.ts` — grants, readable/writable resolution
-- `src/lib/files/delete-files.ts` — soft removal + permanent unlink
+- `src/lib/files/delete-files.ts` — soft removal + permanent disposal
+- `src/lib/files/disposal.ts` — Recycle Bin / Trash port with unlink fallback
 - `src/app/api/desktop/grants/route.ts` — grant issuance
 - `src/app/api/desktop/file/route.ts`, `src/app/api/desktop/path/route.ts` —
   desktop file/path surface

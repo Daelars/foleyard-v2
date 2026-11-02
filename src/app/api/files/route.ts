@@ -264,9 +264,9 @@ export async function DELETE(request: NextRequest) {
       return errorResponse('fileIds must be string[]', 400);
     }
 
-    const { removed, failed } = await deleteFiles(fileIds, permanent === true);
+    const { removed, failed, trashed, unlinked } = await deleteFiles(fileIds, permanent === true);
 
-    return NextResponse.json({ removed, failed });
+    return NextResponse.json({ removed, failed, trashed, unlinked });
   } catch (error) {
     return mutationError(error);
   }

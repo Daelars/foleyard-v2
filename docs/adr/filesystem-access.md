@@ -8,4 +8,4 @@ Drop Rules stages drag copies in owned directories under its configured staging 
 
 The app retains its unauthenticated loopback-server trust model. The folder-grant endpoint additionally authenticates the desktop process. Filesystem checks do not provide atomic protection against another local process replacing directories between validation and use.
 
-Permanent file deletion unlinks files without using the recycle bin. It requires an indexed file inside a Library root. Janitor folder deletion rechecks containment and emptiness immediately before removing the folder.
+Permanent file deletion disposes of bytes through src/lib/files/disposal.ts: the packaged desktop runtime supplies Electron `shell.trashItem` (same main process as the bundled server), so files go to the OS Recycle Bin / Trash, and runtimes without that capability unlink as the documented fallback. A refused trash call fails the file rather than escalating to unlink. It requires an indexed file inside a Library root. Janitor folder deletion rechecks containment and emptiness immediately before removing the folder.

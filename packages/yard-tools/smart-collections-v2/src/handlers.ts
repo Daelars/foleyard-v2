@@ -1,13 +1,17 @@
 import {
   extendedOperationsOf,
   immediateV2Result,
+  V2_SHELF_MAX_ITEMS,
   V2OperationError,
   type ExtensionV2Host,
   type V2HandlerContext,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
+  SMART_COLLECTIONS_V2_DELETE_COLLECTION,
   SMART_COLLECTIONS_V2_ID,
+  SMART_COLLECTIONS_V2_LIST_SHELF,
   SMART_COLLECTIONS_V2_MAX_NAME_LENGTH,
   SMART_COLLECTIONS_V2_SAVE_SEARCH,
 } from "./definition";
@@ -79,7 +83,132 @@ export function runSaveSearch(ctx: V2HandlerContext) {
   return immediateV2Result({ collectionId, name, query } satisfies SmartCollectionsV2SaveResult);
 }
 
-/** Register the save-search command on a v2 host. */
+function inputRecord(ctx: V2HandlerContext): Record<string, unknown> {
+  return typeof ctx.invocation.input === "object" && ctx.invocation.input !== null
+    ? (ctx.invocation.input as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * Read the `{ q }` query from a stored smart-collection filter for
+ * display only. Matching stays with the app filter service (the count
+ * port), so this helper never decides whether a query matches.
+ */
+function filterQueryForDisplay(filter: string | null | undefined): string | null {
+  if (!filter) return null;
+  try {
+    const parsed = JSON.parse(filter) as { q?: unknown };
+    return typeof parsed.q === "string" && parsed.q.trim()
+      ? parsed.q.trim()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export type SmartCollectionsV2DeleteResult = {
+  collectionId: string;
+  deleted: boolean;
+};
+
+/**
+ * The Smart Collections shelf: saved smart Collections as rows with
+ * their real matching-file count (resolved by the app filter service
+ * through `collections.countSmart`) and the saved `{ q }` criteria as
+ * the expandable detail line. Delete maps to `delete-collection`; the
+ * row carries that command's input so the renderer never guesses a
+ * schema. `total` is the full smart-collection count, so the badge and
+ * "Show N more" agree even when `limit` caps the page.
+ */
+export function runListShelf(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const limit = Math.max(
+    1,
+    Math.min(
+      V2_SHELF_MAX_ITEMS,
+      typeof raw.limit === "number" ? Math.floor(raw.limit) : V2_SHELF_MAX_ITEMS,
+    ),
+  );
+  const { collections } = extendedOperationsOf(ctx);
+  const smart = collections
+    .list()
+    .filter((collection) => collection.isSmart)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const items = smart.slice(0, limit).map((collection) => {
+    const query = filterQueryForDisplay(collection.filter);
+    const count = collections.countSmart(collection.id) ?? 0;
+    return {
+      id: collection.id,
+      label: collection.name,
+      status: {
+        tone: count > 0 ? ("info" as const) : ("muted" as const),
+        label: `${count} ${count === 1 ? "file" : "files"}`,
+      },
+      lines: [
+        {
+          id: "criteria",
+          label: "Name contains",
+          value: query ?? "(no saved query)",
+        },
+      ],
+      verbs: [
+        {
+          commandId: SMART_COLLECTIONS_V2_DELETE_COLLECTION,
+          input: { collectionId: collection.id, confirm: true },
+        },
+      ],
+    };
+  });
+  return immediateV2Result({ items, total: smart.length } satisfies V2ShelfPage);
+}
+
+/**
+ * Delete one saved smart Collection. Only smart Collections are in
+ * scope: the command never deletes a regular Collection or a sound.
+ * `confirm` is required because the command is destructive; the shelf
+ * asks inline before sending its row input.
+ */
+export function runDeleteCollection(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const collectionId =
+    typeof raw.collectionId === "string" ? raw.collectionId.trim() : "";
+  if (!collectionId) {
+    throw new V2OperationError("input-invalid", "No collection was provided; refresh the shelf and retry.");
+  }
+  if (raw.confirm !== true) {
+    throw new V2OperationError(
+      "input-invalid",
+      "Deleting a smart collection needs explicit confirmation.",
+    );
+  }
+  const { collections } = extendedOperationsOf(ctx);
+  const collection = collections.get(collectionId);
+  if (!collection) {
+    throw new V2OperationError(
+      "input-invalid",
+      `Collection ${JSON.stringify(collectionId)} does not exist; refresh the shelf and retry.`,
+    );
+  }
+  if (!collection.isSmart) {
+    throw new V2OperationError(
+      "input-invalid",
+      `Collection ${JSON.stringify(collection.name)} is not a smart collection; this shelf only deletes saved searches.`,
+    );
+  }
+  collections.deleteCollection(collectionId);
+  return immediateV2Result({
+    collectionId,
+    deleted: true,
+  } satisfies SmartCollectionsV2DeleteResult);
+}
+
+/** Register the Smart Collections commands on a v2 host. */
 export function registerSmartCollectionsV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(SMART_COLLECTIONS_V2_ID, SMART_COLLECTIONS_V2_SAVE_SEARCH, runSaveSearch);
+  host.registerHandler(SMART_COLLECTIONS_V2_ID, SMART_COLLECTIONS_V2_LIST_SHELF, runListShelf);
+  host.registerHandler(
+    SMART_COLLECTIONS_V2_ID,
+    SMART_COLLECTIONS_V2_DELETE_COLLECTION,
+    runDeleteCollection,
+  );
 }

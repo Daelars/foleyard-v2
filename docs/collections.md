@@ -53,7 +53,12 @@ and `src/app/library/use-shelf-v2.ts` (Sound Shelf). Smart counts are derived
 in `src/app/library/smart-collection-counts.ts`; bulk operations in
 `src/app/library/use-bulk-actions.ts`. The smart-collections-v2 tool
 (`packages/yard-tools/smart-collections-v2/`) assists criteria workflows;
-its save-search replaces the retired v1 tool.
+its save-search replaces the retired v1 tool. The V8 sidebar shelf
+(`smart-collections-v2.shelf-collections`) lists saved smart Collections
+with their real matching-file counts and stored `{ q }` criteria;
+Delete is `smart-collections-v2.delete-collection` through the same v2
+permission preflight. Deleting a Collection removes membership rows,
+never audio files (see the limitations below).
 
 ## Contracts
 

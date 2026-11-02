@@ -98,11 +98,12 @@ commandId, selection, input }`:
 Shipped shelves use only real tool data: Auto Tag lists pending
 candidates, Make Pack lists its bounded finished-pack history
 (`make-pack-v2/src/history.ts`) with a destructive Forget verb that
-removes the record, never files, and Sound Shelf lists shelved sounds
-whose Play, Unshelve and destructive Clear tail all run the normal
-command preflight. New-pack-style dialog intents stay renderer-owned:
-the tail names an existing command and the sidebar routes it to the
-dialog instead of executing it headless.
+removes the record, never files, Sound Shelf lists shelved sounds whose
+Play, Unshelve and destructive Clear tail all run the normal command
+preflight, and Smart Collections lists saved searches with their
+repository-resolved match counts. New-pack-style dialog intents stay
+renderer-owned: the tail names an existing command and the sidebar
+routes it to the dialog instead of executing it headless.
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →

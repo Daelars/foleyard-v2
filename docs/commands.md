@@ -55,7 +55,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 46 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 48 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -101,6 +101,8 @@ approval; settings namespaces exist only where the port declares settings
 | `make-pack-v2.list-shelf` | global | — | | yes | — | `commands` |
 | `make-pack-v2.forget-pack` | global | — | destructive | yes | yes | `commands` |
 | `smart-collections-v2.save-search` | global | — | | yes | yes | `commands` |
+| `smart-collections-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `smart-collections-v2.delete-collection` | global | — | destructive | yes | yes | `commands` |
 | `sound-shelf-v2.add-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.remove-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.clear` | global | — | destructive | — | yes | `commands` |

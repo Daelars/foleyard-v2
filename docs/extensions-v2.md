@@ -289,30 +289,34 @@ Shipped references:
   and Unshelve is `sound-shelf-v2.unshelve`. Clear shelf is the
   destructive tail verb and maps to `sound-shelf-v2.clear`, which asks
   inline before it runs.
-
-Folder Janitor v2 contributes `folder-janitor-v2.shelf-findings`: rows are
-the latest scan's tiny, empty and unusual-format sounds. Remove is
-`folder-janitor-v2.remove-finding` and the tail **Remove all** is
-`folder-janitor-v2.remove-all-findings`; both are destructive and mark
-Library index rows removed, never unlink files. Empty folders and
-duplicates stay in the reviewed report because a shelf verb must return
-an immediate value. Folder Janitor has no ignore store, so it ships no
-Keep verb.
-Library Gatherer v2 contributes
-`library-gatherer-v2.shelf-sources`. Its rows are the source folders
-the latest `preview-gather`/`gather` walk recorded; the Gather verb is
-the real `.gather` command and Dismiss is `.dismiss-source`. The list
-command does not walk the filesystem, so the shelf appears only after
-a real scan and reuses the last destination grant (a shelf verb cannot
-open the desktop picker). Dismiss lasts for that scan; a newer scan
-shows the folder again.
-Make Pack v2 contributes `make-pack-v2.shelf-packs`: its rows are the
-last 20 finished packs (real export facts recorded in extension state),
-`make-pack-v2.forget-pack` is a destructive Forget verb that removes
-the record but never the files, and the **New pack** tail names
-`make-pack-v2.from-selection` — a renderer-owned UI intent the V8
-sidebar routes to the Make Pack dialog instead of executing headless.
-The running pip is the job summary; a live job is never a row.
+- Folder Janitor v2 contributes `folder-janitor-v2.shelf-findings`: rows
+  are the latest scan's tiny, empty and unusual-format sounds. Remove is
+  `folder-janitor-v2.remove-finding` and the tail **Remove all** is
+  `folder-janitor-v2.remove-all-findings`; both are destructive and mark
+  Library index rows removed, never unlink files. Empty folders and
+  duplicates stay in the reviewed report because a shelf verb must return
+  an immediate value. Folder Janitor has no ignore store, so it ships no
+  Keep verb.
+- Library Gatherer v2 contributes `library-gatherer-v2.shelf-sources`.
+  Its rows are the source folders the latest `preview-gather`/`gather`
+  walk recorded; the Gather verb is the real `.gather` command and
+  Dismiss is `.dismiss-source`. The list command does not walk the
+  filesystem, so the shelf appears only after a real scan and reuses the
+  last destination grant (a shelf verb cannot open the desktop picker).
+  Dismiss lasts for that scan; a newer scan shows the folder again.
+- Make Pack v2 contributes `make-pack-v2.shelf-packs`: its rows are the
+  last 20 finished packs (real export facts recorded in extension state),
+  `make-pack-v2.forget-pack` is a destructive Forget verb that removes
+  the record but never the files, and the **New pack** tail names
+  `make-pack-v2.from-selection` — a renderer-owned UI intent the V8
+  sidebar routes to the Make Pack dialog instead of executing headless.
+  The running pip is the job summary; a live job is never a row.
+- Smart Collections v2 contributes
+  `smart-collections-v2.shelf-collections`. Its rows are saved smart
+  Collections with their real matching-file counts and the stored
+  `{ q }` criteria as an expandable line; Delete is
+  `smart-collections-v2.delete-collection` and confirms inline before
+  it runs. Deleting a saved search never deletes sounds.
 
 
 ## Contracts

@@ -13,22 +13,31 @@ appear automatically.
 
 ## Layout
 
-- `src/definition.ts` — v2 definition: id `smart-collections-v2`, one
-  command (`.save-search`, global scope), no settings, three
-  contributions (palette, sidebar, settings). Permissions:
-  `collections:read`, `collections:write`, `library:read` (matching
-  v1). No `requiredCapabilities`: the host exposes its derived capability set and these commands need none of the desktop-only ones.
-- `src/handlers.ts` — the save-search handler. It serializes the query
+- `src/definition.ts` — v2 definition: id `smart-collections-v2`, three
+  commands (`.save-search`, `.list-shelf`, `.delete-collection`, all
+  global scope), no settings, four contributions (palette, sidebar,
+  settings, shelf). Permissions: `collections:read`,
+  `collections:write`, `library:read` (matching v1). No
+  `requiredCapabilities`: the host exposes its derived capability set
+  and these commands need none of the desktop-only ones.
+- `src/handlers.ts` — the save-search handler serializes the query
   into the v1 filter shape (`{"q": query}`) and creates the Collection
-  through the v2 collections op (E1 #176). No v1 imports, no repository
-  access, and no filter evaluation — query validity is the app filter
-  service's job.
+  through the v2 collections op (E1 #176). The shelf handler lists
+  saved smart Collections with their real matching-file counts
+  (`collections.countSmart`, resolved by the app filter service) and
+  the stored criteria; Delete deletes only smart Collections. No v1
+  imports, no repository access, and no filter evaluation — query
+  validity and matching stay with the app filter service.
 
 ## Run-mode contract
 
-`save-search` settles immediately (`immediate` outcome). Creating a
-smart Collection is a low-risk, reversible mutation (delete the
-Collection to undo), so no plan/grant/job machinery is involved.
+`save-search` and `list-shelf` settle immediately (`immediate`
+outcome). Creating a smart Collection is a low-risk, reversible
+mutation (delete the Collection to undo), so no plan/grant/job
+machinery is involved. `delete-collection` is destructive: the V8 shelf
+renders the shared inline confirm from the declared verb before sending
+the row input, and the command also requires `confirm: true`. Deleting
+a Collection removes only the saved search, never sounds.
 
 ## Policies
 
@@ -48,7 +57,15 @@ Collection to undo), so no plan/grant/job machinery is involved.
   the adapter emits `contributions-changed` afterwards, so the sidebar
   re-reads and shows the new Collection.
 - **Permissions first.** `collections:write` (plus `library:read`) is
-  required; an unauthorized handler stays confined.
+  required; an unauthorized handler stays confined. The shelf list only
+  needs `collections:read`.
+- **Real counts, no fake state.** Shelf counts come from the app
+  repository through `collections.countSmart` (the same filename-match
+  count the Collections surface uses). The handler never evaluates the
+  filter itself.
+- **Only saved searches.** `delete-collection` refuses a regular
+  Collection and refuses a missing `confirm`; the shelf only lists rows
+  with `isSmart`.
 
 ## Before/after parity
 
@@ -59,7 +76,8 @@ Collection to undo), so no plan/grant/job machinery is involved.
 | Query validation | Explicit, with a reason | v1 stored any string; v2 rejects a query the search box would not accept, never a silent empty Collection |
 | Invalid input | Rejected with a reason | Blank name/query rejected before the write |
 | Permissions | `collections:read/write`, `library:read` | Matches v1; enforced first |
-| Contributions | sidebar + settings (v1 surfaces) plus palette | Resolved through the generic v2 contribution points |
+| Contributions | sidebar + settings (v1 surfaces) plus palette and shelf | Resolved through the generic v2 contribution points |
+| Shelf | Saved smart Collections with real counts and `{ q }` criteria | List command returns a `V2ShelfPage`; Delete maps to `delete-collection` with inline confirm |
 | Result shape | `{ collectionId, name, query }` | Validated against the command result schema |
 | `collections.write` capability | Permission-only | Matches the make-pack-v2 precedent; the host exposes its derived capability set and these commands need none of the desktop-only ones |
 
@@ -75,3 +93,7 @@ service).
 2. Approve the declared permissions.
 3. Run a search, then Save Search (v2) from the sidebar or palette,
    name it, and confirm. The Collection appears and updates live.
+4. The V8 sidebar's Smart Collections shelf lists saved smart
+   Collections with their matching counts. Expand a row to see its
+   `Name contains` criteria; Delete asks inline and removes only the
+   saved search.

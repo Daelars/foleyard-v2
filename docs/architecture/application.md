@@ -28,7 +28,8 @@ repositories. There is no public SDK and no external loading.
   `use-library-view`, `use-library-organization`, `use-selection`,
   `use-bulk-actions`, `use-collections`, `use-tags`, `use-favorites`,
   `use-shelf`, `use-transport`, `use-palette`, `use-extension-catalog`,
-  `use-extension-ui`, `use-settings-scan`.
+  `use-extension-ui`, `use-settings-scan`, plus the Dossier slices
+  `use-file-analysis`, `use-file-regions` and `use-blind-compare`.
 - Routes own HTTP semantics (method, envelope, status); adapters own
   hydration/authorization; repositories own SQL.
 - Presentation comes from the Variant I library plus route-local
@@ -43,8 +44,8 @@ through explicit callbacks; scan polling (`use-scan-polling`, 2 s) drives
 refetch slices (`refetch-map.ts`); shelf changes propagate via the
 renderer-local `sound-shelf:changed` event.
 
-HTTP routes — all internal, read/write over the local index (13 rows,
-desktop helpers grouped):
+HTTP routes — all internal, read/write over the local index (desktop
+helpers grouped):
 
 | Route | Purpose |
 | --- | --- |
@@ -54,6 +55,8 @@ desktop helpers grouped):
 | `GET/POST /api/tags` | tags |
 | `GET /api/audio` | Range-streamed audio preview |
 | `GET /api/waveform` | waveform peaks (FFmpeg for compressed) |
+| `GET/POST /api/analysis` | cached / background peak and LUFS measurement |
+| `GET/POST/PATCH/DELETE /api/regions` | saved per-file waveform regions |
 | `GET/POST /api/scan` | scan start + status polling |
 | `GET/POST /api/settings` | library roots, onboarding |
 | `GET /api/extensions-v2` | v2 serializable catalog |
@@ -105,7 +108,8 @@ open/close state. No global store; no EventBus.
 - `src/app/(variant-i)/page.tsx` — root composition shell
 - `src/app/(variant-i)/components/**` — route-local Variant I adapters
 - `src/components/variant-i/**` — canonical component library + styles
-- `src/app/library/{use-library-files,use-library-view,use-library-organization,use-collections,use-tags,use-favorites,use-selection,use-bulk-actions,use-shelf-v2,use-transport,use-palette,use-extension-ui,use-settings-scan,smart-collection-counts,file-query,refetch-map,types}.ts(x)`
+- `src/app/library/{use-library-files,use-library-view,use-library-organization,use-collections,use-tags,use-favorites,use-selection,use-bulk-actions,use-shelf-v2,use-transport,use-palette,use-extension-ui,use-settings-scan,use-file-analysis,use-file-regions,use-blind-compare,smart-collection-counts,file-query,refetch-map,types}.ts(x)`
+- `src/lib/dossier/{client,blind-compare,regions}.ts` — renderer data helpers for the Dossier pane
 - `src/app/api/**/route.ts` — HTTP surface
 - `src/lib/filesystem-boundary.ts` — path authorization
 - `src/lib/db.ts` — service composition + repository wiring
@@ -126,3 +130,4 @@ curl '/api/files?limit=25&offset=0'
 - `docs/scanning.md` — scan lifecycle and polling
 - `docs/architecture/extensions.md` — execution path through the host
 - `docs/architecture/yard-core.md` — contracts the adapters implement
+- `docs/dossier.md` — analysis, regions and blind compare routes/hooks

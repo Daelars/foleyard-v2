@@ -39,8 +39,8 @@ Barrel (`packages/yard-core/src/index.ts`) re-exports: `domain/*`, the v2 extens
 `services/search/filter-service`, filename helpers (`sanitizeFilename`,
 `makeUniqueFilename`), and `mapConcurrent`.
 
-- `domain/` — `audio-file`, `collection`, `library`, `playback`, `search`,
-  `tag`, plus `filename` helpers used by drop/make-pack naming.
+- `domain/` — `analysis`, `audio-file`, `collection`, `library`, `playback`,
+  `search`, `tag`, plus `filename` helpers used by drop/make-pack naming.
 - `repositories/` — `audio-file`, `collection`, `favorite`, `settings`, `tag`
   interfaces the SQLite layer implements.
 - `services/library/` — `library-service`, `scanner-service`,
@@ -88,7 +88,7 @@ callbacks (see `docs/events.md`). There is no `services/commands/` module
 ## Source map (real file paths)
 
 - `packages/yard-core/src/index.ts` — public barrel
-- `packages/yard-core/src/domain/{audio-file,collection,library,playback,search,tag,filename}.ts`
+- `packages/yard-core/src/domain/{analysis,audio-file,collection,library,playback,search,tag,filename}.ts`
 - `packages/yard-core/src/repositories/{audio-file,collection,favorite,settings,tag}-repository.ts`
 - `packages/yard-core/src/services/library/{library-service,scanner-service,scan-types}.ts`
 - `packages/yard-core/src/services/organization/{collection,favorite,tag}-service.ts`
@@ -110,6 +110,7 @@ V2_EXTENSION_API_VERSION; // 2
 ## Related documentation
 
 - `docs/architecture/extensions.md` — how the app executes on these contracts
+- `docs/dossier.md` — the analysis, region and blind-compare types
 - `docs/commands.md` — command metadata and outcomes
 - `docs/extensions.md` — bundled tools built on the vocabulary
 - `CONTEXT-MAP.md` — context relationships

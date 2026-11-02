@@ -1,4 +1,4 @@
-import type { V2JobRecord } from "@yard-core";
+import type { V2ExtensionJobSummary, V2JobRecord } from "@yard-core";
 
 /**
  * Polling status client for v2 jobs (Application context, R4).
@@ -12,6 +12,10 @@ import type { V2JobRecord } from "@yard-core";
 export type V2JobPollResult =
   | { ok: true; job: V2JobRecord }
   | { ok: false; code: string; message: string };
+
+export type V2JobsByExtensionResult =
+  | { ok: true; extensions: V2ExtensionJobSummary[] }
+  | { ok: false; message: string };
 
 const TERMINAL = new Set(["succeeded", "failed", "cancelled", "interrupted"]);
 
@@ -76,8 +80,7 @@ export async function pollV2JobUntilSettled(
 }
 
 /** Request cancellation for a job. Idempotent on terminal jobs. */
-export async function requestV2JobCancel(jobId: string): Promise<V2JobPollResult> {
-  let response: Response;
+export async function requestV2JobCancel(jobId: string): Promise<V2JobPollResult> {  let response: Response;
   try {
     response = await fetch(`/api/extensions-v2/jobs/${encodeURIComponent(jobId)}/cancel`, {
       method: "POST",
@@ -101,4 +104,43 @@ export async function requestV2JobCancel(jobId: string): Promise<V2JobPollResult
     };
   }
   return { ok: true, job: (body as { ok: true; job: V2JobRecord }).job };
+}
+
+/**
+ * Fetch the per-extension job rollup used by shelf badges. One request
+ * for every extension; `running + queued > 0` is the pip.
+ */
+export async function fetchV2JobsByExtension(): Promise<V2JobsByExtensionResult> {
+  let response: Response;
+  try {
+    response = await fetch("/api/extensions-v2/jobs/summary");
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Job summary request failed: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+  let body: unknown;
+  try {
+    body = (await response.json()) as unknown;
+  } catch {
+    return { ok: false, message: "Job summary response was not JSON." };
+  }
+  if (
+    !response.ok ||
+    typeof body !== "object" ||
+    body === null ||
+    (body as { ok?: unknown }).ok !== true ||
+    !Array.isArray((body as { extensions?: unknown }).extensions)
+  ) {
+    const error = (body as { error?: { message?: string } } | null)?.error;
+    return {
+      ok: false,
+      message: error?.message ?? `Job summary request failed with ${response.status}.`,
+    };
+  }
+  return {
+    ok: true,
+    extensions: (body as { extensions: V2ExtensionJobSummary[] }).extensions,
+  };
 }

@@ -20,6 +20,7 @@ export const AUTO_TAG_V2_ID = "auto-tag-v2";
 export const AUTO_TAG_V2_TAG_FILES = "auto-tag-v2.tag-files";
 export const AUTO_TAG_V2_PREVIEW = "auto-tag-v2.preview";
 export const AUTO_TAG_V2_LIST_CANDIDATES = "auto-tag-v2.list-candidates";
+export const AUTO_TAG_V2_LIST_SHELF = "auto-tag-v2.list-shelf";
 export const AUTO_TAG_V2_PROMOTE_CANDIDATE = "auto-tag-v2.promote-candidate";
 export const AUTO_TAG_V2_DISMISS_CANDIDATE = "auto-tag-v2.dismiss-candidate";
 export const AUTO_TAG_V2_FIND_SIMILAR = "auto-tag-v2.find-similar";
@@ -249,6 +250,20 @@ export function createAutoTagV2Definition(): ExtensionV2Definition {
           },
         },
         result: listCandidatesResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: AUTO_TAG_V2_LIST_SHELF,
+        title: "Candidate shelf",
+        description:
+          "List pending tag candidates as shelf rows with accept and reject verbs. Nothing is created.",
+        scope: "global",
+        input: {
+          kind: "object",
+          properties: {
+            limit: { kind: "number", integer: true, min: 1, max: 100 },
+          },
+        },
         docsId: "commands",
       },
       {
@@ -527,6 +542,29 @@ export function createAutoTagV2Definition(): ExtensionV2Definition {
         type: "sidebar",
         commandId: AUTO_TAG_V2_LIST_CANDIDATES,
         title: "Review candidates",
+      },
+      {
+        id: "auto-tag-v2.shelf-candidates",
+        type: "shelf",
+        commandId: AUTO_TAG_V2_LIST_SHELF,
+        title: "Candidates",
+        order: 10,
+        shelf: {
+          verbs: [
+            {
+              commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+              label: "Accept",
+              icon: "check",
+            },
+            {
+              commandId: AUTO_TAG_V2_DISMISS_CANDIDATE,
+              label: "Reject",
+              icon: "close",
+            },
+          ],
+          visibleRows: 3,
+          emptyText: "No tag candidates",
+        },
       },
     ],
   };

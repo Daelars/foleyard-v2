@@ -103,6 +103,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Filesystem access ADR | `adr/filesystem-access` | current |
 | Dossier analysis ADR | `adr/dossier-analysis` | current |
 | New surface promotion ADR | `adr/new-surface-promotion` | current |
+| Extension v2 shelf contract ADR | `adr/extension-v2-shelf-contract` | current |
 | Product overview | `readme` | current |
 
 ## Document status table

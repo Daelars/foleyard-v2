@@ -418,8 +418,7 @@ export function handleV2HttpJobGet(
 export function handleV2HttpJobList(
   reader: V2JobStatusReader,
   query?: { cursor?: unknown; limit?: unknown },
-): V2HttpResponse {
-  const cursor = typeof query?.cursor === "string" ? query.cursor : null;
+): V2HttpResponse {  const cursor = typeof query?.cursor === "string" ? query.cursor : null;
   const limit =
     typeof query?.limit === "number" || typeof query?.limit === "string"
       ? Number(query.limit)
@@ -440,6 +439,15 @@ export function handleV2HttpJobList(
       nextCursor: page.nextCursor,
     },
   };
+}
+
+/**
+ * Per-extension job rollup for shelf badges. Readers without the
+ * optional rollup report an empty list rather than failing the poll.
+ */
+export function handleV2HttpJobSummary(reader: V2JobStatusReader): V2HttpResponse {
+  const extensions = reader.listJobsByExtension?.() ?? [];
+  return { status: 200, body: { ok: true, extensions } };
 }
 
 /**

@@ -241,7 +241,32 @@ export type V2JobStatusReader = {
   getJob(jobId: string): V2JobRecord | null;
   listJobs(cursor?: string | null, limit?: number): { jobs: V2JobRecord[]; nextCursor: string | null };
   requestCancel(jobId: string): V2JobRecord | null;
+  /** Optional per-extension rollup; readers without it report none. */
+  listJobsByExtension?(): V2ExtensionJobSummary[];
 };
+
+/**
+ * Per-extension job rollup for shelf badges: whether the extension has
+ * live work (the V8 pip) and its badge count source. Derived from the
+ * same bounded history `listJobs` serves, so it never exposes anything
+ * a job poll would not.
+ */
+export type V2ExtensionJobSummary = {
+  extensionId: string;
+  /** Running or cancellation-requested: work is still executing. */
+  running: number;
+  queued: number;
+  latestJobId: string | null;
+  latestState: V2JobState | null;
+  latestAt: string | null;
+};
+
+/** True when the extension has live work (badge pip). */
+export function isV2ExtensionJobRunning(
+  summary: Pick<V2ExtensionJobSummary, "running" | "queued"> | undefined,
+): boolean {
+  return summary !== undefined && summary.running + summary.queued > 0;
+}
 
 export class V2JobManager implements V2JobStatusReader {
   private readonly entries = new Map<string, JobEntry>();
@@ -283,6 +308,42 @@ export class V2JobManager implements V2JobStatusReader {
       }),
       nextCursor: next < newestFirst.length ? String(next) : null,
     };
+  }
+
+  /**
+   * Per-extension rollup over the same bounded history. Deterministic
+   * order (extension ID) so renderers can diff badge state cheaply.
+   */
+  listJobsByExtension(): V2ExtensionJobSummary[] {
+    const byExtension = new Map<string, V2ExtensionJobSummary>();
+    for (const id of this.order) {
+      const entry = this.entries.get(id);
+      if (!entry) continue;
+      const record = entry.record;
+      const current = byExtension.get(record.extensionId) ?? {
+        extensionId: record.extensionId,
+        running: 0,
+        queued: 0,
+        latestJobId: null,
+        latestState: null,
+        latestAt: null,
+      };
+      if (
+        record.state === "running" ||
+        record.state === "cancellation-requested"
+      ) {
+        current.running += 1;
+      } else if (record.state === "queued") {
+        current.queued += 1;
+      }
+      current.latestJobId = record.jobId;
+      current.latestState = record.state;
+      current.latestAt = record.finishedAt ?? record.startedAt ?? record.createdAt;
+      byExtension.set(record.extensionId, current);
+    }
+    return [...byExtension.values()].sort((left, right) =>
+      left.extensionId < right.extensionId ? -1 : left.extensionId > right.extensionId ? 1 : 0,
+    );
   }
 
   submit(spec: V2JobSubmit): { record: V2JobRecord; duplicate: boolean } {

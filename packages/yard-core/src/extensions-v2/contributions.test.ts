@@ -64,6 +64,7 @@ describe("v2 contribution resolution", () => {
     expect(contributionPointForType("sidebar")).toBe("sidebar");
     expect(contributionPointForType("settings")).toBe("settings");
     expect(contributionPointForType("drop-menu")).toBe("drop-menu");
+    expect(contributionPointForType("shelf")).toBe("shelf");
   });
 
   it("resolves stable keys and attaches availability with reasons", () => {

@@ -14,12 +14,14 @@ import type {
   ExtensionV2ContributionType,
   ExtensionV2Definition,
   ExtensionV2ValueSchema,
+  V2ShelfVerbIcon,
 } from "./definition";
+import { shelfVisibleRows } from "./shelf-contract";
 
 /**
  * Generic UI contribution resolution (Yard Core context, R6).
  *
- * The eight R6 contribution points are data-driven: every renderer
+ * The declared contribution types are data-driven: every renderer
  * adapter below consumes `V2ResolvedContribution` records (data only —
  * never HTML, React, or executable renderer code) produced from the
  * serializable catalog plus the shared availability evaluator. The
@@ -66,6 +68,7 @@ export type V2ContributionPoint =
   | "sidebar"
   | "settings"
   | "drop-menu"
+  | "shelf"
   | "interaction";
 
 export const V2_CONTRIBUTION_POINTS: readonly V2ContributionPoint[] = [
@@ -76,6 +79,7 @@ export const V2_CONTRIBUTION_POINTS: readonly V2ContributionPoint[] = [
   "sidebar",
   "settings",
   "drop-menu",
+  "shelf",
   "interaction",
 ];
 
@@ -99,6 +103,8 @@ export function contributionPointForType(
       return "settings";
     case "drop-menu":
       return "drop-menu";
+    case "shelf":
+      return "shelf";
   }
 }
 
@@ -245,6 +251,103 @@ export function titleForV2Contribution(
   commandTitle: string,
 ): string {
   return contribution.title ?? commandTitle;
+}
+
+// --- Shelf point (list, verbs, tail) ---
+
+/** One resolved shelf verb: static metadata only; execution revalidates. */
+export type V2ResolvedShelfVerb = {
+  commandId: string;
+  label: string;
+  destructive: boolean;
+  icon?: V2ShelfVerbIcon;
+};
+
+/**
+ * A shelf resolved from the catalog. `commandId` is the list command;
+ * the renderer invokes it through the normal command path and validates
+ * the result as a `V2ShelfPage`. `verbs` is the declared whitelist and
+ * `tail` the optional whole-shelf verb.
+ */
+export type V2ResolvedShelf = {
+  key: string;
+  extensionId: string;
+  extensionName: string;
+  contributionId: string;
+  commandId: string;
+  title: string;
+  order: number;
+  visibleRows: number;
+  emptyText?: string;
+  verbs: V2ResolvedShelfVerb[];
+  tail?: V2ResolvedShelfVerb;
+  availability: V2Availability;
+};
+
+function resolveShelfVerb(
+  verb: {
+    commandId: string;
+    label: string;
+    destructive?: boolean;
+    icon?: V2ShelfVerbIcon;
+  },
+  commands: Map<string, ExtensionV2Command>,
+): V2ResolvedShelfVerb {
+  const command = commands.get(verb.commandId);
+  return {
+    commandId: verb.commandId,
+    label: verb.label,
+    destructive: verb.destructive ?? command?.destructive ?? false,
+    ...(verb.icon !== undefined ? { icon: verb.icon } : {}),
+  };
+}
+
+/**
+ * Resolve every `shelf` contribution for a point context. Disabled or
+ * unavailable shelves are omitted when `availableOnly` is true (the
+ * default); otherwise they carry their availability reason so a
+ * renderer can explain why nothing runs.
+ */
+export function resolveV2Shelves(
+  entries: readonly ExtensionV2CatalogEntry[],
+  context: V2AvailabilityContext,
+  state: V2ContributionResolutionState,
+  options?: { availableOnly?: boolean },
+): V2ResolvedShelf[] {
+  const availableOnly = options?.availableOnly ?? true;
+  const shelves: V2ResolvedShelf[] = [];
+  for (const item of resolveV2PointContributions(entries, "shelf", context, state)) {
+    if (availableOnly && !item.availability.available) continue;
+    const entry = entries.find((candidate) => candidate.id === item.extensionId);
+    const contribution = entry?.contributions.find(
+      (candidate) => candidate.id === item.contributionId,
+    );
+    if (!entry || !contribution) continue;
+    const commands = new Map(entry.commands.map((command) => [command.id, command]));
+    const declared = contribution.shelf ?? {};
+    const verbs = (declared.verbs ?? [])
+      .filter((verb) => commands.has(verb.commandId))
+      .map((verb) => resolveShelfVerb(verb, commands));
+    const tail =
+      declared.tail && commands.has(declared.tail.commandId)
+        ? resolveShelfVerb(declared.tail, commands)
+        : undefined;
+    shelves.push({
+      key: item.key,
+      extensionId: item.extensionId,
+      extensionName: item.extensionName,
+      contributionId: item.contributionId,
+      commandId: item.commandId,
+      title: item.title,
+      order: item.order,
+      visibleRows: shelfVisibleRows(contribution),
+      ...(declared.emptyText !== undefined ? { emptyText: declared.emptyText } : {}),
+      verbs,
+      ...(tail ? { tail } : {}),
+      availability: item.availability,
+    });
+  }
+  return shelves;
 }
 
 // --- Generic form fields (interaction point) ---

@@ -13,6 +13,7 @@ import {
   type V2AnalysisPorts,
   type V2EmbeddingPorts,
   type V2LibraryReadPorts,
+  type V2ShelfPage,
   type V2TagPorts,
 } from "yard-core";
 
@@ -27,6 +28,7 @@ import {
   AUTO_TAG_V2_LATEST_ARRIVALS,
   AUTO_TAG_V2_LIST_CANDIDATES,
   AUTO_TAG_V2_LIST_ORIGINS,
+  AUTO_TAG_V2_LIST_SHELF,
   AUTO_TAG_V2_PREVIEW,
   AUTO_TAG_V2_PROMOTE_CANDIDATE,
   AUTO_TAG_V2_RECORD_COVERAGE,
@@ -622,6 +624,112 @@ describe("auto-tag-v2 candidates", () => {
       selection: { fileIds: ["f3"] },
     });
     expect(w.attachments.some((entry) => entry.fileId === "f3" && entry.origin === "deterministic")).toBe(true);
+  });
+});
+
+describe("auto-tag-v2 shelf", () => {
+  async function listShelf(w: World, input: Record<string, unknown> = {}) {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_SHELF,
+        input,
+        selection: { fileIds: [] },
+      }),
+    );
+  }
+
+  it("lists pending candidates with accept and reject verbs and a total", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    expect(page.total).toBeGreaterThan(0);
+    const paper = page.items.find((item) => item.label === "paper");
+    expect(paper).toBeDefined();
+    expect(paper?.id).toBe("filename_token:paper");
+    expect(paper?.status).toMatchObject({ tone: "info" });
+    expect(paper?.lines?.map((line) => line.id)).toEqual([
+      "source",
+      "seen",
+      "sounds",
+    ]);
+    expect(paper?.verbs?.map((verb) => verb.commandId)).toEqual([
+      AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      AUTO_TAG_V2_DISMISS_CANDIDATE,
+    ]);
+    // Listing writes no tags and attaches nothing.
+    expect(w.created).toEqual([]);
+    expect(w.attachments).toEqual([]);
+  });
+
+  it("caps the page while the badge total reports the full queue", async () => {
+    const w = world();
+    const page = await listShelf(w, { limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect((page.total ?? 0) > page.items.length).toBe(true);
+  });
+
+  it("runs the row's accept input through promote-candidate", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    const paper = page.items.find((item) => item.label === "paper")!;
+    const accept = paper.verbs!.find(
+      (verb) => verb.commandId === AUTO_TAG_V2_PROMOTE_CANDIDATE,
+    )!;
+    const promoted = immediateValue<AutoTagV2PromoteCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: accept.commandId,
+        input: accept.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(promoted.tag).toBe("paper");
+    expect(promoted.attached).toBe(1);
+    expect(w.created).toEqual(["paper"]);
+    expect((await listShelf(w)).items.map((item) => item.label)).not.toContain("paper");
+  });
+
+  it("runs the row's reject input through dismiss-candidate", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    const paper = page.items.find((item) => item.label === "paper")!;
+    const reject = paper.verbs!.find(
+      (verb) => verb.commandId === AUTO_TAG_V2_DISMISS_CANDIDATE,
+    )!;
+    const dismissed = immediateValue<AutoTagV2DismissCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: reject.commandId,
+        input: reject.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(dismissed.dismissedCount).toBe(1);
+    expect((await listShelf(w)).items.map((item) => item.label)).not.toContain("paper");
+  });
+
+  it("keeps the shelf behind the same permission preflight as any command", async () => {
+    const w = world({ granted: ["library:read"] });
+    const result = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_LIST_SHELF,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+  });
+
+  it("declares the shelf contribution for the sidebar", () => {
+    const definition = createAutoTagV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(AUTO_TAG_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      AUTO_TAG_V2_DISMISS_CANDIDATE,
+    ]);
+    expect(shelf?.shelf?.visibleRows).toBe(3);
   });
 });
 

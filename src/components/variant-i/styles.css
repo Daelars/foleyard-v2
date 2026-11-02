@@ -51,6 +51,7 @@
   --fy-accent-soft: color-mix(in oklab, var(--accent-fill) 14%, transparent);
   --fy-success: #4fc47d;
   --fy-danger: #e5484d;
+  --fy-warn: #d6a44c;
   --fy-focus: rgba(245, 244, 242, 0.7);
 }
 

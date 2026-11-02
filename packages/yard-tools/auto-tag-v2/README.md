@@ -14,10 +14,11 @@ semantic with its confidence.
 
 ## Layout
 
-- `src/definition.ts` — v2 definition: id `auto-tag-v2`, nine
-  commands (`.tag-files`, `.preview`, `.list-candidates`,
-  `.promote-candidate`, `.dismiss-candidate`, `.find-similar`,
-  `.clap-status`, `.download-model`, `.tag-semantic`). Permissions:
+- `src/definition.ts` — v2 definition: id `auto-tag-v2`, commands
+  including `.tag-files`, `.preview`, `.list-candidates`,
+  `.list-shelf`, `.promote-candidate`, `.dismiss-candidate`,
+  `.find-similar`, `.clap-status`, `.download-model`, `.tag-semantic`.
+  Permissions:
   `library:read`, `files:read`, `tags:read`, `tags:write`,
   `settings:read`, `embeddings:read`, `embeddings:write`.
   No `requiredCapabilities`.
@@ -32,6 +33,8 @@ semantic with its confidence.
 - `src/handlers.ts` — preview (immediate, no side effects),
   tag-files (immediate in `direct` mode; progress plus cancellation
   in `job` mode), list-candidates (immediate paged walk, no writes),
+  list-shelf (pending candidates as shelf rows; Accept is
+  promote-candidate, Reject is dismiss-candidate, no snooze),
   promote-candidate (find-or-create by name, attach as manual),
   dismiss-candidate (persisted dismissed set in extension state).
   Rule tags attach with the deterministic origin. No v1 imports, no

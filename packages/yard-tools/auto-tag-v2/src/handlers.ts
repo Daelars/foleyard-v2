@@ -6,6 +6,7 @@ import {
   type ExtensionV2Host,
   type IndexedAudioFile,
   type V2HandlerContext,
+  type V2ShelfPage,
   type V2TagAttachment,
 } from "yard-core";
 
@@ -19,6 +20,7 @@ import {
   AUTO_TAG_V2_ID,
   AUTO_TAG_V2_LIST_CANDIDATES,
   AUTO_TAG_V2_LIST_ORIGINS,
+  AUTO_TAG_V2_LIST_SHELF,
   AUTO_TAG_V2_LATEST_ARRIVALS,
   AUTO_TAG_V2_MERGE_TAG,
   AUTO_TAG_V2_PREVIEW,
@@ -478,8 +480,70 @@ function readCandidateWord(ctx: V2HandlerContext): string {
   return word;
 }
 
-export function runListCandidates(ctx: V2HandlerContext) {
+/**
+ * The Auto Tag shelf: pending tag candidates as rows. Accept maps to
+ * `promote-candidate` and reject to `dismiss-candidate`; the row
+ * carries each command's input so the renderer never guesses a schema.
+ * `total` is the pending count, so the badge and "Show N more" agree
+ * even when `limit` caps the returned page. No snooze (settled).
+ */
+export function runListShelf(ctx: V2HandlerContext) {
   const raw = inputRecord(ctx);
+  const limit = Math.max(
+    1,
+    Math.min(
+      MAX_CANDIDATES,
+      typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_CANDIDATES,
+    ),
+  );
+  const { tags } = extendedOperationsOf(ctx);
+  ensureFilenameCandidates(ctx);
+  const handled = new Set(tags.list().map((tag) => tag.name.toLowerCase()));
+  const pending = readCandidates(ctx)
+    .filter((entry) => entry.status === "pending" && !handled.has(entry.label))
+    .sort(
+      (a, b) =>
+        b.occurrenceCount - a.occurrenceCount || a.label.localeCompare(b.label),
+    );
+  const items = pending.slice(0, limit).map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    status: {
+      tone: "info" as const,
+      label: `${entry.occurrenceCount} hit${entry.occurrenceCount === 1 ? "" : "s"}`,
+    },
+    lines: [
+      {
+        id: "source",
+        label: "From",
+        value: entry.source.replaceAll("_", " "),
+      },
+      {
+        id: "seen",
+        label: "Seen",
+        value: `${entry.occurrenceCount} time${entry.occurrenceCount === 1 ? "" : "s"}`,
+      },
+      {
+        id: "sounds",
+        label: "Sounds",
+        value: `${entry.exampleFileIds.length}`,
+      },
+    ],
+    verbs: [
+      {
+        commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+        input: { word: entry.label, candidateId: entry.id },
+      },
+      {
+        commandId: AUTO_TAG_V2_DISMISS_CANDIDATE,
+        input: { word: entry.label },
+      },
+    ],
+  }));
+  return immediateV2Result({ items, total: pending.length } satisfies V2ShelfPage);
+}
+
+export function runListCandidates(ctx: V2HandlerContext) {  const raw = inputRecord(ctx);
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_CANDIDATES));
   const { tags } = extendedOperationsOf(ctx);
   ensureFilenameCandidates(ctx);
@@ -1273,6 +1337,7 @@ export function registerAutoTagV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_PREVIEW, runPreview);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_TAG_FILES, (ctx) => runTagFiles(ctx));
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LIST_CANDIDATES, runListCandidates);
+  host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LIST_SHELF, runListShelf);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_PROMOTE_CANDIDATE, (ctx) =>
     runPromoteCandidate(ctx),
   );

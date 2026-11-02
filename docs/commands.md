@@ -54,7 +54,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 35 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 36 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -64,6 +64,7 @@ approval; settings namespaces exist only where the port declares settings
 | `auto-tag-v2.tag-files` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.preview` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.list-candidates` | global | — | | yes | yes | `commands` |
+| `auto-tag-v2.list-shelf` | global | — | | yes | — | `commands` |
 | `auto-tag-v2.promote-candidate` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.dismiss-candidate` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.find-similar` | selection | required | | yes | yes | `commands` |
@@ -99,6 +100,9 @@ approval; settings namespaces exist only where the port declares settings
 
 Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.
+`auto-tag-v2.list-shelf` returns a `V2ShelfPage` validated by the shelf
+contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`) rather
+than a command `result` schema.
 
 ## Runtime behavior
 

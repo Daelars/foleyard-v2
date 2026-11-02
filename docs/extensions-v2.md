@@ -182,7 +182,7 @@ the bus. Per-chunk job progress is never an event.
 
 ### Contribution points
 
-Eight declared types resolve through the shared availability evaluator
+Nine declared types resolve through the shared availability evaluator
 with stable `v2:{ext}:{contrib}` keys, `order ?? 100` ordering and a
 keep-both collision rule. These points mount in the workspace:
 
@@ -191,6 +191,8 @@ keep-both collision rule. These points mount in the workspace:
 - `selection-actions` → the selection bulk bar
 - `drop-menu` → the Library drop zone
 - `sidebar` → the extension panel rail (`xl` and wider)
+- `shelf` → the V8 extension shelf (`ExtensionShelf`), resolved by
+  `resolveV2Shelves` and never mounted generically by the legacy rail
 
 `toolbar` and `settings` are declared vocabulary with no generic mount:
 each extension's settings and tool surfaces are hand-built route-local
@@ -199,6 +201,87 @@ dialogs (`make-pack-v2`, `folder-janitor-v2`, `library-gatherer-v2`,
 and results are rendered by those dialogs, not by generic components.
 A contribution only renders while its extension is enabled and
 approved; disabling removes its UI and listeners.
+
+### Extension shelves
+
+A `shelf` contribution is a list contract over commands, not a second
+action channel. The contribution's `commandId` is a **list command**
+whose immediate result is a `V2ShelfPage`; `shelf.verbs` declares the
+verb commands a row may reference, and `shelf.tail` (optional) is the
+whole-shelf verb. The list result is validated by the host before it
+reaches a renderer (`result-invalid` on a malformed page), and rows can
+only reference declared verbs.
+
+```ts
+contributions: [
+  {
+    id: "my-tool.shelf",
+    type: "shelf",
+    commandId: "my-tool.list-shelf",
+    title: "Queue",
+    order: 10,
+    shelf: {
+      visibleRows: 3,
+      emptyText: "Nothing queued",
+      verbs: [
+        { commandId: "my-tool.accept", label: "Accept", icon: "check" },
+        { commandId: "my-tool.remove", label: "Remove", icon: "trash", destructive: true },
+      ],
+      tail: { commandId: "my-tool.clear", label: "Clear queue", destructive: true },
+    },
+  },
+],
+```
+
+The list command returns:
+
+```ts
+{
+  items: [
+    {
+      id: "row-1",                         // unique per page
+      label: "sunset",
+      status: { tone: "info", label: "3 hits" }, // or `value: "0:12"`
+      lines: [{ id: "from", label: "From", value: "filename token" }],
+      verbs: [
+        // `input` is sent to the command unchanged and revalidated there.
+        { commandId: "my-tool.accept", input: { word: "sunset" } },
+      ],
+    },
+  ],
+  total: 12, // badge count and the "Show N more" denominator
+}
+```
+
+Rules and limits:
+
+- Row ids and detail-line ids are unique within a page; labels are
+  non-empty. Tones are `info`, `warn`, `danger`, `success`, `muted`.
+- At most 100 rows, 12 detail lines per row, and 8 verbs per row.
+  Verb `input` is JSON and limited to 4 KiB.
+- `visibleRows` defaults to 3 and is capped at 20. The renderer reveals
+  the rest behind "Show N more"; `total` supplies the badge count even
+  when the list command caps its page.
+- A verb's confirmation comes from the declared verb
+  (`destructive: true`) or the command's own `destructive` flag. A
+  destructive verb renders the shared inline confirm; it never opens a
+  dialog.
+- Every verb is invoked as `POST /api/extensions-v2/execute` with the
+  row's `input`. Ownership, enablement, approvals, capabilities,
+  availability and grant checks run exactly as for a palette command.
+  There is no shelf-specific bypass.
+- `state-changed`, `contributions-changed`, `approvals-changed` and
+  `job-transition` are the refresh hints. The renderer rereads the list
+  command; an event is never shelf state.
+- Badge: `total` (or the returned row count when absent). The running
+  pip comes from `GET /api/extensions-v2/jobs/summary`
+  (`V2JobManager.listJobsByExtension`), not from the shelf command.
+
+Shipped reference: Auto Tag v2 contributes
+`auto-tag-v2.shelf-candidates`. Its rows are pending tag candidates;
+`auto-tag-v2.promote-candidate` is Accept and
+`auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
+
 
 ## Contracts
 
@@ -224,6 +307,7 @@ approved; disabling removes its UI and listeners.
 - `packages/yard-core/src/extensions-v2/{invocation,selection,availability,transport}.ts` — invocation path
 - `packages/yard-core/src/extensions-v2/{permissions,grants,filesystem,operations}.ts` — authorization
 - `packages/yard-core/src/extensions-v2/{jobs,plans,extension-data,events,contributions}.ts` — lifecycle and UI data
+- `packages/yard-core/src/extensions-v2/shelf-contract.ts` — shelf page types and validation
 - `src/lib/extensions-v2/host.ts` — application host composition
 - `src/app/api/extensions-v2/` — HTTP wrappers
 - `src/components/extensions-v2/` — shared data shapes and resolver
@@ -364,7 +448,11 @@ const unsubscribe = getV2Events().subscribe("job-transition", (payload) => {
 
 Expected: transition-only delivery with sequence numbers for gap
 detection; progress stays memory-only and never fires. Recovery is
-always a reread of the owning store. Provenance: API v2 typed bus.
+always a reread of the owning store. Renderers subscribe through
+`subscribeV2Events` (`src/lib/extensions-v2/event-client.ts`), which
+streams the same payloads from `GET /api/extensions-v2/events` and
+shares one `EventSource` across subscribers. Provenance: API v2 typed
+bus.
 
 ### 9. Migrate workflow state
 
@@ -380,6 +468,34 @@ Expected: transactional per-version steps; failure preserves prior
 data and disables with an actionable diagnosis; reset recovers.
 Legacy unversioned blobs read as version 0. Provenance: API v2
 `extension-data.ts`.
+
+### 10. Add a shelf
+
+Prerequisites: a global list command and one command per verb.
+
+Declare the `shelf` contribution shown under “Extension shelves” and
+return a `V2ShelfPage` from the list command. Rows may reference only
+the declared verbs, and each row supplies the verb's command input.
+
+```ts
+// definition.ts
+{ id: "my-tool.list-shelf", title: "Queue", description: "...", scope: "global" }
+```
+```ts
+// handlers.ts
+return immediateV2Result({
+  items: [{ id: "row-1", label: "sunset", verbs: [{ commandId: "my-tool.accept", input: { word: "sunset" } }] }],
+  total: pending.length,
+});
+```
+
+Mount it with `<ExtensionShelf catalog={catalog} uiState={uiState}
+extensionId="my-tool" />` (or use `useV2Shelf` when the sidebar owns
+the row). Expected: the shelf appears only while enabled and approved;
+rows cap at `visibleRows`; destructive verbs confirm inline; a verb
+runs through `/api/extensions-v2/execute`; the badge count is `total`
+and a live job shows the pip from `/api/extensions-v2/jobs/summary`.
+Provenance: API v2 shelf contract, Auto Tag v2 reference.
 
 ## Related documentation
 

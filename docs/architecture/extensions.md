@@ -57,9 +57,35 @@ commandId, selection, input }`:
    or Electron.
 5. **UI.** Values, review plans, and job outcomes return typed; the
    route-local adapters render dialogs, progress and results (there is
-   no generic form/preview/result renderer). Per-item availability comes
-   from the same evaluator as preflight. Disable removes contributions
-   and listeners.
+   no generic form/preview/result renderer). Shelf contributions are
+   the one list contract: the list command returns a validated
+   `V2ShelfPage`, row verbs are declared command references, and the
+   V8 `ExtensionShelf` invokes them through the same execute route.
+   Per-item availability comes from the same evaluator as preflight.
+   Disable removes contributions and listeners.
+
+### Shelf trace
+
+1. The catalog carries the `shelf` contribution (list command, declared
+   verbs, tail, `visibleRows`). `resolveV2Shelves` attaches availability
+   exactly like every other point.
+2. `<ExtensionShelf>` reads the list command through
+   `POST /api/extensions-v2/execute`. The host runs the normal
+   preflight, then validates the immediate value as a `V2ShelfPage`
+   against the declared verb IDs (`result-invalid` otherwise).
+3. A row verb is another execute call: the row supplies `input`, the
+   command's schema validates it, and enablement, approvals,
+   capabilities, availability and grants are rechecked. There is no
+   shelf-only action channel.
+4. Refresh hints are the existing typed events (`state-changed`,
+   `contributions-changed`, `approvals-changed`, `job-transition`),
+   delivered to renderers over `GET /api/extensions-v2/events`
+   (server-sent events). Every hint triggers a reread of the list
+   command.
+5. The badge count is the page `total`; the running pip comes from
+   `GET /api/extensions-v2/jobs/summary`
+   (`V2JobManager.listJobsByExtension`) over the bounded job history.
+
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →
@@ -70,8 +96,12 @@ tool packages import `yard-core` and relatives only.
 ## Contracts
 
 - Internal, API version 2: definition vocabulary (commands, permissions,
-  scopes, settings, contributions, value schemas), failure codes,
-  catalog and outcome envelopes.
+  scopes, settings, contributions including the additive `shelf`
+  contribution, value schemas), failure codes, catalog and outcome
+  envelopes.
+- Shelf pages (`V2ShelfPage`) are data validated by `validateV2ShelfPage`;
+  their verbs reference declared commands only and execute through the
+  standard command path.
 - Destination and source access travel through grant stores; raw paths
   never reach handlers.
 - No provider contracts (waveform/metadata/search) exist; extension
@@ -89,8 +119,11 @@ tool packages import `yard-core` and relatives only.
 
 - `packages/yard-tools/*-v2/src/{definition,handlers}.ts`
 - `packages/yard-core/src/extensions-v2/{registry,catalog,availability,permissions,grants,host,jobs,plans,transport,operations}.ts`
+- `packages/yard-core/src/extensions-v2/shelf-contract.ts` — shelf page contract
 - `src/lib/extensions-v2/host.ts` — production registry + enablement
-- `src/app/api/extensions-v2/**/route.ts` — HTTP surface
+- `src/lib/extensions-v2/{shelves,event-client}.ts` — renderer shelf/event adapters
+- `src/components/extensions-v2/extension-shelf.tsx` — V8 shelf component
+- `src/app/api/extensions-v2/**/route.ts` — HTTP surface (incl. `events`, `jobs/summary`)
 - `src/app/(variant-i)/components/extensions/**` — V3 adapters
 - `src/components/CommandPalette/` + `src/app/library/use-palette.ts`
 
@@ -107,6 +140,10 @@ curl -X POST /api/extensions-v2/execute \
   -d '{"extensionId":"sound-shelf-v2","commandId":"sound-shelf-v2.list","selection":{"fileIds":[]}}'
 # Jobs and plans
 curl '/api/extensions-v2/jobs'
+# Per-extension job rollup (shelf badge)
+curl '/api/extensions-v2/jobs/summary'
+# Renderer event stream (SSE; keep open)
+curl -N '/api/extensions-v2/events'
 ```
 
 ## Related documentation

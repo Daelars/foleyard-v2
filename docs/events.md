@@ -82,6 +82,16 @@ import { getV2Events } from "@/lib/extensions-v2/events";
 const unsubscribe = getV2Events().subscribe("settings-changed", reread);
 ```
 
+Renderers reach the same bus over `GET /api/extensions-v2/events`, a
+server-sent-events stream of the five typed payloads (`data:` frames;
+comment heartbeats every 15 seconds). `subscribeV2Events`
+(`src/lib/extensions-v2/event-client.ts`) owns one shared `EventSource`
+per page, filters by type, and disposes the connection when the last
+subscriber leaves. This is delivery only: payloads are hints and every
+subscriber still rereads the owning store. Shelf components use it to
+refresh their list command on `state-changed`, `contributions-changed`,
+`approvals-changed` and `job-transition`.
+
 ## Contracts
 
 - Internal: `EventDescription { id, owner, transport, contract,
@@ -110,6 +120,9 @@ const unsubscribe = getV2Events().subscribe("settings-changed", reread);
 - `src/lib/shelf-events.ts` — `SOUND_SHELF_CHANGED_EVENT`
 - `src/lib/scanner/scan-runner.ts` — progress and completion callbacks
 - `src/lib/extensions-v2/jobs.ts` — job transition callback
+- `src/lib/extensions-v2/events.ts` — process-wide v2 bus (globalThis singleton)
+- `src/lib/extensions-v2/event-stream.ts` — SSE wire format
+- `src/app/api/extensions-v2/events/route.ts` — renderer event stream
 
 ## Examples
 

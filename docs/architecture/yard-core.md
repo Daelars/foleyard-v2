@@ -57,11 +57,14 @@ Barrel (`packages/yard-core/src/index.ts`) re-exports: `domain/*`, the v2 extens
   (declared∩approved), `grants`, `filesystem` (ADR guards),
   `operations` (narrow services), `jobs` (lifecycle + polling),
   `plans` (prepare/review/apply), `extension-data` (settings/state),
-  `events` (typed bus), `contributions` (point resolution).
+  `events` (typed bus), `contributions` (point resolution),
+  `shelf-contract` (shelf pages, verb refs, validation).
 - `async/map-concurrent.ts` — bounded concurrency for scan/metadata work.
 
-There is no EventBus in `yard-core`: subscription-event references are stale;
-the real notification paths are IPC pushes, renderer-local events, and scan
+There is no generic application EventBus: the only bus in `yard-core` is
+the typed, host-owned `V2EventBus` (`extensions-v2/events.ts`), and its
+payloads are refresh hints rather than state of record. Other
+notification paths are IPC pushes, renderer-local events, and scan
 callbacks (see `docs/events.md`). There is no `services/commands/` module
 (deleted in #130); `normalizeDirectoryPath` is the kept sibling.
 
@@ -93,7 +96,7 @@ callbacks (see `docs/events.md`). There is no `services/commands/` module
 - `packages/yard-core/src/services/library/{library-service,scanner-service,scan-types}.ts`
 - `packages/yard-core/src/services/organization/{collection,favorite,tag}-service.ts`
 - `packages/yard-core/src/services/search/filter-service.ts`
-- `packages/yard-core/src/extensions-v2/` — version, definition, registry, catalog, availability, permissions, grants, filesystem, host, operations, jobs, plans, extension-data, events, contributions, transport, index
+- `packages/yard-core/src/extensions-v2/` — version, definition, registry, catalog, availability, permissions, grants, filesystem, host, operations, jobs, plans, extension-data, events, contributions, shelf-contract, transport, index
 - `packages/yard-core/src/errors/yard-core-error.ts`
 - `packages/yard-core/src/async/map-concurrent.ts`
 - `packages/yard-core/CONTEXT.md` — context language (Library, Collection, …)

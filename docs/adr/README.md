@@ -10,4 +10,5 @@ every context there.
 - [Extension v2 dependency direction](extension-v2-dependency-direction.md) — allowed direction and CI import enforcement.
 - [Extension v2 permissions and trust](extension-v2-permissions-trust.md) — deny-by-default, grant handling, no isolation claim.
 - [Extension v2 jobs, recovery, and state versions](extension-v2-jobs-recovery.md) — host-owned jobs, restart, namespaced settings/state.
+- [Extension v2 shelf contract](extension-v2-shelf-contract.md) — list pages, declared verbs, badge rollups, and the command-only execution path.
 - [Extension v2 coexistence](extension-v2-coexistence.md) — superseded; v2 was built beside v1 before the retirement.

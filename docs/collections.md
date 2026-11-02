@@ -20,6 +20,9 @@ the Sound Shelf — a bundled extension surface distinct from Collections.
   (finding B09).
 - Tags are named labels on files (`fileTags`); favorites are a boolean on
   the file row (`isFavorite`, toggled via `toggleFavorite`/`setFavorites`).
+  Renaming a tag retires the old name as an alias (`tagAliases`), and
+  merging moves every attachment and alias into the target before deleting
+  the source. Aliases resolve for extensions that write tags by name.
 - Sound Shelf is a bundled yard-tools v2 extension
   (`packages/yard-tools/sound-shelf-v2/`, store `v2shelf:sound-shelf-v2`
   in `src/lib/extensions-v2/shelf.ts`), not a Collection type: it
@@ -30,6 +33,11 @@ the Sound Shelf — a bundled extension surface distinct from Collections.
 
 `POST/GET /api/collections` and `GET /api/tags` serve the organization
 surface (`src/app/api/collections/route.ts`, `src/app/api/tags/route.ts`).
+The Organize view (`view:organize`) lists tags and Collections over those
+routes: create, rename, colour, merge tags, edits a smart Collection's
+saved `{ q }` filter, converts it to regular, deletes. `GET /api/tags`
+carries each tag's attached-sound count and retired names, and
+`PATCH /api/tags` accepts `mergeInto` as well as `name` and `color`.
 Persistence lives in `src/lib/database/collection-repository.ts` and
 `src/lib/database/tag-repository.ts`, implementing the `yard-core`
 `CollectionRepository` / `TagRepository` contracts
@@ -67,8 +75,11 @@ its save-search replaces the retired v1 tool.
 ## Source map (real file paths)
 
 - `src/lib/database/collection-repository.ts` — Collection persistence
-- `src/lib/database/tag-repository.ts` — tag persistence
+- `src/lib/database/tag-repository.ts` — tag persistence, aliases, merge, counts
 - `src/app/api/collections/route.ts`, `src/app/api/tags/route.ts` — route surface
+- `src/app/(variant-i)/components/organize.tsx` — Organize view
+  (`view:organize`) and its V8 stylesheet; props in
+  `src/components/organize/types.ts`
 - `src/app/library/use-collections.ts`, `src/app/library/use-tags.ts`,
   `src/app/library/use-favorites.ts`, `src/app/library/use-library-organization.ts`,
   `src/app/library/use-bulk-actions.ts`, `src/app/library/smart-collection-counts.ts`,

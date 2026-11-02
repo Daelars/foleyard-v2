@@ -214,6 +214,20 @@ describe("V3WorkspaceSidebar places", () => {
     expect(props.onSelectOrganize).toHaveBeenCalled();
   });
 
+  it("marks Tags current only while the Tags list is open", () => {
+    const { rerender, props } = renderSidebar({
+      currentView: "organize",
+      organizeTab: "collections",
+    });
+    const tagsRow = screen.getByRole("button", { name: "Tags, 4" });
+    expect(tagsRow.getAttribute("aria-current")).toBeNull();
+
+    rerender(<V3WorkspaceSidebar {...props} organizeTab="tags" />);
+    expect(
+      screen.getByRole("button", { name: "Tags, 4" }).getAttribute("aria-current"),
+    ).toBe("page");
+  });
+
   it("opens a collection and marks the active one", () => {
     const { props } = renderSidebar({
       currentView: "collection",

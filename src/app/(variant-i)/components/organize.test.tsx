@@ -147,3 +147,50 @@ describe("organize collections", () => {
     expect(props.onDeleteCollection).toHaveBeenCalledWith("c1");
   });
 });
+
+describe("organize entry", () => {
+  it("opens the list the caller names", () => {
+    setup({ tab: "collections" });
+
+    // The sidebar's Collections manage button lands on Collections, not Tags.
+    expect(
+      screen.getByRole("tab", { name: /Collections/ }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByRole("button", { name: "Jungle" })).toBeTruthy();
+    expect(screen.queryByText("#storm")).toBeNull();
+  });
+
+  it("follows a later request while open", () => {
+    const props = {
+      tags: TAGS,
+      collections: COLLECTIONS,
+      onOpenCollection: vi.fn(),
+      onCreateCollection: vi.fn(async () => "new"),
+      onRenameCollection: vi.fn(async () => {}),
+      onUpdateCollectionFilter: vi.fn(),
+      onConvertToRegularCollection: vi.fn(),
+      onDeleteCollection: vi.fn(),
+      onUpdateCollectionColor: vi.fn(),
+      onCreateTag: vi.fn(async () => "new"),
+      onRenameTag: vi.fn(async () => {}),
+      onMergeTag: vi.fn(),
+      onDeleteTag: vi.fn(),
+      onUpdateTagColor: vi.fn(),
+    };
+    const { rerender } = render(<V3OrganizeView {...props} tab="tags" />);
+    expect(screen.getByText("#storm")).toBeTruthy();
+
+    rerender(<V3OrganizeView {...props} tab="collections" />);
+    expect(
+      screen.getByRole("tab", { name: /Collections/ }).getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("reports a tab switch to a controlled caller", () => {
+    const onTabChange = vi.fn();
+    setup({ tab: "tags", onTabChange });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Collections/ }));
+    expect(onTabChange).toHaveBeenCalledWith("collections");
+  });
+});

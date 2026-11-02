@@ -19,6 +19,8 @@ export const MAKE_PACK_V2_ID = "make-pack-v2";
 export const MAKE_PACK_V2_SOURCE_SELECTION = "make-pack-v2.from-selection";
 export const MAKE_PACK_V2_SOURCE_SHELF = "make-pack-v2.from-shelf";
 export const MAKE_PACK_V2_SOURCE_RECENT = "make-pack-v2.from-recent";
+export const MAKE_PACK_V2_LIST_SHELF = "make-pack-v2.list-shelf";
+export const MAKE_PACK_V2_FORGET_PACK = "make-pack-v2.forget-pack";
 
 export type MakePackV2Source = "selection" | "shelf" | "recent";
 export type MakePackV2Format = "folder" | "zip";
@@ -71,6 +73,28 @@ export function makePackV2ResultSchema(): ExtensionV2ValueSchema {
   };
 }
 
+/** Shelf list input: `limit` caps rows, the total still reports the queue. */
+function listShelfInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      limit: { kind: "number", integer: true, min: 1, max: 100 },
+    },
+  };
+}
+
+/** Forget result: whether the record existed and how many remain. */
+function forgetPackResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      forgotten: { kind: "boolean" },
+      remaining: { kind: "number", integer: true, min: 0 },
+    },
+    required: ["forgotten", "remaining"],
+  };
+}
+
 export function createMakePackV2Definition(): ExtensionV2Definition {
   const input = makePackV2InputSchema();
   const result = makePackV2ResultSchema();
@@ -118,6 +142,32 @@ export function createMakePackV2Definition(): ExtensionV2Definition {
         scope: "global",
         input,
         result,
+        docsId: "commands",
+      },
+      {
+        id: MAKE_PACK_V2_LIST_SHELF,
+        title: "Recent packs",
+        description:
+          "List finished packs as shelf rows with file count, format and destination. Nothing is created.",
+        scope: "global",
+        input: listShelfInputSchema(),
+        docsId: "commands",
+      },
+      {
+        id: MAKE_PACK_V2_FORGET_PACK,
+        title: "Forget pack",
+        description:
+          "Remove a finished pack from the shelf history. Files in the destination are never deleted.",
+        scope: "global",
+        destructive: true,
+        input: {
+          kind: "object",
+          properties: {
+            packId: { kind: "string", minLength: 1, maxLength: 200 },
+          },
+          required: ["packId"],
+        },
+        result: forgetPackResultSchema(),
         docsId: "commands",
       },
     ],
@@ -170,6 +220,33 @@ export function createMakePackV2Definition(): ExtensionV2Definition {
         type: "sidebar",
         commandId: MAKE_PACK_V2_SOURCE_SHELF,
         title: "Pack Shelf (v2)",
+      },
+      {
+        id: "make-pack-v2.shelf-packs",
+        type: "shelf",
+        commandId: MAKE_PACK_V2_LIST_SHELF,
+        title: "Packs",
+        order: 10,
+        shelf: {
+          verbs: [
+            {
+              commandId: MAKE_PACK_V2_FORGET_PACK,
+              label: "Forget",
+              icon: "trash",
+              destructive: true,
+            },
+          ],
+          // Renderer-owned UI intent: the V8 sidebar routes this command
+          // to the Make Pack dialog instead of executing it headless,
+          // exactly like the bulk bar and row menu.
+          tail: {
+            commandId: MAKE_PACK_V2_SOURCE_SELECTION,
+            label: "New pack",
+            icon: "add",
+          },
+          visibleRows: 3,
+          emptyText: "No packs built yet",
+        },
       },
       {
         id: "make-pack-v2.pack-settings",

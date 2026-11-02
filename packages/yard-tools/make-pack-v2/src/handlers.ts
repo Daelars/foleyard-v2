@@ -5,16 +5,26 @@ import {
   V2OperationError,
   type ExtensionV2Host,
   type V2HandlerContext,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
+  MAKE_PACK_V2_FORGET_PACK,
   MAKE_PACK_V2_ID,
+  MAKE_PACK_V2_LIST_SHELF,
   MAKE_PACK_V2_SOURCE_RECENT,
   MAKE_PACK_V2_SOURCE_SELECTION,
   MAKE_PACK_V2_SOURCE_SHELF,
   type MakePackV2Format,
   type MakePackV2Source,
 } from "./definition";
+import {
+  MAX_PACK_HISTORY,
+  forgetPackHistory,
+  packAgeLabel,
+  readPackHistory,
+  recordPackHistory,
+} from "./history";
 import {
   buildManifestText,
   commonParentDir,
@@ -284,9 +294,20 @@ export async function runMakePackCommand(
       }
     : { ...storedOptions, grantId };
 
-  return immediateV2Result(
-    await exportPack(source, ctx, live, planned.files, missing, effective),
-  );
+  const exported = await exportPack(source, ctx, live, planned.files, missing, effective);
+  if (exported.copied > 0) {
+    recordPackHistory(ctx, {
+      packName: exported.packName,
+      outputFormat: exported.outputFormat,
+      outputPath: exported.outputPath,
+      copied: exported.copied,
+      skipped: exported.skipped.length,
+      missing: exported.missing.length,
+      failed: exported.failedFiles.length,
+      manifestIncluded: exported.manifestIncluded,
+    });
+  }
+  return immediateV2Result(exported);
 }
 
 async function exportPack(
@@ -502,7 +523,111 @@ function reasonFor(filename: string, reason: string): string {
   return `"${filename}": ${reason}`;
 }
 
-/** Register all three source commands on a v2 host. */
+function inputRecord(ctx: V2HandlerContext): Record<string, unknown> {
+  return typeof ctx.invocation.input === "object" && ctx.invocation.input !== null
+    ? (ctx.invocation.input as Record<string, unknown>)
+    : {};
+}
+
+/** Shelf values cap at 300 characters; a long path must not invalidate the page. */
+function shelfValue(value: string): string {
+  if (value.length <= 300) return value;
+  return `${value.slice(0, 299)}…`;
+}
+
+/**
+ * The Make Pack shelf: finished packs as rows, newest first. Every row
+ * carries its real export facts (copied count, format, destination) and
+ * a destructive Forget verb; `total` is the full history size so the
+ * badge and "Show N more" agree when `limit` caps the returned page.
+ *
+ * The running pip is the shelf badge (`jobs/summary`), never a row:
+ * handlers can report job progress but cannot read job history, and the
+ * shelf contract keeps host-owned job data out of page results.
+ */
+export function runListShelf(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const limit = Math.max(
+    1,
+    Math.min(
+      100,
+      typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_PACK_HISTORY,
+    ),
+  );
+  const packs = readPackHistory(ctx);
+  const now = new Date();
+  const items = packs.slice(0, limit).map((pack) => {
+    const age = packAgeLabel(pack.createdAt, now);
+    return {
+      id: pack.id,
+      label: pack.packName,
+      ...(age
+        ? {
+            status: {
+              tone: pack.failed > 0 ? ("warn" as const) : ("muted" as const),
+              label: age,
+            },
+          }
+        : {}),
+      lines: [
+        {
+          id: "files",
+          label: "Files",
+          value: `${pack.copied} sound${pack.copied === 1 ? "" : "s"}`,
+        },
+        { id: "format", label: "Format", value: pack.outputFormat },
+        {
+          id: "destination",
+          label: "Destination",
+          value: shelfValue(pack.outputPath),
+        },
+        ...(pack.failed > 0
+          ? [
+              {
+                id: "failed",
+                label: "Failed",
+                value: `${pack.failed}`,
+                tone: "warn" as const,
+              },
+            ]
+          : []),
+      ],
+      verbs: [
+        {
+          commandId: MAKE_PACK_V2_FORGET_PACK,
+          input: { packId: pack.id },
+          destructive: true,
+        },
+      ],
+    };
+  });
+  return immediateV2Result({ items, total: packs.length } satisfies V2ShelfPage);
+}
+
+/**
+ * Forget one finished pack from the shelf. This removes the record only;
+ * finished packs stay in their destination because the operations
+ * contract has no generic delete and they are user-owned output.
+ */
+export function runForgetPack(ctx: V2HandlerContext) {
+  const raw = inputRecord(ctx);
+  const packId = typeof raw.packId === "string" ? raw.packId : "";
+  if (!packId.trim()) {
+    throw new V2OperationError("input-invalid", "Choose a pack to forget.");
+  }
+  if (!forgetPackHistory(ctx, packId)) {
+    throw new V2OperationError(
+      "input-invalid",
+      `Pack ${JSON.stringify(packId)} is no longer on the shelf; refresh and retry.`,
+    );
+  }
+  return immediateV2Result({
+    forgotten: true,
+    remaining: readPackHistory(ctx).length,
+  });
+}
+
+/** Register all Make Pack v2 commands on a v2 host. */
 export function registerMakePackV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(MAKE_PACK_V2_ID, MAKE_PACK_V2_SOURCE_SELECTION, (ctx) =>
     runMakePackCommand("selection", ctx),
@@ -512,5 +637,11 @@ export function registerMakePackV2Handlers(host: ExtensionV2Host): void {
   );
   host.registerHandler(MAKE_PACK_V2_ID, MAKE_PACK_V2_SOURCE_RECENT, (ctx) =>
     runMakePackCommand("recent", ctx),
+  );
+  host.registerHandler(MAKE_PACK_V2_ID, MAKE_PACK_V2_LIST_SHELF, (ctx) =>
+    runListShelf(ctx),
+  );
+  host.registerHandler(MAKE_PACK_V2_ID, MAKE_PACK_V2_FORGET_PACK, (ctx) =>
+    runForgetPack(ctx),
   );
 }

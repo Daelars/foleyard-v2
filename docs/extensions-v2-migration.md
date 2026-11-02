@@ -82,8 +82,8 @@ was adopted from the retired v1 tools and the app serves save-search,
 pack exports, drop handling, library gathering, the shelf scratchpad
 and janitor cleanup reports through them.
 
-- Make Pack v2 (`make-pack-v2`): three commands, three settings, seven
-  contributions.
+- Make Pack v2 (`make-pack-v2`): five commands, three settings, eight
+  contributions (including the finished-pack shelf).
 - Sound Shelf v2 (`sound-shelf-v2`): add/remove/clear/list through the
   v2 shelf store with read-time repair.
 - Smart Collections v2 (`smart-collections-v2`): save-search through

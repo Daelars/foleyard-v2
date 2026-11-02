@@ -16,11 +16,14 @@ import {
   type V2JobReporter,
   type V2LibraryReadPorts,
   type V2PathIo,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
   createMakePackV2Definition,
+  MAKE_PACK_V2_FORGET_PACK,
   MAKE_PACK_V2_ID,
+  MAKE_PACK_V2_LIST_SHELF,
   MAKE_PACK_V2_SOURCE_RECENT,
   MAKE_PACK_V2_SOURCE_SELECTION,
   MAKE_PACK_V2_SOURCE_SHELF,
@@ -89,6 +92,7 @@ type World = {
   archives: Array<{ entries: V2ArchiveEntry[]; dest: string }>;
   files: IndexedAudioFile[];
   reporter: { calls: number; failAfter: number | null };
+  state: Map<string, Record<string, unknown>>;
   definition: ExtensionV2Definition;
 };
 
@@ -154,6 +158,7 @@ function world(overrides?: {
     },
   };
   const settingsRows = new Map<string, unknown>();
+  const state = new Map<string, Record<string, unknown>>();
   const reporter = { calls: 0, failAfter: overrides?.failReporterAfter ?? null };
   const failAfter = reporter.failAfter;
   const grants = new V2GrantStore();
@@ -204,8 +209,10 @@ function world(overrides?: {
           },
         },
         extensionState: {
-          readAll: () => ({}),
-          writeAll: () => {},
+          readAll: (extensionId) => ({ ...(state.get(extensionId) ?? {}) }),
+          writeAll: (extensionId, next) => {
+            state.set(extensionId, { ...next });
+          },
         },
         selectionSources: [
           { name: "shelf", requiredPermission: "library:read", listIds: () => [...shelf] },
@@ -217,14 +224,14 @@ function world(overrides?: {
   };
   const host = new ExtensionV2Host(services);
   registerMakePackV2Handlers(host);
-  return { host, grants, grantId: grant.grantId, bytes, archives, files, reporter, definition };
+  return { host, grants, grantId: grant.grantId, bytes, archives, files, reporter, state, definition };
 }
 
-function immediateValue(result: unknown): MakePackV2Result {
+function immediateValue<T = MakePackV2Result>(result: unknown): T {
   expect(result).toMatchObject({ ok: true });
   const outcome = (result as { outcome: { kind: string; value: unknown } }).outcome;
   expect(outcome.kind).toBe("immediate");
-  return outcome.value as MakePackV2Result;
+  return outcome.value as T;
 }
 
 /** Job-mode export: submit with a destination grant and settle. */
@@ -369,6 +376,168 @@ describe("make-pack-v2 ZIP exports", () => {
     expect(zipValue.copied).toBe(1);
     expect(new TextDecoder().decode(w.bytes.get(sidecar))).toBe('{"mine":true}');
     expect([...w.bytes.keys()].filter((key) => key.includes("tmp"))).toEqual([sidecar]);
+  });
+});
+
+describe("make-pack-v2 shelf", () => {
+  async function listShelf(w: World, input: Record<string, unknown> = {}) {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: MAKE_PACK_V2_ID,
+        commandId: MAKE_PACK_V2_LIST_SHELF,
+        input,
+        selection: { fileIds: [] },
+      }),
+    );
+  }
+
+  it("lists a finished pack with file count, format, destination, and a forget verb", async () => {
+    const w = world();
+    const value = await exportViaJob(w, {
+      commandId: MAKE_PACK_V2_SOURCE_SELECTION,
+      commandInput: { grantId: w.grantId, packName: "Shelf Pack" },
+      selection: { fileIds: ["a", "b"] },
+    });
+    const page = await listShelf(w);
+    expect(page.total).toBe(1);
+    const row = page.items[0]!;
+    expect(row.label).toBe("Shelf Pack");
+    expect(row.status).toMatchObject({ tone: "muted" });
+    expect(row.lines?.map((line) => line.id)).toEqual([
+      "files",
+      "format",
+      "destination",
+    ]);
+    expect(row.lines?.find((line) => line.id === "files")?.value).toBe("2 sounds");
+    expect(row.lines?.find((line) => line.id === "format")?.value).toBe("folder");
+    expect(row.lines?.find((line) => line.id === "destination")?.value).toBe(
+      value.outputPath,
+    );
+    expect(row.verbs?.map((verb) => verb.commandId)).toEqual([
+      MAKE_PACK_V2_FORGET_PACK,
+    ]);
+    expect(row.verbs?.[0]?.destructive).toBe(true);
+  });
+
+  it("records only exports, never a preview", async () => {
+    const w = world();
+    const preview = await w.host.execute({
+      extensionId: MAKE_PACK_V2_ID,
+      commandId: MAKE_PACK_V2_SOURCE_SHELF,
+      input: { packName: "Preview only" },
+      selection: { fileIds: [] },
+    });
+    expect(preview.ok).toBe(true);
+    if (preview.ok) expect(preview.outcome.kind).toBe("review-required");
+    expect((await listShelf(w)).items).toEqual([]);
+  });
+
+  it("caps the page while the badge total reports the full history", async () => {
+    const w = world({
+      files: [record("a"), record("b"), record("c")],
+      bytes: [["/lib/c.mp3", "ccc"]],
+    });
+    const builds = [
+      ["One", "a"],
+      ["Two", "b"],
+      ["Three", "c"],
+    ] as const;
+    for (const [packName, fileId] of builds) {
+      await exportViaJob(w, {
+        commandId: MAKE_PACK_V2_SOURCE_SELECTION,
+        commandInput: { grantId: w.grantId, packName, includeManifest: false },
+        selection: { fileIds: [fileId] },
+      });
+    }
+    const page = await listShelf(w, { limit: 2 });
+    expect(page.items).toHaveLength(2);
+    expect(page.total).toBe(3);
+    expect(page.items.map((item) => item.label)).toEqual(["Three", "Two"]);
+  });
+
+  it("forgets a pack from the shelf without deleting its files", async () => {
+    const w = world();
+    await exportViaJob(w, {
+      commandId: MAKE_PACK_V2_SOURCE_SELECTION,
+      commandInput: { grantId: w.grantId, packName: "Keep Me" },
+      selection: { fileIds: ["a"] },
+    });
+    const page = await listShelf(w);
+    const forget = page.items[0]!.verbs![0]!;
+    const result = immediateValue<{ forgotten: boolean; remaining: number }>(
+      await w.host.execute({
+        extensionId: MAKE_PACK_V2_ID,
+        commandId: forget.commandId,
+        input: forget.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(result).toEqual({ forgotten: true, remaining: 0 });
+    expect((await listShelf(w)).items).toEqual([]);
+    expect(w.bytes.has("/out/a.mp3")).toBe(true);
+  });
+
+  it("rejects forgetting a pack that is no longer on the shelf", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: MAKE_PACK_V2_ID,
+      commandId: MAKE_PACK_V2_FORGET_PACK,
+      input: { packId: "pack_missing" },
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
+  });
+
+  it("bounds the history and ignores corrupt rows", async () => {
+    const w = world();
+    const packs = Array.from({ length: 25 }, (_, index) => ({
+      id: `pack_${index}`,
+      packName: `Pack ${index}`,
+      outputFormat: "folder",
+      outputPath: `/out/${index}`,
+      copied: index + 1,
+      skipped: 0,
+      missing: 0,
+      failed: 0,
+      manifestIncluded: false,
+      createdAt: new Date(Date.now() - index * 60_000).toISOString(),
+    }));
+    w.state.set(MAKE_PACK_V2_ID, {
+      "pack-history": { version: 1, packs: [...packs, { id: "broken" }] },
+    });
+    const page = await listShelf(w);
+    expect(page.items).toHaveLength(20);
+    expect(page.total).toBe(20);
+    expect(page.items[0]?.label).toBe("Pack 0");
+    expect(page.items.some((item) => item.id === "broken")).toBe(false);
+  });
+
+  it("keeps the shelf behind the same permission preflight as any command", async () => {
+    const w = world({ granted: ["library:read"] });
+    const result = await w.host.execute({
+      extensionId: MAKE_PACK_V2_ID,
+      commandId: MAKE_PACK_V2_LIST_SHELF,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+  });
+
+  it("declares the shelf contribution for the sidebar", () => {
+    const definition = createMakePackV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(MAKE_PACK_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      MAKE_PACK_V2_FORGET_PACK,
+    ]);
+    expect(shelf?.shelf?.verbs?.[0]?.destructive).toBe(true);
+    expect(shelf?.shelf?.tail).toMatchObject({
+      commandId: MAKE_PACK_V2_SOURCE_SELECTION,
+      label: "New pack",
+    });
+    expect(shelf?.shelf?.visibleRows).toBe(3);
   });
 });
 

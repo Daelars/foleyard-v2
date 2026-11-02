@@ -49,6 +49,9 @@ engine only. The retired v1 Make Pack no longer runs.
 4. Start the job, watch per-file progress, cancel anytime. The
    result lists output location, copied/skipped/failed counts with
    reasons, and an Open destination action on desktop.
+5. Finished packs appear in the **Packs** shelf. Expand a row for file
+   count, format and destination; **Forget** confirms inline and
+   removes only the record. **New pack** reopens this dialog.
 
 ### Run it from HTTP
 
@@ -64,6 +67,30 @@ execute previews without side effects and returns a review plan
 through the preview channel. Apply the plan or submit the same
 command to `/api/extensions-v2/jobs` for background export with
 progress and cancellation.
+
+### The Packs shelf
+
+Make Pack v2 contributes `make-pack-v2.shelf-packs` to the V8 sidebar
+shelf (`shelf` contribution, list command
+`make-pack-v2.list-shelf`).
+
+- Rows are the last 20 finished packs, newest first, recorded by the
+  export handler in the extension's own state
+  (`make-pack-v2/src/history.ts`). Previews never write history, and
+  the page is `V2ShelfPage`-validated before any renderer sees it.
+- Expanding a row shows file count, format and destination. Rows use
+  the real result facts; nothing is faked from the prototype.
+- The verb is **Forget** (`make-pack-v2.forget-pack`). It is declared
+  destructive, so the shared inline confirm asks first, and it removes
+  the history record only. Finished packs stay in their destination;
+  the operations contract has no generic delete.
+- The tail is **New pack**, naming `make-pack-v2.from-selection`. The
+  V8 sidebar routes that command to the Make Pack dialog (a
+  renderer-owned UI intent, like the bulk bar and row menu).
+- The running pip is the shelf badge from
+  `GET /api/extensions-v2/jobs/summary`. A live pack is not a row:
+  handlers can report job progress but cannot read job history, and the
+  shelf contract keeps host-owned job data out of page results.
 
 ### Policies
 
@@ -90,6 +117,9 @@ progress and cancellation.
   `skipped`, `missing`, `failedFiles`, `failedReasons`,
   `manifestIncluded`, `revealCapability`. The host validates both
   against the schemas in `src/definition.ts`.
+- Shelf: `make-pack-v2.list-shelf` accepts optional `limit` (1–100) and
+  returns a `V2ShelfPage`; `make-pack-v2.forget-pack` accepts
+  `{ packId }` and returns `{ forgotten, remaining }`.
 
 ## Failure behavior and limitations
 
@@ -101,11 +131,16 @@ progress and cancellation.
   unsupported; more than 500 sounds per run is rejected before any
   write; settings never migrate silently beyond the one-time
   retirement adoption.
+- The shelf history is bounded at 20 entries (oldest dropped) and
+  records successful exports only. Forgetting a pack never deletes
+  files. A live job shows as the shelf pip, not as a row, because
+  handlers cannot read job history; failed or cancelled runs leave no
+  shelf row.
 - Reveal/open stays capability-aware and desktop-gated.
 
 ## Source map (real file paths)
 
-- `packages/yard-tools/make-pack-v2/src/{definition,policy,handlers}.ts`
+- `packages/yard-tools/make-pack-v2/src/{definition,policy,history,handlers}.ts`
 - `packages/yard-tools/make-pack-v2/README.md` — parity table
 - `src/lib/extensions-v2/{archive,sources,make-pack-v2}.ts`
 - `src/components/extensions/make-pack-v2/{MakePackV2Dialog,use-make-pack-v2}.tsx`

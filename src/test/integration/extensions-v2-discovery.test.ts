@@ -118,8 +118,10 @@ describe("v2 runtime discovery", () => {
       "make-pack-v2.from-selection",
       "make-pack-v2.from-shelf",
       "make-pack-v2.from-recent",
+      "make-pack-v2.list-shelf",
+      "make-pack-v2.forget-pack",
     ]);
-    expect(makePack!.contributions).toHaveLength(7);
+    expect(makePack!.contributions).toHaveLength(8);
     expect(makePack!.settings.map((setting) => setting.id)).toEqual([
       "make-pack-v2.pack-name",
       "make-pack-v2.default-format",

@@ -1094,45 +1094,50 @@ function AppV3Content() {
         </main>
       </div>
 
-      <V3AudioPlayer
-        ref={audioPlayerRef}
-        selectedFile={selectedFile}
-        onClose={() =>
-          transport.closePlayer({
-            clearSelectedFile: () => selection.setSelectedFile(null),
-            setPlaying: transport.setIsPlayerPlaying,
-          })
-        }
-        onPlaybackChange={transport.setIsPlayerPlaying}
-        onEnded={() =>
-          transport.trackEnded({
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        onNext={() =>
-          transport.stepTo("next", {
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        onPrev={() =>
-          transport.stepTo("prev", {
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        autoplay={transport.autoplay}
-        onToggleAutoplay={transport.setAutoplay}
-        nextTitle={nextTitle}
-        onToggleFavorite={handleToggleFavorite}
-        collections={org.collections}
-        onAddToCollection={extUi.handleAddToCollection}
-        onCreateCollection={settingsScan.openSettings}
-      />
+      {/* The player slot. The bulk pill replaces the card inside this stage. */}
+      <div className="v8p-stage">
+        <V3AudioPlayer
+          ref={audioPlayerRef}
+          selectedFile={selectedFile}
+          onClose={() =>
+            transport.closePlayer({
+              clearSelectedFile: () => selection.setSelectedFile(null),
+              setPlaying: transport.setIsPlayerPlaying,
+            })
+          }
+          onPlaybackChange={transport.setIsPlayerPlaying}
+          onEnded={() =>
+            transport.trackEnded({
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          onNext={() =>
+            transport.stepTo("next", {
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          onPrev={() =>
+            transport.stepTo("prev", {
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          autoplay={transport.autoplay}
+          onToggleAutoplay={transport.setAutoplay}
+          nextTitle={nextTitle}
+          onToggleFavorite={handleToggleFavorite}
+          collections={org.collections}
+          onAddToCollection={extUi.handleAddToCollection}
+          onCreateCollection={settingsScan.openSettings}
+          tags={org.tags}
+          onToggleTag={handleToggleFileTag}
+        />
+      </div>
 
       <V3CommandPalette
         open={paletteOpen}

@@ -1,34 +1,24 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
 
 import type { ExtensionV2Catalog } from "@yard-core";
-import {
-  MAKE_PACK_V2_ID,
-  MAKE_PACK_V2_SOURCE_RECENT,
-  MAKE_PACK_V2_SOURCE_SELECTION,
-  MAKE_PACK_V2_SOURCE_SHELF,
-  type MakePackV2Source,
-} from "@foleyard/make-pack-v2";
-import {
-  FOLDER_JANITOR_V2_DELETE_FOLDERS,
-  FOLDER_JANITOR_V2_ID,
-  FOLDER_JANITOR_V2_SCAN_FOLDER,
-  FOLDER_JANITOR_V2_SCAN_LIBRARY,
-} from "@foleyard/folder-janitor-v2";
-import { LIBRARY_GATHERER_V2_ID } from "@foleyard/library-gatherer-v2";
 import {
   DROP_RULES_V2_ID,
   DROP_RULES_V2_PREVIEW,
 } from "@foleyard/drop-rules-v2";
 
 import {
-  invokeV2Command,
   resolveV2UiPoint,
   type V2UiState,
 } from "@/lib/extensions-v2/contributions";
-import { requestMakePack } from "@/lib/make-pack-request";
+
+import {
+  canOfferV2Command,
+  routeForV2Command,
+  runV2CommandOutcome,
+  type V2CommandOpeners,
+} from "./command-outcomes";
 
 /**
  * Bridge between the v2 catalog and the existing command palette
@@ -42,6 +32,12 @@ import { requestMakePack } from "@/lib/make-pack-request";
  * shortcuts keep working. Unavailable entries are omitted here (the
  * palette filters by query); the dedicated `V2PaletteSection` shows
  * reasons.
+ *
+ * Offering is a promise about the outcome: an entry appears only when its
+ * command has a route this renderer can carry through (a surface or dialog
+ * opener is wired, or a selection supplies the command's input). Commands
+ * whose result has nowhere to go are hidden instead of answered with a
+ * generic success. Dispatch itself is `runV2CommandOutcome`.
  */
 export type V2PaletteBridgeCommand = {
   extensionId: string;
@@ -50,37 +46,55 @@ export type V2PaletteBridgeCommand = {
   title: string;
 };
 
-export type V2PaletteDialogOpeners = {
-  /** Open the janitor report dialog (library target). */
-  onOpenJanitor?: () => void;
-  /** Open the gather dialog (grant orchestration lives there). */
-  onOpenGather?: () => void;
-  /** Open the Drop Rules preview over the current selection. */
-  onOpenDropRulesPreview?: (fileIds: string[]) => void;
-};
-
-const MAKE_PACK_SOURCES: Record<string, MakePackV2Source> = {
-  [MAKE_PACK_V2_SOURCE_SELECTION]: "selection",
-  [MAKE_PACK_V2_SOURCE_SHELF]: "shelf",
-  [MAKE_PACK_V2_SOURCE_RECENT]: "recent",
-};
-
 export function useV2PaletteBridge(
   selectedIds: string[],
   catalog: ExtensionV2Catalog | null,
   uiState: V2UiState,
-  openers: V2PaletteDialogOpeners = {},
+  openers: V2CommandOpeners = {},
 ): {
   v2ToolCommands: V2PaletteBridgeCommand[];
-  runV2Command: (extensionId: string, commandId: string) => void;
+  runV2Command: (extensionId: string, commandId: string, title?: string) => void;
 } {
   const selectionKey = selectedIds.join("\0");
+  const {
+    openJanitor,
+    openGather,
+    openDropPreview,
+    openSaveSearch,
+    showShelf,
+    showAutoTag,
+    openExtensionSettings,
+    requestClearShelf,
+  } = openers;
 
   const items = useMemo(() => {
     const fileIds = selectionKey.split("\0").filter(Boolean);
-    const resolved = resolveV2UiPoint(catalog, "palette", { fileIds }, uiState).filter(
-      (item) => item.availability.available,
-    );
+    const paletteOpeners: V2CommandOpeners = {
+      openJanitor,
+      openGather,
+      openDropPreview,
+      openSaveSearch,
+      showShelf,
+      showAutoTag,
+      openExtensionSettings,
+      requestClearShelf,
+    };
+    const offered = (item: {
+      extensionId: string;
+      commandId: string;
+    }): boolean => {
+      const route = routeForV2Command(item.extensionId, item.commandId);
+      return (
+        route !== null &&
+        canOfferV2Command(route, paletteOpeners, fileIds.length > 0)
+      );
+    };
+    const resolved = resolveV2UiPoint(
+      catalog,
+      "palette",
+      { fileIds },
+      uiState,
+    ).filter((item) => item.availability.available && offered(item));
     if (fileIds.length === 0) return resolved;
     // Drop Rules preview is declared for the palette but its scope is
     // `drop`: offer it against the current selection, which is what the
@@ -96,73 +110,54 @@ export function useV2PaletteBridge(
         item.availability.available &&
         item.extensionId === DROP_RULES_V2_ID &&
         item.commandId === DROP_RULES_V2_PREVIEW &&
+        offered(item) &&
         !resolved.some((existing) => existing.key === item.key),
     );
     return [...resolved, ...dropPreview];
-  }, [catalog, selectionKey, uiState]);
-  const { onOpenJanitor, onOpenGather, onOpenDropRulesPreview } = openers;
+  }, [
+    catalog,
+    selectionKey,
+    uiState,
+    openJanitor,
+    openGather,
+    openDropPreview,
+    openSaveSearch,
+    showShelf,
+    showAutoTag,
+    openExtensionSettings,
+    requestClearShelf,
+  ]);
+
   const runV2Command = useCallback(
-    (extensionId: string, commandId: string) => {
-      // Dialog-owned tools (same routing as row/menu invocation):
-      // janitor scans/deletes and gather need their dialogs; only
-      // index removals run headless from here.
-      if (
-        extensionId === FOLDER_JANITOR_V2_ID &&
-        (commandId === FOLDER_JANITOR_V2_SCAN_LIBRARY ||
-          commandId === FOLDER_JANITOR_V2_SCAN_FOLDER ||
-          commandId === FOLDER_JANITOR_V2_DELETE_FOLDERS) &&
-        onOpenJanitor
-      ) {
-        onOpenJanitor();
-        return;
-      }
-      if (extensionId === LIBRARY_GATHERER_V2_ID && onOpenGather) {
-        onOpenGather();
-        return;
-      }
-      // Make Pack is dialog-owned: its commands return a review plan, so
-      // running them headless leaves nowhere to confirm. Hand the source to
-      // the dialog the row and shelf entry points use.
-      if (extensionId === MAKE_PACK_V2_ID) {
-        requestMakePack({
-          source: MAKE_PACK_SOURCES[commandId] ?? "recent",
-          fileIds: selectionKey.split("\0").filter(Boolean),
-        });
-        return;
-      }
-      if (
-        extensionId === DROP_RULES_V2_ID &&
-        commandId === DROP_RULES_V2_PREVIEW &&
-        onOpenDropRulesPreview
-      ) {
-        onOpenDropRulesPreview(selectionKey.split("\0").filter(Boolean));
-        return;
-      }
-      const fileIds = selectionKey.split("\0").filter(Boolean);
-      void invokeV2Command({ extensionId, commandId, fileIds }).then((result) => {
-        if (!result.ok) {
-          toast.error(result.message);
-          return;
-        }
-        const body = result.body as {
-          ok?: boolean;
-          error?: { message?: string };
-          outcome?: { kind?: string; jobId?: string; planId?: string };
-        };
-        if (!body?.ok) {
-          toast.error(body?.error?.message ?? "Extension command failed.");
-          return;
-        }
-        if (body.outcome?.kind === "job") {
-          toast.success(`Job started${body.outcome.jobId ? ` (${body.outcome.jobId})` : ""}.`);
-        } else if (body.outcome?.kind === "review") {
-          toast.success("Review ready — confirm in the extension panel.");
-        } else {
-          toast.success("Extension command completed.");
-        }
+    (extensionId: string, commandId: string, title = commandId) => {
+      void runV2CommandOutcome({
+        extensionId,
+        commandId,
+        title,
+        fileIds: selectionKey.split("\0").filter(Boolean),
+        openers: {
+          openJanitor,
+          openGather,
+          openDropPreview,
+          openSaveSearch,
+          showShelf,
+          showAutoTag,
+          openExtensionSettings,
+          requestClearShelf,
+        },
       });
     },
-    [selectionKey, onOpenJanitor, onOpenGather, onOpenDropRulesPreview],
+    [
+      selectionKey,
+      openJanitor,
+      openGather,
+      openDropPreview,
+      openSaveSearch,
+      showShelf,
+      showAutoTag,
+      openExtensionSettings,
+      requestClearShelf,
+    ],
   );
 
   return {

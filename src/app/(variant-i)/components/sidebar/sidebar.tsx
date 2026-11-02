@@ -22,8 +22,10 @@
 //     rest sit in a collapsed More tools group.
 //   - The section head's manage button opens Settings → Extensions. There is
 //     no install flow: extensions are bundled and enabled in Settings.
+//   - The desktop mount is 256px wide and resizable (208–380) through the
+//     handle on the column's right edge; the mobile dialog owns no width.
 
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -62,6 +64,16 @@ import {
 import "./sidebar.css";
 
 const OFF = -1;
+
+/** The V8 column's measured width: 256 default, 208–380, 16px arrow steps. */
+const DEFAULT_WIDTH = 256;
+const MIN_WIDTH = 208;
+const MAX_WIDTH = 380;
+const WIDTH_STEP = 16;
+
+function clampWidth(value: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+}
 
 /** Counts stop growing at four digits; the badge is a hint, not a total. */
 function cap(count: number): string {
@@ -135,7 +147,9 @@ function PlaceRow({
         </span>
         <span className="v8sb-name">{label}</span>
         {live ? (
-          <span className="v8sb-pip" role="img" aria-label={live} title={live} />
+          <span className="v8sb-live" role="img" aria-label={live} title={live}>
+            <span className="v8sb-pip" aria-hidden />
+          </span>
         ) : typeof count === "number" ? (
           <span className="v8sb-count">{cap(count)}</span>
         ) : null}
@@ -387,6 +401,7 @@ export function V3WorkspaceSidebar({
   onManageExtensions,
   onOpenSettings,
   onNavigate,
+  resizable,
   className,
 }: {
   currentView: LibraryView;
@@ -414,6 +429,8 @@ export function V3WorkspaceSidebar({
   onOpenSettings: () => void;
   /** Called after every navigation (the mobile surface closes its dialog). */
   onNavigate?: () => void;
+  /** Desktop mount: the column owns its width and the resize handle. */
+  resizable?: boolean;
   className?: string;
 }) {
   const [collectionsOpen, setCollectionsOpen] = useState(true);
@@ -427,6 +444,39 @@ export function V3WorkspaceSidebar({
 
   const running = useV2RunningExtensions(hasLibrary && extensions.length > 0);
   const columnRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const [dragging, setDragging] = useState(false);
+  const grab = useRef<{ x: number; width: number } | null>(null);
+
+  // The handle captures the pointer, so a drag survives leaving the 6px strip.
+  const startDrag = (event: PointerEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+    grab.current = { x: event.clientX, width };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveDrag = (event: PointerEvent<HTMLSpanElement>) => {
+    const origin = grab.current;
+    if (!origin) return;
+    setWidth(clampWidth(origin.width + (event.clientX - origin.x)));
+  };
+
+  const endDrag = (event: PointerEvent<HTMLSpanElement>) => {
+    if (!grab.current) return;
+    grab.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const resizeByKey = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const delta = event.key === "ArrowLeft" ? -WIDTH_STEP : WIDTH_STEP;
+    setWidth((current) => clampWidth(current + delta));
+  };
 
   const pinnedExtensions = extensions.filter((extension) => pinned.includes(extension.id));
   const moreExtensions = extensions.filter((extension) => !pinned.includes(extension.id));
@@ -499,6 +549,7 @@ export function V3WorkspaceSidebar({
     <div
       className={cn("v8sb", className)}
       ref={columnRef}
+      style={resizable ? { width } : undefined}
       onKeyDown={handleKeyDown}
     >
       <nav aria-label="Primary" className="v8sb-top">
@@ -544,21 +595,23 @@ export function V3WorkspaceSidebar({
             />
             {collectionsOpen ? (
               <ul className="v8sb-list">
-                {collections.map((collection) => {
-                  const key = `collection:${collection.id}`;
-                  return (
-                    <PlaceRow
-                      key={key}
-                      label={collection.name}
-                      icon={Folder}
-                      tint={collection.color}
-                      count={collection.fileCount}
-                      active={currentView === "collection" && selectedCollection === collection.id}
-                      tabIndex={tabIndexFor(key)}
-                      onSelect={select(() => onSelectCollection(collection.id))}
-                    />
-                  );
-                })}
+                {collections
+                  .filter((collection) => !collection.isSmart)
+                  .map((collection) => {
+                    const key = `collection:${collection.id}`;
+                    return (
+                      <PlaceRow
+                        key={key}
+                        label={collection.name}
+                        icon={Folder}
+                        tint={collection.color}
+                        count={collection.fileCount}
+                        active={currentView === "collection" && selectedCollection === collection.id}
+                        tabIndex={tabIndexFor(key)}
+                        onSelect={select(() => onSelectCollection(collection.id))}
+                      />
+                    );
+                  })}
               </ul>
             ) : null}
           </section>
@@ -608,6 +661,25 @@ export function V3WorkspaceSidebar({
           <Settings aria-hidden />
         </button>
       </footer>
+
+      {resizable ? (
+        <span
+          className="v8sb-resize"
+          data-dragging={dragging ? "true" : undefined}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuemin={MIN_WIDTH}
+          aria-valuemax={MAX_WIDTH}
+          aria-valuenow={width}
+          tabIndex={0}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onKeyDown={resizeByKey}
+        />
+      ) : null}
     </div>
   );
 }

@@ -844,7 +844,7 @@ function AppV3Content() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in_oklab,var(--accent-fill)_13%,transparent),transparent_38%),radial-gradient(circle_at_bottom_right,color-mix(in_oklab,var(--accent-fill)_6%,transparent),transparent_40%)]" />
       <div className="relative flex min-h-0 flex-1">
         {v8Sidebar ? (
-          <V3WorkspaceSidebar className="v8sb-desktop" {...sidebarProps} />
+          <V3WorkspaceSidebar className="v8sb-desktop" resizable {...sidebarProps} />
         ) : (
           <V3IconRail
             className="hidden md:flex"

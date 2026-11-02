@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Filter, ListMusic, Pencil, Plus, Tag as TagIcon, Trash2, X } from "lucide-react";
-
-import { Button, Field, TagChip } from "@/components/variant-i";
+import { Filter, ListMusic, Pencil, Plus, Tag as TagIcon } from "lucide-react";
 
 import type { MetadataTabProps } from "@/components/settings/types";
+
+import { Block, Chip, RemoveAction, SettingsButton, SettingsInput, TabHead } from "./parts";
 
 export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, onDeleteCollection, onRenameCollection, onConvertToRegularCollection, onCreateTag, onDeleteTag }: MetadataTabProps) {
   const [newCollectionName, setNewCollectionName] = useState("");
@@ -41,26 +41,18 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
     tagInputRef.current?.focus();
   };
 
+  const isConfirming = (kind: "collection" | "tag", id: string) =>
+    confirmingDelete?.kind === kind && confirmingDelete.id === id;
+
   return (
-    <div className="mx-auto max-w-3xl space-y-10">
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight text-zinc-50">Collections & tags</h3>
-        <p className="mt-1 text-[13px] text-zinc-500">
-          Manage library organization without leaving the settings panel.
-        </p>
-      </div>
+    <div className="v8s-tab">
+      <TabHead title="Collections & tags">
+        Manage library organization without leaving the settings panel.
+      </TabHead>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h4 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <ListMusic className="size-4 text-accent-text" />
-            Collections
-          </h4>
-          <TagChip>{collections.length}</TagChip>
-        </div>
-
-        <div className="flex gap-2">
-          <Field
+      <Block icon={ListMusic} title="Collections" meta={<Chip>{collections.length}</Chip>}>
+        <div className="v8s-create">
+          <SettingsInput
             ref={collectionInputRef}
             placeholder="Collection name"
             value={newCollectionName}
@@ -70,130 +62,82 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
             }}
             aria-label="Collection name"
           />
-          <Button
+          <SettingsButton
             tone="primary"
             onClick={handleCreateCollection}
             disabled={!newCollectionName.trim()}
           >
-            <Plus />
+            <Plus aria-hidden />
             Create
-          </Button>
+          </SettingsButton>
         </div>
 
-        <div className="divide-y divide-white/[0.06] border-y border-[var(--vi-edge)]">
+        <div className="v8s-rows">
           {collections.length === 0 ? (
-            <div className="py-8 text-center text-sm text-zinc-500">
-              No collections yet.
-            </div>
+            <p className="v8s-empty">No collections yet.</p>
           ) : (
             collections.map((collection) => {
-              const isSmart = collection.isSmart ?? false;
+              const isSmart = Boolean(collection.isSmart);
+              const Icon = isSmart ? Filter : ListMusic;
+              const confirming = isConfirming("collection", collection.id);
               return (
-                <div
-                  key={collection.id}
-                  className="group flex items-center gap-3 py-2.5 transition-colors hover:bg-white/[0.03]"
-                >
-                  {isSmart ? (
-                    <Filter className="ml-1 size-4 shrink-0 text-zinc-500" />
-                  ) : (
-                    <ListMusic className="ml-1 size-4 shrink-0 text-zinc-500" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-zinc-100">
-                      {collection.name}
-                      {isSmart && (
-                        <span className="ml-2 rounded border border-[var(--vi-edge)] px-1 py-px font-mono text-[10px] text-zinc-500 align-middle">
-                          Smart
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <span className="font-mono text-xs text-zinc-500">
-                    {collection.fileCount ?? 0}
+                <div key={collection.id} className="v8s-item">
+                  <Icon aria-hidden className="v8s-item-icon" />
+                  <span className="v8s-item-name">
+                    <span>{collection.name}</span>
+                    {isSmart && <span className="v8s-pill">Smart</span>}
                   </span>
-                  {confirmingDelete?.kind === "collection" &&
-                  confirmingDelete.id === collection.id ? (
-                    <>
-                      <Button
-                        tone="danger"
-                        size="sm"
-                        className="h-7 shrink-0 px-3"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => {
-                          setConfirmingDelete(null);
-                          void handleDeleteCollection(collection.id);
-                        }}
-                      >
-                        Sure?
-                      </Button>
-                      <Button
-                        tone="ghost"
-                        size="icon"
-                        className="mr-1 size-7 shrink-0"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => setConfirmingDelete(null)}
-                        aria-label="Cancel delete"
-                      >
-                        <X />
-                      </Button>
-                    </>
-                  ) : (
-                    <>
+                  <span className="v8s-item-count">{collection.fileCount ?? 0}</span>
+                  {confirming ? null : (
+                    <span className="v8s-item-acts">
                       {isSmart && onConvertToRegularCollection && (
-                        <Button
-                          tone="ghost"
-                          size="icon"
-                          className="size-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:text-zinc-200 focus-visible:opacity-100"
+                        <button
+                          type="button"
+                          className="v8s-act"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onConvertToRegularCollection(collection.id)}
                           aria-label={`Convert ${collection.name} to a regular collection`}
                           title="Convert to regular collection"
                         >
-                          <ListMusic />
-                        </Button>
+                          <ListMusic aria-hidden />
+                        </button>
                       )}
                       {onRenameCollection && (
-                        <Button
-                          tone="ghost"
-                          size="icon"
-                          className="size-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:text-zinc-200 focus-visible:opacity-100"
+                        <button
+                          type="button"
+                          className="v8s-act"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onRenameCollection(collection.id, collection.name)}
                           aria-label={`Rename ${collection.name}`}
                         >
-                          <Pencil />
-                        </Button>
+                          <Pencil aria-hidden />
+                        </button>
                       )}
-                      <Button
-                        tone="ghost"
-                        size="icon"
-                        className="mr-1 size-7 shrink-0 opacity-0 transition-opacity hover:bg-[color-mix(in_oklab,var(--accent-fill)_10%,transparent)] hover:text-accent-text group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => setConfirmingDelete({ kind: "collection", id: collection.id })}
-                        aria-label={`Delete collection ${collection.name}`}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </>
+                    </span>
                   )}
+                  <span className={confirming ? undefined : "v8s-item-acts"}>
+                    <RemoveAction
+                      label={`Delete collection ${collection.name}`}
+                      verb="Delete"
+                      asking={confirming}
+                      onAsk={() => setConfirmingDelete({ kind: "collection", id: collection.id })}
+                      onCancel={() => setConfirmingDelete(null)}
+                      onConfirm={() => {
+                        setConfirmingDelete(null);
+                        void handleDeleteCollection(collection.id);
+                      }}
+                    />
+                  </span>
                 </div>
               );
             })
           )}
         </div>
-      </section>
+      </Block>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h4 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <TagIcon className="size-4 text-accent-text" />
-            Tags
-          </h4>
-          <TagChip>{tags.length}</TagChip>
-        </div>
-
-        <div className="flex gap-2">
-          <Field
+      <Block icon={TagIcon} title="Tags" meta={<Chip>{tags.length}</Chip>}>
+        <div className="v8s-create">
+          <SettingsInput
             ref={tagInputRef}
             placeholder="New tag name"
             value={newTagName}
@@ -203,76 +147,43 @@ export function V3SettingsMetadataTab({ collections, tags, onCreateCollection, o
             }}
             aria-label="New tag name"
           />
-          <Button
-            tone="primary"
-            onClick={handleCreateTag}
-            disabled={!newTagName.trim()}
-          >
-            <Plus />
+          <SettingsButton tone="primary" onClick={handleCreateTag} disabled={!newTagName.trim()}>
+            <Plus aria-hidden />
             Add
-          </Button>
+          </SettingsButton>
         </div>
 
-        <div className="divide-y divide-white/[0.06] border-y border-[var(--vi-edge)]">
+        <div className="v8s-rows">
           {tags.length === 0 ? (
-            <div className="py-8 text-center text-sm text-zinc-500">
-              No tags yet.
-            </div>
+            <p className="v8s-empty">No tags yet.</p>
           ) : (
-            tags.map((tag) => (
-              <div
-                key={tag.id}
-                className="group flex items-center gap-3 py-2.5 transition-colors hover:bg-white/[0.03]"
-              >
-                <span
-                  className="ml-1 size-2.5 shrink-0 rounded-full ring-1 ring-white/15"
-                  style={{ backgroundColor: tag.color }}
-                />
-                <p className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-100">
-                  {tag.name}
-                </p>
-                {confirmingDelete?.kind === "tag" && confirmingDelete.id === tag.id ? (
-                  <>
-                    <Button
-                      tone="danger"
-                      size="sm"
-                      className="h-7 shrink-0 px-3"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
+            tags.map((tag) => {
+              const confirming = isConfirming("tag", tag.id);
+              return (
+                <div key={tag.id} className="v8s-item">
+                  <span aria-hidden className="v8s-dot" style={{ backgroundColor: tag.color }} />
+                  <span className="v8s-item-name">
+                    <span>{tag.name}</span>
+                  </span>
+                  <span className={confirming ? undefined : "v8s-item-acts"}>
+                    <RemoveAction
+                      label={`Delete tag ${tag.name}`}
+                      verb="Delete"
+                      asking={confirming}
+                      onAsk={() => setConfirmingDelete({ kind: "tag", id: tag.id })}
+                      onCancel={() => setConfirmingDelete(null)}
+                      onConfirm={() => {
                         setConfirmingDelete(null);
                         void handleDeleteTag(tag.id);
                       }}
-                    >
-                      Sure?
-                    </Button>
-                    <Button
-                      tone="ghost"
-                      size="icon"
-                      className="mr-1 size-7 shrink-0"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => setConfirmingDelete(null)}
-                      aria-label="Cancel delete"
-                    >
-                      <X />
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    tone="ghost"
-                    size="icon"
-                    className="mr-1 size-7 shrink-0 opacity-0 transition-opacity hover:bg-[color-mix(in_oklab,var(--accent-fill)_10%,transparent)] hover:text-accent-text group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => setConfirmingDelete({ kind: "tag", id: tag.id })}
-                    aria-label={`Delete tag ${tag.name}`}
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-              </div>
-            ))
+                    />
+                  </span>
+                </div>
+              );
+            })
           )}
         </div>
-      </section>
+      </Block>
     </div>
   );
 }

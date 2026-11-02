@@ -1,13 +1,16 @@
 "use client";
 
-// app-v3 adapter for SettingsDialog: same props, tabs and callbacks, I-styled
-// dialog with the library segmented tab bar in place of the sidebar nav.
+// app-v3 adapter for SettingsDialog: same props, tabs and callbacks. Drawn in
+// the V8 visual language (settings.css): head with version and status, top
+// tab bar, then the active tab.
 import { useState } from "react";
 import { Database, FolderOpen, Info, Layers, ListMusic, Monitor, SlidersHorizontal } from "lucide-react";
 
-import { Dialog, DialogDescription, DialogTitle, TabPanel, Tabs } from "@/components/variant-i";
+import { Dialog, TabPanel } from "@/components/variant-i";
 
 import { cn } from "@/lib/utils";
+
+import "./settings.css";
 
 import type { SettingsDialogBodyProps, SettingsDialogProps } from "@/components/settings/types";
 
@@ -21,12 +24,12 @@ import { V3SettingsAboutTab, APP_VERSION } from "./about-tab";
 export type { SettingsDialogProps } from "@/components/settings/types";
 
 const SETTINGS_TABS = [
-  { value: "library", label: "Library & Storage", icon: <FolderOpen /> },
-  { value: "metadata", label: "Collections & Tags", icon: <ListMusic /> },
-  { value: "extensions", label: "Extensions", icon: <Layers /> },
-  { value: "appearance", label: "Appearance", icon: <Monitor /> },
-  { value: "customisation", label: "Customisation", icon: <SlidersHorizontal /> },
-  { value: "about", label: "About", icon: <Info /> },
+  { value: "library", label: "Library & Storage", icon: <FolderOpen aria-hidden /> },
+  { value: "metadata", label: "Collections & Tags", icon: <ListMusic aria-hidden /> },
+  { value: "extensions", label: "Extensions", icon: <Layers aria-hidden /> },
+  { value: "appearance", label: "Appearance", icon: <Monitor aria-hidden /> },
+  { value: "customisation", label: "Customisation", icon: <SlidersHorizontal aria-hidden /> },
+  { value: "about", label: "About", icon: <Info aria-hidden /> },
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
@@ -41,6 +44,7 @@ export function V3SettingsDialog({ open, onOpenChange, ...props }: SettingsDialo
       labelledBy="v3-settings-title"
       describedBy="v3-settings-desc"
       maxWidth="max-w-3xl"
+      className="rounded-[14px] border-[color:var(--fy-line-strong)] bg-[color:var(--fy-shell)] p-0 shadow-[0_24px_64px_rgba(0,0,0,0.5)]"
     >
       {open ? <V3SettingsDialogBody key={resetKey} {...props} /> : null}
     </Dialog>
@@ -73,45 +77,37 @@ function V3SettingsDialogBody({
   const [activeTab, setActiveTab] = useState<SettingsTab>("library");
 
   return (
-    <div className="flex max-h-[82vh] flex-col">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <DialogTitle id="v3-settings-title">
-            <span className="inline-flex items-center gap-2">
-              <Database className="size-5 text-accent-text" />
-              Settings
-            </span>
-          </DialogTitle>
-          <DialogDescription id="v3-settings-desc">
-            <span className="font-mono text-[11px] tracking-wide text-zinc-500">
-              v{APP_VERSION} · Foleyard Core
-            </span>
-          </DialogDescription>
+    <div className="v8s">
+      <header className="v8s-head">
+        <div className="v8s-title">
+          <h2 id="v3-settings-title">
+            <Database aria-hidden />
+            Settings
+          </h2>
+          <p id="v3-settings-desc">v{APP_VERSION} · Foleyard Core</p>
         </div>
-        <div className="flex shrink-0 items-center gap-3 rounded-lg border border-[var(--vi-edge)] bg-black/25 px-3 py-2.5">
-          <span
-            aria-hidden
-            className={cn(
-              "size-2.5 shrink-0 rounded-full",
-              scanStatus.running
-                ? "bg-accent-fill shadow-[0_0_10px_color-mix(in_oklab,var(--accent-fill)_50%,transparent)] motion-safe:animate-pulse"
-                : "bg-zinc-500",
-            )}
-          />
-          <div className="min-w-0">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">Status</p>
-            <p className="truncate text-xs font-medium text-zinc-200">
-              {scanStatus.running ? scanStatus.phase : "Service Online"}
-            </p>
-          </div>
+        <div className="v8s-status">
+          <i aria-hidden data-live={scanStatus.running} />
+          <span>{scanStatus.running ? scanStatus.phase : "Service Online"}</span>
         </div>
+      </header>
+
+      <div role="tablist" aria-label="Settings sections" className="v8s-tabs">
+        {SETTINGS_TABS.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.value}
+            onClick={() => setActiveTab(tab.value)}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-4">
-        <Tabs label="Settings sections" tabs={SETTINGS_TABS} value={activeTab} onChange={setActiveTab} />
-      </div>
-
-      <div className="vi-scroll -mx-1 mt-4 min-h-0 flex-1 overflow-y-auto px-1">
+      <div className="vi-scroll v8s-body">
         <div className={cn(activeTab !== "library" && "hidden")}>
           <TabPanel tabKey="library">
             <V3SettingsLibraryTab

@@ -1,15 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, FolderOpen, Loader2, RefreshCw, Save, Trash2, Activity, X } from "lucide-react";
+import { Activity, FolderOpen, RefreshCw, Save } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, Field, ScanStat, StatusBadge } from "@/components/variant-i";
-
-import { cn } from "@/lib/utils";
 import { getDesktopBridge } from "@/lib/desktop";
 
 import type { LibraryTabProps, ValidationResult } from "@/components/settings/types";
+
+import { Block, RemoveAction, SettingsButton, SettingsInput, TabHead } from "./parts";
 
 export function V3SettingsLibraryTab({ settings, onSaveRoot, onRemoveRoot, scanStatus, onStartScan }: LibraryTabProps) {
   const [rootDraft, setRootDraft] = useState("");
@@ -122,207 +121,140 @@ export function V3SettingsLibraryTab({ settings, onSaveRoot, onRemoveRoot, scanS
     }
   };
 
-  return (
-    <div className="mx-auto w-full max-w-4xl space-y-8">
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight text-zinc-50">Library location</h3>
-        <p className="mt-1 text-[13px] text-zinc-500">
-          The primary folder where your audio samples are stored.
-        </p>
-      </div>
+  const stats: Array<[string, string | number]> = [
+    ["Phase", scanStatus.phase],
+    ["Discovered", scanStatus.discovered],
+    ["Indexed", scanStatus.indexed],
+    ["Metadata", scanStatus.metadataProcessed],
+    ["Added", scanStatus.added],
+    ["Removed", scanStatus.removed],
+  ];
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <FolderOpen className="size-4 text-accent-text" />
-            <span className="text-sm font-medium text-zinc-200">Library folders</span>
-          </div>
-          {settings.libraryRoots.length > 0 ? (
-            <StatusBadge status="Configured" tone="ready" />
+  return (
+    <div className="v8s-tab">
+      <TabHead title="Library location">The primary folder where your audio samples are stored.</TabHead>
+
+      <Block
+        icon={FolderOpen}
+        title="Library folders"
+        meta={
+          settings.libraryRoots.length > 0 ? (
+            <span className="v8s-word" data-tone="success">Configured</span>
           ) : (
-            <StatusBadge status="Required" tone="unavailable" />
+            <span className="v8s-word" data-tone="danger">Required</span>
+          )
+        }
+      >
+        <div className="v8s-create">
+          <SettingsInput
+            value={rootDraft}
+            onChange={(event) => {
+              setRootDraft(event.target.value);
+              setValidationResult(null);
+            }}
+            placeholder="e.g. C:\Samples or /Volumes/Audio"
+            aria-invalid={validationResult ? !validationResult.valid : undefined}
+            className="mono"
+          />
+          {desktop ? (
+            <SettingsButton onClick={handleBrowse} disabled={isValidating} loading={isValidating}>
+              {isValidating ? null : <FolderOpen aria-hidden />}
+              Browse
+            </SettingsButton>
+          ) : null}
+        </div>
+
+        {!desktop ? (
+          <p className="v8s-note">Enter an absolute folder path that the Foleyard server can read.</p>
+        ) : null}
+
+        <div className="v8s-rows">
+          {settings.libraryRoots.length === 0 ? (
+            <p className="v8s-empty">No library folders added.</p>
+          ) : (
+            settings.libraryRoots.map((root) => (
+              <div key={root} className="v8s-item">
+                <FolderOpen aria-hidden className="v8s-item-icon" />
+                <span className="v8s-item-name mono">
+                  <span>{root}</span>
+                </span>
+                <RemoveAction
+                  label={`Remove library folder ${root}`}
+                  verb="Remove"
+                  asking={confirmRemoveRoot === root}
+                  onAsk={() => setConfirmRemoveRoot(root)}
+                  onCancel={() => setConfirmRemoveRoot(null)}
+                  onConfirm={() => void handleConfirmRemoveRoot()}
+                />
+              </div>
+            ))
           )}
         </div>
 
-        <div className="space-y-4">
-          <div className="flex gap-2">
-            <Field
-              value={rootDraft}
-              onChange={(event) => {
-                setRootDraft(event.target.value);
-                setValidationResult(null);
-              }}
-              placeholder="e.g. C:\Samples or /Volumes/Audio"
-              className="flex-1 font-mono"
-            />
-            {desktop ? (
-              <Button
-                tone="secondary"
-                onClick={handleBrowse}
-                disabled={isValidating}
-              >
-                {isValidating ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <FolderOpen />
-                )}
-                Browse
-              </Button>
-            ) : null}
-          </div>
+        {validationResult ? <ValidationMessage result={validationResult} /> : null}
 
-          {!desktop ? (
-            <p className="text-xs leading-5 text-zinc-500">
-              Enter an absolute folder path that the Foleyard server can read.
-            </p>
-          ) : null}
-
-          <div className="divide-y divide-white/[0.06] border-y border-[var(--vi-edge)]">
-            {settings.libraryRoots.length === 0 ? (
-              <div className="py-4 text-sm text-zinc-500">
-                No library folders added.
-              </div>
-            ) : (
-              settings.libraryRoots.map((root) => (
-                <div key={root} className="flex items-center gap-3 py-2.5">
-                  <FolderOpen className="size-4 shrink-0 text-zinc-500" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs text-zinc-200">
-                    {root}
-                  </span>
-                  {confirmRemoveRoot === root ? (
-                    <>
-                      <Button
-                        tone="danger"
-                        size="sm"
-                        onClick={() => void handleConfirmRemoveRoot()}
-                      >
-                        Sure?
-                      </Button>
-                      <Button
-                        tone="ghost"
-                        size="icon"
-                        onClick={() => setConfirmRemoveRoot(null)}
-                        aria-label="Cancel remove folder"
-                      >
-                        <X />
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      tone="danger"
-                      size="icon"
-                      onClick={() => setConfirmRemoveRoot(root)}
-                      aria-label={`Remove library folder ${root}`}
-                    >
-                      <Trash2 />
-                    </Button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-
-          {validationResult ? (
-            <ValidationMessage result={validationResult} />
-          ) : null}
-
-          <div className="flex items-center justify-between gap-4 pt-2">
-            <p className="text-xs leading-relaxed text-zinc-500">
-              Add every folder you want included in scans.
-            </p>
-            <Button
-              tone="primary"
-              onClick={handleSave}
-              loading={isSaving}
-              disabled={
-                isSaving ||
-                isValidating ||
-                !rootDraft.trim() ||
-                settings.libraryRoots.includes(rootDraft.trim())
-              }
-            >
-              {isSaving ? null : <Save />}
-              Add Folder
-            </Button>
-          </div>
+        <div className="v8s-foot">
+          <p className="v8s-note">Add every folder you want included in scans.</p>
+          <SettingsButton
+            tone="primary"
+            onClick={handleSave}
+            loading={isSaving}
+            disabled={
+              isSaving ||
+              isValidating ||
+              !rootDraft.trim() ||
+              settings.libraryRoots.includes(rootDraft.trim())
+            }
+          >
+            {isSaving ? null : <Save aria-hidden />}
+            Add Folder
+          </SettingsButton>
         </div>
-      </section>
+      </Block>
 
-      <div aria-hidden className="my-8 h-px bg-[var(--vi-edge)]" />
+      <div aria-hidden className="v8s-divider" />
 
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight text-zinc-50">Scan & index</h3>
-        <p className="mt-1 text-[13px] text-zinc-500">
-          Synchronize your database with the local filesystem.
-        </p>
-      </div>
+      <TabHead title="Scan & index">Synchronize your database with the local filesystem.</TabHead>
 
-      <section className="space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <RefreshCw className={cn("size-4 text-accent-text", scanStatus.running && "animate-spin")} />
-              <span className="text-sm font-medium text-zinc-200">Library sync</span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Refreshes metadata and discovers new files.
-            </p>
-          </div>
-          <Button
+      <Block
+        icon={RefreshCw}
+        spin={scanStatus.running}
+        title="Library sync"
+        meta={
+          <SettingsButton
             onClick={handleStartScan}
             loading={scanStatus.running || isStartingScan}
             disabled={scanStatus.running || isStartingScan || settings.libraryRoots.length === 0}
-            tone={scanStatus.running ? "secondary" : "primary"}
+            tone={scanStatus.running ? "default" : "primary"}
           >
-            <Activity />
+            <Activity aria-hidden />
             {scanStatus.running ? "Scanning..." : "Start Full Scan"}
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <ScanStat label="Phase" value={scanStatus.phase} />
-          <ScanStat label="Discovered" value={scanStatus.discovered} />
-          <ScanStat label="Indexed" value={scanStatus.indexed} />
-          <ScanStat label="Metadata" value={scanStatus.metadataProcessed} />
-          <ScanStat label="Added" value={scanStatus.added} tone="success" />
-          <ScanStat label="Removed" value={scanStatus.removed} tone="error" />
-        </div>
-      </section>
+          </SettingsButton>
+        }
+      >
+        <p className="v8s-note">Refreshes metadata and discovers new files.</p>
+        <dl className="v8s-sync-grid">
+          {stats.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Block>
     </div>
   );
 }
+
 function ValidationMessage({ result }: { result: ValidationResult }) {
   return (
-    <div
-      role={result.valid ? "status" : "alert"}
-      className={cn(
-        "flex gap-3 rounded-lg border p-3.5",
-        result.valid
-          ? "border-[color-mix(in_oklab,var(--accent-fill)_35%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_7%,transparent)]"
-          : "border-[color-mix(in_oklab,var(--accent-fill)_45%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_8%,transparent)]",
-      )}
-    >
-      <span
-        aria-hidden
-        className="grid size-6 shrink-0 place-items-center rounded-full bg-[color-mix(in_oklab,var(--accent-fill)_20%,transparent)] text-accent-text [&_svg]:size-4"
-      >
-        {result.valid ? <CheckCircle2 /> : <AlertCircle />}
-      </span>
-      <span className="min-w-0">
-        <span className={cn("block text-[13px] font-semibold", result.valid ? "text-zinc-100" : "text-accent-text")}>
-          {result.valid ? "Path verified" : "Invalid folder"}
-        </span>
-        <span className="mt-0.5 block text-xs text-zinc-400">
-          {result.valid
-            ? `Found ${result.audioFileCount} supported audio files.`
-            : result.error}
-        </span>
-        {result.valid && result.normalizedPath ? (
-          <span className="mt-2 block truncate rounded-md border border-[var(--vi-edge)] bg-black/30 px-2 py-1.5 font-mono text-[10px] text-zinc-400">
-            {result.normalizedPath}
-          </span>
-        ) : null}
-      </span>
-    </div>
+    <p role={result.valid ? "status" : "alert"} className="v8s-validation" data-ok={result.valid}>
+      {result.valid
+        ? `Path verified · Found ${result.audioFileCount} supported audio files.`
+        : `Invalid folder · ${result.error}`}
+      {result.valid && result.normalizedPath ? (
+        <span className="mono">{result.normalizedPath}</span>
+      ) : null}
+    </p>
   );
 }

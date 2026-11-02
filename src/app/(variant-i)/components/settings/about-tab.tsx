@@ -10,9 +10,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, TagChip } from "@/components/variant-i";
-
 import { getDesktopBridge } from "@/lib/desktop";
+
+import { Chip, SettingsButton, TabHead } from "./parts";
 
 import packageJson from "../../../../../package.json";
 export const APP_VERSION = packageJson.version;
@@ -126,66 +126,53 @@ export function V3SettingsAboutTab() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight text-zinc-50">About</h3>
-        <p className="mt-1 text-[13px] text-zinc-500">
-          Version info, updates, and help.
-        </p>
-      </div>
-      <div className="flex items-center gap-3 border-y border-[var(--vi-edge)] py-4">
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-lg border border-[color-mix(in_oklab,var(--accent-fill)_35%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_12%,transparent)] text-accent-text [&_svg]:size-5"
-        >
+    <div className="v8s-tab">
+      <TabHead title="About">Version info, updates, and help.</TabHead>
+
+      <div className="v8s-identity">
+        <span aria-hidden className="v8s-identity-tile">
           <Database />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-zinc-100">Foleyard</p>
-          <p className="text-xs text-zinc-500">Local-first sound library</p>
-        </div>
-        <TagChip>v{APP_VERSION}</TagChip>
-        <TagChip>Desktop Core</TagChip>
+        <span className="v8s-identity-text">
+          <b>Foleyard</b>
+          <span>Local-first sound library</span>
+        </span>
+        <Chip>v{APP_VERSION}</Chip>
+        <Chip>Desktop Core</Chip>
       </div>
 
-      <p className="max-w-2xl text-sm leading-6 text-zinc-400">
+      <p className="v8s-body-text">
         Foleyard is an open-source sound library. It indexes local audio so you can search and organize it.
       </p>
 
-      <div className="flex flex-wrap gap-2 border-t border-[var(--vi-edge)] pt-4">
-        <Button
-          tone="secondary"
+      <div className="v8s-actions">
+        <SettingsButton
           onClick={handleCheckForUpdates}
           loading={isCheckingForUpdates}
           disabled={isCheckingForUpdates}
         >
-          {isCheckingForUpdates ? null : <Download />}
+          {isCheckingForUpdates ? null : <Download aria-hidden />}
           Check for Updates
-        </Button>
-        <Button
-          tone="secondary"
+        </SettingsButton>
+        <SettingsButton
           onClick={() => window.open("https://github.com/Daelars/foleyard-v2#readme", "_blank", "noopener,noreferrer")}
         >
-          <ExternalLink /> Documentation
-        </Button>
-        <Button
-          tone="secondary"
-          onClick={handleExportRuntimeInfo}
-        >
-          <FileJson /> Export runtime info
-        </Button>
-        <Button
-          tone="secondary"
+          <ExternalLink aria-hidden /> Documentation
+        </SettingsButton>
+        <SettingsButton onClick={handleExportRuntimeInfo}>
+          <FileJson aria-hidden /> Export runtime info
+        </SettingsButton>
+        <SettingsButton
           onClick={() => window.open("https://github.com/Daelars/foleyard-v2", "_blank", "noopener,noreferrer")}
         >
-          <Monitor /> GitHub
-        </Button>
+          <Monitor aria-hidden /> GitHub
+        </SettingsButton>
       </div>
 
-      <div className="space-y-1 border-t border-[var(--vi-edge)] pt-4 font-mono text-[10px] text-zinc-600">
+      <footer className="v8s-foot-text">
         <p>© 2026 Foleyard Contributors</p>
         <p>MIT Licensed · Built with Next.js, Electron & SQLite</p>
-      </div>
+      </footer>
     </div>
   );
 }

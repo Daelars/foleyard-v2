@@ -19,6 +19,7 @@ export function Dialog({
   describedBy,
   children,
   maxWidth = "max-w-sm",
+  className,
 }: {
   open: boolean;
   onClose: () => void;
@@ -26,6 +27,8 @@ export function Dialog({
   describedBy?: string;
   children: ReactNode;
   maxWidth?: string;
+  /** Panel overrides, merged last (e.g. a surface converted to V8). */
+  className?: string;
 }) {
   if (!open) return null;
   return (
@@ -41,6 +44,7 @@ export function Dialog({
         className={cn(
           "w-full overflow-hidden rounded-xl border border-[var(--vi-edge-hi)] bg-[#101014]/95 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_24px_60px_rgba(0,0,0,0.65),0_0_40px_color-mix(in_oklab,var(--accent-fill)_8%,transparent)]",
           maxWidth,
+          className,
         )}
         onClick={(event) => event.stopPropagation()}
       >

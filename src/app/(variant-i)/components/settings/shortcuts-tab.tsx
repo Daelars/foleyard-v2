@@ -4,13 +4,11 @@ import { useEffect, useState } from "react";
 import { Keyboard, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, ShortcutHint, ShortcutRow } from "@/components/variant-i";
-
-import { cn } from "@/lib/utils";
-
 import { DEFAULT_SHORTCUTS, SHORTCUT_LABELS, findBindingConflicts, type ShortcutAction } from "@/components/Shortcuts/shortcuts";
 
 import type { ShortcutsTabProps } from "@/components/settings/types";
+
+import { Block, SettingsButton, TabHead } from "./parts";
 
 export function V3SettingsShortcutsTab({ shortcutBindings, onRebindShortcut, onResetShortcuts, removeDefault, onRemoveDefaultChange }: ShortcutsTabProps) {
   const [rebindingAction, setRebindingAction] =
@@ -72,129 +70,103 @@ export function V3SettingsShortcutsTab({ shortcutBindings, onRebindShortcut, onR
     return () => window.removeEventListener("keydown", onKey, true);
   }, [rebindingAction, shortcutBindings, onRebindShortcut]);
 
-  return (
-    <div className="mx-auto w-full max-w-3xl space-y-10">
-      <div>
-        <h3 className="text-2xl font-bold tracking-tight text-zinc-50">Customisation</h3>
-        <p className="mt-1 text-[13px] text-zinc-500">
-          Keyboard shortcuts and destructive-action defaults. Changes apply immediately.
-        </p>
-      </div>
+  const bindings = shortcutBindings ?? DEFAULT_SHORTCUTS;
+  const selectedRemove = removeDefault ?? "library";
+  const removeOptions = [
+    {
+      value: "library",
+      title: "Remove from library",
+      body: "Sounds no longer appear in Foleyard. Your files on disk are untouched.",
+    },
+    {
+      value: "disk",
+      title: "Delete from disk",
+      body: "Permanently delete sounds from disk. This cannot be undone.",
+    },
+  ] as const;
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h4 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Keyboard className="size-4 text-accent-text" />
-            Keyboard shortcuts
-          </h4>
-          {onResetShortcuts ? (
-            <Button
-              tone="secondary"
-              size="sm"
+  return (
+    <div className="v8s-tab">
+      <TabHead title="Customisation">
+        Keyboard shortcuts and destructive-action defaults. Changes apply immediately.
+      </TabHead>
+
+      <Block
+        icon={Keyboard}
+        title="Keyboard shortcuts"
+        meta={
+          onResetShortcuts ? (
+            <SettingsButton
+              tone="ghost"
               onClick={() => {
                 onResetShortcuts();
                 setRebindingAction(null);
               }}
-              className="font-mono text-[10px] uppercase tracking-widest"
             >
               Reset to defaults
-            </Button>
-          ) : null}
-        </div>
-        <ShortcutHint>
+            </SettingsButton>
+          ) : null
+        }
+      >
+        <p className="v8s-note">
           Select a shortcut, then press a new key. Shortcuts apply immediately and are kept on this device.
-        </ShortcutHint>
-
-        <div className="divide-y divide-white/[0.06] border-y border-[var(--vi-edge)]">
-          {(Object.keys(DEFAULT_SHORTCUTS) as ShortcutAction[]).map(
-            (action) => {
-              const bindings = shortcutBindings ?? DEFAULT_SHORTCUTS;
-              const key = bindings[action];
-              const rebinding = rebindingAction === action;
-              return (
-                <ShortcutRow
-                  key={action}
-                  label={SHORTCUT_LABELS[action]}
-                  binding={key}
-                  rebinding={rebinding}
-                  onStart={
-                    onRebindShortcut
-                      ? () => setRebindingAction(action)
-                      : () => {}
-                  }
-                  onCancel={() => setRebindingAction(null)}
-                />
-              );
-            },
-          )}
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <h4 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Trash2 className="size-4 text-accent-text" />
-            Remove default
-          </h4>
-        </div>
-        <p className="text-xs text-zinc-500">
-          Choose which remove behavior the bulk bar confirms with. You
-          can still pick the other option in the confirm dialog.
         </p>
 
-        <div
-          role="radiogroup"
-          aria-label="Default remove behavior"
-          className="space-y-2"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={(removeDefault ?? "library") === "library"}
-            onClick={() => onRemoveDefaultChange?.("library")}
-            disabled={!onRemoveDefaultChange}
-            className={cn(
-              "w-full rounded-xl border p-3 text-left transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]",
-              "disabled:pointer-events-none disabled:opacity-50",
-              (removeDefault ?? "library") === "library"
-                ? "border-[color-mix(in_oklab,var(--accent-fill)_50%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_8%,transparent)]"
-                : "border-[var(--vi-edge)] bg-black/25 hover:border-[var(--vi-edge-hi)]",
-            )}
-          >
-            <span className="block text-sm font-semibold text-zinc-100">
-              Remove from library
-            </span>
-            <span className="mt-0.5 block text-xs text-zinc-500">
-              Sounds no longer appear in Foleyard. Your files on disk
-              are untouched.
-            </span>
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={(removeDefault ?? "library") === "disk"}
-            onClick={() => onRemoveDefaultChange?.("disk")}
-            disabled={!onRemoveDefaultChange}
-            className={cn(
-              "w-full rounded-xl border p-3 text-left transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]",
-              "disabled:pointer-events-none disabled:opacity-50",
-              (removeDefault ?? "library") === "disk"
-                ? "border-[color-mix(in_oklab,var(--accent-fill)_55%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_10%,transparent)]"
-                : "border-[var(--vi-edge)] bg-black/25 hover:border-[var(--vi-edge-hi)]",
-            )}
-          >
-            <span className="block text-sm font-semibold text-zinc-100">
-              Delete from disk
-            </span>
-            <span className="mt-0.5 block text-xs text-zinc-500">
-              Permanently delete sounds from disk. This cannot be
-              undone.
-            </span>
-          </button>
+        <div className="v8s-rows">
+          {(Object.keys(DEFAULT_SHORTCUTS) as ShortcutAction[]).map((action) => {
+            const key = bindings[action];
+            const rebinding = rebindingAction === action;
+            return (
+              <div key={action} className="v8s-row">
+                <span className="v8s-row-text">
+                  <span className="v8s-row-label">{SHORTCUT_LABELS[action]}</span>
+                </span>
+                <span className="v8s-row-control">
+                  <kbd className="v8s-key" data-capturing={rebinding}>
+                    {rebinding ? "Press a key…" : key === "Space" ? "Space" : key.toUpperCase()}
+                  </kbd>
+                  <SettingsButton
+                    tone="ghost"
+                    onClick={() =>
+                      rebinding
+                        ? setRebindingAction(null)
+                        : onRebindShortcut
+                          ? setRebindingAction(action)
+                          : undefined
+                    }
+                  >
+                    {rebinding ? "Cancel" : "Change"}
+                  </SettingsButton>
+                </span>
+              </div>
+            );
+          })}
         </div>
-      </section>
+      </Block>
+
+      <Block icon={Trash2} title="Remove default">
+        <p className="v8s-note">
+          Choose which remove behavior the bulk bar confirms with. You can still pick the other option in
+          the confirm dialog.
+        </p>
+
+        <div role="radiogroup" aria-label="Default remove behavior" className="v8s-cards">
+          {removeOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={selectedRemove === option.value}
+              data-tone={option.value === "disk" ? "danger" : undefined}
+              onClick={() => onRemoveDefaultChange?.(option.value)}
+              disabled={!onRemoveDefaultChange}
+            >
+              <b>{option.title}</b>
+              <span>{option.body}</span>
+            </button>
+          ))}
+        </div>
+      </Block>
     </div>
   );
 }

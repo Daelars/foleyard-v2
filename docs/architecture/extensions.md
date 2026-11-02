@@ -86,6 +86,13 @@ commandId, selection, input }`:
    `GET /api/extensions-v2/jobs/summary`
    (`V2JobManager.listJobsByExtension`) over the bounded job history.
 
+Shipped shelves are Auto Tag's tag candidates and Sound Shelf's shelved
+sounds. Sound Shelf rows carry the real Library filename, duration,
+folder and format; Play resolves the live sound through
+`sound-shelf-v2.play` for the renderer-owned audition, Unshelve is
+`sound-shelf-v2.unshelve`, and the destructive Clear shelf tail is
+`sound-shelf-v2.clear`. Every one runs the normal command preflight.
+
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →

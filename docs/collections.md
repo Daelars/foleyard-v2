@@ -24,6 +24,9 @@ the Sound Shelf — a bundled extension surface distinct from Collections.
   (`packages/yard-tools/sound-shelf-v2/`, store `v2shelf:sound-shelf-v2`
   in `src/lib/extensions-v2/shelf.ts`), not a Collection type: it
   stages working sets with its own store and events. Do not conflate them.
+  Its V8 sidebar shelf (`sound-shelf-v2.shelf`) lists the shelved sounds
+  with Play and Unshelve row verbs plus a destructive Clear shelf tail;
+  every verb runs through the normal v2 command preflight.
 - Collection terminology throughout; "playlist" is avoided per domain language.
 
 ## Runtime behavior

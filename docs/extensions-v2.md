@@ -277,10 +277,18 @@ Rules and limits:
   pip comes from `GET /api/extensions-v2/jobs/summary`
   (`V2JobManager.listJobsByExtension`), not from the shelf command.
 
-Shipped reference: Auto Tag v2 contributes
-`auto-tag-v2.shelf-candidates`. Its rows are pending tag candidates;
-`auto-tag-v2.promote-candidate` is Accept and
-`auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
+Shipped references:
+
+- Auto Tag v2 contributes `auto-tag-v2.shelf-candidates`. Its rows are
+  pending tag candidates; `auto-tag-v2.promote-candidate` is Accept and
+  `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
+- Sound Shelf v2 contributes `sound-shelf-v2.shelf`. Its rows are the
+  shelved Library sounds with duration, folder and format; Play is
+  `sound-shelf-v2.play` (it resolves the live sound so the shell can
+  audition it through the renderer-owned `playback.preview` capability)
+  and Unshelve is `sound-shelf-v2.unshelve`. Clear shelf is the
+  destructive tail verb and maps to `sound-shelf-v2.clear`, which asks
+  inline before it runs.
 
 
 ## Contracts

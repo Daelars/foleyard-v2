@@ -12,9 +12,9 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
  * `src/components/ui/sonner.tsx` checks it and renders nothing), and mount
  * our own Toaster. Sonner's emitter is global, so every existing app/hook
  * notification (scan, favorites, bulk actions, update notifier…) renders
- * exactly once, with V8's treatment: one line above the player, Undo in the
- * accent when the caller supplies an action. Leaving the route removes the
- * attribute and the original presentation resumes.
+ * exactly once, with V8's treatment: one line above the player or the bulk
+ * pill, Undo in the accent when the caller supplies an action. Leaving the
+ * route removes the attribute and the original presentation resumes.
  */
 export function VariantIToastHost({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -32,39 +32,63 @@ export function VariantIToastHost({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The player marks its fixed slot; the toast line sits just above it. */
-function usePlayerPresent() {
-  const [present, setPresent] = useState(false);
+/**
+ * The stage is the last thing on the surface, so one line of toast sits 8px
+ * above it — over the deck, the small pill or the bulk pill, whichever is up.
+ * The stage's own height is read rather than assumed, because the card folds.
+ */
+function useStageOffset() {
+  const [offset, setOffset] = useState(16);
 
   useEffect(() => {
-    const read = () => setPresent(Boolean(document.querySelector("[data-fy-player]")));
+    const stages = () =>
+      Array.from(document.querySelectorAll<HTMLElement>(".v8p-stage, .v8b-stage"));
+
+    const read = () => {
+      for (const stage of stages()) {
+        const height = stage.getBoundingClientRect().height;
+        if (height > 0) {
+          setOffset(Math.round(height) + 8);
+          return;
+        }
+      }
+      setOffset(16);
+    };
+
     read();
     const observer = new MutationObserver(read);
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    const resize = new ResizeObserver(read);
+    for (const stage of stages()) resize.observe(stage);
+    window.addEventListener("resize", read);
+    return () => {
+      observer.disconnect();
+      resize.disconnect();
+      window.removeEventListener("resize", read);
+    };
   }, []);
 
-  return present;
+  return offset;
 }
 
 /** One line, 32px, the verb or Undo at the right. */
 export function VariantIToaster(props: ToasterProps) {
-  const playerPresent = usePlayerPresent();
+  const offset = useStageOffset();
 
   return (
     <Sonner
       theme="dark"
       className="vi-toast-host"
       position="bottom-center"
-      offset={{ bottom: playerPresent ? 152 : 16 }}
-      mobileOffset={{ bottom: playerPresent ? 152 : 16 }}
+      offset={{ bottom: offset }}
+      mobileOffset={{ bottom: offset }}
       duration={3600}
       gap={8}
       closeButton={false}
       toastOptions={{
         classNames: {
           toast:
-            "!h-8 !w-auto !min-w-0 !max-w-[min(560px,calc(100vw_-_32px))] !items-center !gap-2.5 !rounded-full !border !border-[var(--fy-line-strong)] !bg-[#1e1e24]/95 !px-3.5 !py-0 !shadow-[0_8px_24px_rgba(0,0,0,0.4)]",
+            "!h-8 !w-auto !min-w-0 !max-w-[min(560px,calc(100vw_-_32px))] !items-center !gap-3 !rounded-full !border !border-[var(--fy-line-strong)] !bg-[#1e1e24] !px-3.5 !py-0 !text-[12.5px] !shadow-[0_8px_24px_rgba(0,0,0,0.4)]",
           title:
             "!truncate !text-[12.5px] !font-normal !leading-normal !text-[var(--fy-text-1)]",
           description:
@@ -81,8 +105,8 @@ export function VariantIToaster(props: ToasterProps) {
       style={
         {
           "--normal-bg": "#1e1e24",
-          "--normal-text": "#f5f4f2",
-          "--normal-border": "rgba(255,255,255,0.12)",
+          "--normal-text": "var(--fy-text-1)",
+          "--normal-border": "var(--fy-line-strong)",
           "--border-radius": "999px",
           "--fy-line-strong": "rgba(255,255,255,0.12)",
           "--fy-text-1": "#f5f4f2",

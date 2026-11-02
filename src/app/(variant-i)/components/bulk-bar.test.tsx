@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { V3SelectionBulkBar } from "./bulk-bar";
@@ -77,6 +77,14 @@ describe("V3SelectionBulkBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tag" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /rain/ }));
     expect(onTag).toHaveBeenCalledWith("t1");
+  });
+
+  it("opens the tag picker as the transport's own layer", () => {
+    render(<V3SelectionBulkBar {...BASE} />);
+    fireEvent.click(screen.getByRole("button", { name: "Tag" }));
+
+    const layer = screen.getByRole("menu", { name: "Tag 3 sounds" });
+    expect(within(layer).getByRole("menuitem", { name: "#rain" })).toBeTruthy();
   });
 
   it("clears the selection from the pill", () => {

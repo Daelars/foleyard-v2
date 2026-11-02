@@ -7,26 +7,36 @@
  * `…`. Measurements and state selectors are the prototype's; every colour is
  * a `--fy-*` token from the variant I scope or a translucent white step.
  *
- * `.v8p-stage` is the player's slot at the bottom of the workspace. The bulk
- * pill renders as a sibling inside this stage and replaces the card while a
- * multi-selection is active.
+ * `.v8p-stage` is the player's slot on the workspace column's floor. The bulk
+ * pill brings its own stage (bulk-bar.css) on the same axis and replaces the
+ * card while a multi-selection is active.
  */
 
+/* The stage is the workspace column's floor, not the window's: it starts where
+   the 256px column ends, so the pill sits over the main area the way the
+   prototype's `.v6t-stage` does. Below the column's breakpoint it is the whole
+   width again. */
 .v8p-stage {
-  position: fixed;
+  position: absolute;
   right: 0;
-  bottom: 16px;
+  bottom: 0;
   left: 0;
   z-index: 30;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 24px;
   pointer-events: none;
 }
 
+@media (min-width: 768px) {
+  body:has(.v8sb-desktop) .v8p-stage {
+    left: 256px;
+  }
+}
+
 .v8p-stage > * {
+  margin-bottom: 16px;
   pointer-events: auto;
 }
 
@@ -38,7 +48,6 @@
   box-shadow:
     0 22px 54px rgba(0, 0, 0, 0.55),
     0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  color: var(--fy-text-2);
   animation: v8p-rise 160ms ease-out;
 }
 
@@ -79,6 +88,8 @@
   border-radius: 999px;
 }
 
+/* The artwork: a deterministic tone from the file id with the real waveform
+   over it, the same tile the table's rows draw. */
 .v8p-tile {
   display: grid;
   width: 46px;
@@ -87,9 +98,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 1px var(--fy-line);
-  color: var(--fy-text-3);
+  background: linear-gradient(150deg, var(--v8p-tone-a, #232326), var(--v8p-tone-b, #17171a));
 }
 
 .v8p-tile[data-size="pill"] {
@@ -102,22 +111,21 @@
 .v8p-tile-bars {
   display: flex;
   width: 30px;
-  height: 24px;
+  height: 28px;
   align-items: center;
   gap: 1.5px;
 }
 
 .v8p-tile[data-size="pill"] .v8p-tile-bars {
   width: 22px;
-  height: 18px;
+  height: 20px;
 }
 
 .v8p-tile-bars i {
   min-width: 0;
   flex: 1;
-  border-radius: 1px;
-  background: currentColor;
-  opacity: 0.62;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .v8p-ident {
@@ -160,10 +168,42 @@
 }
 
 .v8p-wave {
+  position: relative;
   display: flex;
   min-width: 120px;
+  height: 58px;
   flex: 1;
   align-items: center;
+}
+
+.v8p-wave-bars {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 3px;
+}
+
+.v8p-wave-bars i {
+  min-width: 0;
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 120ms linear;
+}
+
+.v8p-wave-bars i[data-on="true"] {
+  background: var(--fy-accent);
+}
+
+.v8p-wave-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .v8p-clock {
@@ -307,7 +347,7 @@
   color: var(--fy-text-1);
 }
 
-.v8p-heart-on {
+.v8p-star-on {
   fill: currentColor;
 }
 
@@ -380,7 +420,7 @@
   overflow: hidden;
   border: 1px solid var(--fy-line-strong);
   border-radius: 12px;
-  background: var(--fy-raised);
+  background: #17171d;
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.66),
     0 2px 10px rgba(0, 0, 0, 0.45);
@@ -590,6 +630,24 @@
   flex: 0 0 auto;
   color: var(--fy-text-4);
   font-size: 11px;
+}
+
+/* --- Toast axis ----------------------------------------------------------- */
+
+/* Sonner's viewport is fixed to the window; the stage is centred in the
+   workspace column, so the toast keeps the same axis as the pill it sits over
+   (the offset itself is measured in toasts.tsx). */
+@media (min-width: 768px) {
+  body:has(.v8sb-desktop) .vi-toast-host {
+    left: calc(50% + 128px);
+  }
+}
+
+/* Sonner's list is a fixed 356px column and its toasts are auto width, so a
+   centred position still left-aligns them; the toast centre is the axis. */
+.vi-toast-host [data-sonner-toast] {
+  left: 50%;
+  translate: -50% 0;
 }
 
 /* --- Narrow windows ------------------------------------------------------- */

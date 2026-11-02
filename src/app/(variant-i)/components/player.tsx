@@ -12,7 +12,6 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,24 +24,22 @@ import {
   ChevronUp,
   Ellipsis,
   FolderPlus,
-  Heart,
   Pause,
   Play,
   Repeat,
   Search,
   SkipBack,
   SkipForward,
+  Star,
   Tag,
   X,
 } from "lucide-react";
 
-import { Scrubber } from "@/components/variant-i";
 import { useAudioPlayback } from "@/components/AudioPlayer/use-audio-playback";
 import type {
   AudioPlayerProps,
   AudioPlayerRef,
 } from "@/components/AudioPlayer/types";
-import { formatTime } from "@/lib/format";
 
 import "./player.css";
 
@@ -50,6 +47,22 @@ export type { AudioPlayerProps, AudioPlayerRef } from "@/components/AudioPlayer/
 
 type Mode = "full" | "small";
 type LayerId = "loop" | "collection" | "tags" | "more";
+
+/**
+ * `/api/files` carries the technical columns the deck's meta line reads, but
+ * the shared player record type predates them, so the adapter widens it here
+ * rather than in the component library.
+ */
+type PlayerFile = NonNullable<AudioPlayerProps["selectedFile"]> & {
+  sampleRate?: number | null;
+  channels?: number | null;
+};
+
+/** Bars the deck's waveform draws, the prototype's fixed count. */
+const DECK_BARS = 150;
+/** Bars the identity tile draws, full and small. */
+const TILE_BARS = 12;
+const PILL_TILE_BARS = 9;
 
 /** Playback speeds. `playbackRate` is native HTMLAudioElement. */
 const RATES = [
@@ -59,9 +72,6 @@ const RATES = [
   { value: 1.25, label: "1.25×" },
   { value: 1.5, label: "1.50×" },
 ] as const;
-
-/** Transport scrubber bar pitch in px: 2px bar + 2px gap. */
-const BAR_PITCH = 4;
 
 /** The same downsampling as the scrubber, for the identity tile's peaks. */
 function samplePeaks(data: readonly number[], barCount: number): number[] {
@@ -83,29 +93,51 @@ function samplePeaks(data: readonly number[], barCount: number): number[] {
 }
 
 /**
- * Width-adaptive bar buckets for the scrubber: downsamples the full
- * 512-sample peaks to the available track width (barCount = width / 4px),
- * the same strategy the file-row waveform uses, so the transport shows the
- * same waveform shape as the row at any window size.
+ * Artwork tones for the tile, keyed by the file id. The player's tile is the
+ * same artwork the table's rows draw, so the two read as one library.
  */
-function useAdaptivePeaks(data: readonly number[], trackRef: React.RefObject<HTMLDivElement | null>) {
-  const [trackWidth, setTrackWidth] = useState(0);
+const TILE_TONES: ReadonlyArray<readonly [string, string]> = [
+  ["#1e3a38", "#12211f"],
+  ["#3a2a22", "#251a14"],
+  ["#282b42", "#191b2b"],
+  ["#3a3220", "#251f13"],
+  ["#2a3325", "#1b2117"],
+  ["#332639", "#211a25"],
+  ["#22303a", "#161f26"],
+  ["#3a2428", "#25171a"],
+];
 
-  useLayoutEffect(() => {
-    const node = trackRef.current;
-    if (!node) return;
-    const measure = () => setTrackWidth(node.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [trackRef]);
+type ToneStyle = CSSProperties & { "--v8p-tone-a": string; "--v8p-tone-b": string };
 
-  return useMemo(() => {
-    if (data.length === 0) return [];
-    const barCount = Math.max(16, Math.min(256, Math.floor((trackWidth || 1) / BAR_PITCH)));
-    return samplePeaks(data, barCount);
-  }, [data, trackWidth]);
+function tileTone(fileId: string): ToneStyle {
+  let hash = 0;
+  for (let index = 0; index < fileId.length; index += 1) {
+    hash = (hash * 31 + fileId.charCodeAt(index)) >>> 0;
+  }
+  const [from, to] = TILE_TONES[hash % TILE_TONES.length];
+  return { "--v8p-tone-a": from, "--v8p-tone-b": to };
+}
+
+/** Zero-padded mm:ss, the prototype's clock. */
+function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** "48 kHz" from the file's real sample rate; null when the scan has none. */
+function formatSampleRate(hz: number | null | undefined): string | null {
+  if (typeof hz !== "number" || !Number.isFinite(hz) || hz <= 0) return null;
+  return `${(hz / 1000).toFixed(hz % 1000 === 0 ? 0 : 1)} kHz`;
+}
+
+/** "Mono", "Stereo", or the raw count for anything wider. */
+function formatChannels(channels: number | null | undefined): string | null {
+  if (typeof channels !== "number" || !Number.isFinite(channels) || channels <= 0) {
+    return null;
+  }
+  if (channels === 1) return "Mono";
+  if (channels === 2) return "Stereo";
+  return `${channels} ch`;
 }
 
 /** One open layer at a time. A pointer outside the card and Escape close it. */
@@ -220,8 +252,7 @@ const V3AudioPlayerContent = forwardRef<
   // the collection just filed into until the library reloads the file.
   const [filed, setFiled] = useState<{ id: string; name: string } | null>(null);
 
-  const scrubberTrackRef = useRef<HTMLDivElement>(null);
-  const peaks = useAdaptivePeaks(playback.waveformData, scrubberTrackRef);
+  const file = selectedFile as PlayerFile;
 
   const duration = playback.effectiveDuration;
   const progress = Math.max(0, Math.min(1, playback.currentTime / Math.max(duration, 1)));
@@ -239,7 +270,20 @@ const V3AudioPlayerContent = forwardRef<
     return query ? tags.filter((tag) => tag.name.toLowerCase().includes(query)) : tags;
   }, [tagQuery, tags]);
 
-  const smallMeta = [selectedFile.format, `${formatTime(playback.currentTime)} / ${formatTime(duration)}`]
+  // The deck's meta line: the real technical columns, and nothing invented for
+  // a file whose metadata the scan has not read yet.
+  const technicalMeta = [
+    selectedFile.format ? selectedFile.format.toUpperCase() : null,
+    formatSampleRate(file.sampleRate),
+    formatChannels(file.channels),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const smallMeta = [
+    selectedFile.format ? selectedFile.format.toUpperCase() : null,
+    `${formatClock(playback.currentTime)} / ${formatClock(duration)}`,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -378,7 +422,12 @@ const V3AudioPlayerContent = forwardRef<
         onDoubleClick={() => onMode("full")}
       >
         <div className="v8p-pill">
-          <PeaksTile peaks={playback.waveformData} bars={9} pill />
+          <PeaksTile
+            fileId={selectedFile.id}
+            peaks={playback.waveformData}
+            bars={PILL_TILE_BARS}
+            pill
+          />
           <span className="v8p-ident">
             <span className="v8p-name" title={selectedFile.filename}>
               {playback.title || selectedFile.filename}
@@ -402,27 +451,28 @@ const V3AudioPlayerContent = forwardRef<
       onDoubleClick={() => onMode("small")}
     >
       <div className="v8p-deck">
-        <PeaksTile peaks={playback.waveformData} bars={12} />
+        <PeaksTile
+          fileId={selectedFile.id}
+          peaks={playback.waveformData}
+          bars={TILE_BARS}
+        />
         <span className="v8p-ident">
           <span className="v8p-name" title={selectedFile.filename}>
             {playback.title || selectedFile.filename}
           </span>
-          <span className="v8p-sub mono">{selectedFile.format ?? "—"}</span>
+          <span className="v8p-sub mono">{technicalMeta || "—"}</span>
         </span>
-        <div ref={scrubberTrackRef} className="v8p-wave">
-          <Scrubber
-            peaks={peaks}
-            progress={progress}
-            duration={Math.max(duration, 1)}
-            onSeek={playback.handleSeek}
-            label={`Seek through ${selectedFile.filename}`}
-            height={58}
-          />
-        </div>
+        <DeckWave
+          peaks={playback.waveformData}
+          progress={progress}
+          duration={duration}
+          onSeek={playback.handleSeek}
+          label={`Seek through ${selectedFile.filename}`}
+        />
         <span className="v8p-clock mono">
-          {formatTime(playback.currentTime)}
+          {formatClock(playback.currentTime)}
           <i>/</i>
-          {formatTime(duration)}
+          {formatClock(duration)}
         </span>
       </div>
 
@@ -567,9 +617,9 @@ const V3AudioPlayerContent = forwardRef<
             title={selectedFile.isFavorite ? "Unfavourite" : "Favourite"}
             onClick={() => void onToggleFavorite(selectedFile.id)}
           >
-            <Heart
+            <Star
               aria-hidden
-              className={selectedFile.isFavorite ? "v8p-heart-on" : undefined}
+              className={selectedFile.isFavorite ? "v8p-star-on" : undefined}
             />
           </button>
           <span
@@ -599,24 +649,80 @@ const V3AudioPlayerContent = forwardRef<
 
 // --- Controls ---------------------------------------------------------------
 
+/** The file's artwork: a deterministic tone with its real waveform over it. */
 function PeaksTile({
+  fileId,
   peaks,
   bars,
   pill = false,
 }: {
+  fileId: string;
   peaks: readonly number[];
   bars: number;
   pill?: boolean;
 }) {
   const shown = useMemo(() => samplePeaks(peaks, bars), [bars, peaks]);
   return (
-    <span className="v8p-tile" data-size={pill ? "pill" : undefined} aria-hidden>
+    <span
+      className="v8p-tile"
+      data-size={pill ? "pill" : undefined}
+      style={tileTone(fileId)}
+      aria-hidden
+    >
       <span className="v8p-tile-bars">
         {shown.map((peak, index) => (
-          <i key={index} style={{ height: `${Math.max(8, peak * 100)}%` }} />
+          <i key={index} style={{ height: `${Math.max(4, peak * 100).toFixed(1)}%` }} />
         ))}
       </span>
     </span>
+  );
+}
+
+/**
+ * The deck's waveform: the real peaks, played bars in the accent, with the
+ * prototype's invisible range input over them so the whole strip seeks.
+ */
+function DeckWave({
+  peaks,
+  progress,
+  duration,
+  onSeek,
+  label,
+}: {
+  peaks: readonly number[];
+  progress: number;
+  duration: number;
+  onSeek: (seconds: number) => void;
+  label: string;
+}) {
+  const shown = useMemo(() => samplePeaks(peaks, DECK_BARS), [peaks]);
+  const pct = Math.max(0, Math.min(1, progress));
+
+  return (
+    <div className="v8p-wave">
+      <div aria-hidden className="v8p-wave-bars">
+        {shown.map((peak, index) => (
+          <i
+            key={index}
+            data-on={(index + 0.5) / shown.length <= pct}
+            style={{ height: `${Math.max(4, peak * 100).toFixed(1)}%` }}
+          />
+        ))}
+      </div>
+      <input
+        type="range"
+        className="v8p-wave-input"
+        min={0}
+        max={1000}
+        step={4}
+        value={Math.round(pct * 1000)}
+        aria-label={label}
+        aria-valuetext={`${formatClock(pct * duration)} of ${formatClock(duration)}`}
+        onChange={(event) => {
+          if (duration > 0) onSeek((Number(event.target.value) / 1000) * duration);
+        }}
+      />
+    </div>
   );
 }
 

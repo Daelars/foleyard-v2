@@ -1004,87 +1004,66 @@ function AppV3Content() {
             </div>
           </header>
 
-          {/* Organize has its own head inside the pane (the prototype starts
-              the pane at the top of the column); every other non-library
-              view keeps the legacy page head. */}
-          {!showLibraryView && !showOrganizeView ? (
-            <div className="mt-4 mb-4 px-4 pt-4 md:px-5">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-                <h1 className="text-5xl font-extrabold tracking-tighter text-zinc-50">
-                  {viewHeading}
-                </h1>
-                <span className="flex-1" />
-                {showShelfView ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {makePackV2Enabled && files.length > 0 ? (
-                      <Button
+          {/* The prototype's main pane starts with the pane's own head:
+              library scopes open on the header bar (inside the file table),
+              Organize on its tab head, Auto Tag on its tabs, and Tools and
+              Shelf carry no page heading at all. Shelf keeps its pack/clear
+              actions, moved into the header bar's tools slot. */}
+          {showShelfView ? (
+            <header className="v8lh">
+              <div className="v8lh-title">
+                <h2>Shelf</h2>
+                <span className="v8lh-count font-mono">
+                  {totalFiles ?? files.length}{" "}
+                  {(totalFiles ?? files.length) === 1 ? "file" : "files"}
+                </span>
+              </div>
+              <div className="v8lh-tools">
+                {makePackV2Enabled && files.length > 0 ? (
+                  <button
+                    type="button"
+                    className="v8lh-action inline-flex items-center gap-2"
+                    onClick={() => openPackV2("shelf", [])}
+                  >
+                    <PackagePlus className="size-4" aria-hidden />
+                    Pack Shelf v2
+                  </button>
+                ) : null}
+                {files.length > 0 ? (
+                  shelf.confirmClearShelf ? (
+                    <>
+                      <button
                         type="button"
-                        tone="secondary"
-                        size="sm"
-                        className="h-9 gap-2 rounded-xl px-3"
-                        onClick={() => openPackV2("shelf", [])}
+                        className="v8lh-action inline-flex items-center gap-2 text-accent-text"
+                        onClick={() => {
+                          shelf.cancelClearShelf();
+                          void shelf.clearShelf();
+                        }}
                       >
-                        <PackagePlus className="size-4" />
-                        Pack Shelf v2
-                      </Button>
-                    ) : null}
-                    {files.length > 0 ? (
-                      shelf.confirmClearShelf ? (
-                        <>
-                          <Button
-                            type="button"
-                            tone="danger"
-                            size="sm"
-                            className="h-9 gap-2 rounded-xl px-3"
-                            onClick={() => {
-                              shelf.cancelClearShelf();
-                              void shelf.clearShelf();
-                            }}
-                          >
-                            Sure?
-                          </Button>
-                          <Button
-                            type="button"
-                            tone="ghost"
-                            size="sm"
-                            className="h-9 gap-2 rounded-xl px-3"
-                            onClick={() => shelf.cancelClearShelf()}
-                            aria-label="Cancel clear shelf"
-                          >
-                            <X className="size-4" />
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          type="button"
-                          tone="ghost"
-                          size="sm"
-                          className="h-9 gap-2 rounded-xl px-3"
-                          onClick={() => shelf.requestClearShelf()}
-                        >
-                          <X className="size-4" />
-                          Clear
-                        </Button>
-                      )
-                    ) : null}
-                  </div>
+                        Sure?
+                      </button>
+                      <button
+                        type="button"
+                        className="v8lh-action grid place-items-center"
+                        onClick={() => shelf.cancelClearShelf()}
+                        aria-label="Cancel clear shelf"
+                      >
+                        <X className="size-4" aria-hidden />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="v8lh-action inline-flex items-center gap-2"
+                      onClick={() => shelf.requestClearShelf()}
+                    >
+                      <X className="size-4" aria-hidden />
+                      Clear
+                    </button>
+                  )
                 ) : null}
               </div>
-              {showExtensionsView ||
-              showShelfView ||
-              showOrganizeView ||
-              showAutoTagView ? (
-                <p className="mt-1.5 text-sm font-medium text-zinc-400">
-                  {showExtensionsView
-                    ? "Optional workflows. Flip one on and it joins the workspace."
-                    : showOrganizeView
-                      ? "Collections and tags in one place."
-                      : showAutoTagView
-                        ? "Automatic tagging coverage, candidates, and similar sounds."
-                        : "Sounds under review."}
-                </p>
-              ) : null}
-            </div>
+            </header>
           ) : null}
 
           {showExtensionsView ? (

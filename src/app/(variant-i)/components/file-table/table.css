@@ -195,6 +195,8 @@
   min-height: 0;
   flex: 1;
   overflow-y: auto;
+  /* Keep the last rows reachable above the fixed player or bulk pill. */
+  padding-bottom: 172px;
 }
 
 .v8t-body {
@@ -373,6 +375,10 @@ button.v8t-tile:hover:not(:disabled) {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.v8t-more-tags {
+  color: var(--fy-text-3);
 }
 
 /* --- Folder rows ---------------------------------------------------------- */

@@ -50,10 +50,10 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
         <span className="v8t-meta">{getDirectorySubtitle(dir)}</span>
       </span>
       <span className="hidden min-w-0 sm:block" />
+      <span />
       <span className="v8t-chev-cell">
         <ChevronRight className="v8t-chev" aria-hidden />
       </span>
-      <span />
       {desktop ? <span /> : null}
     </div>
   );

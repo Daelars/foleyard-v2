@@ -171,27 +171,29 @@ export function V3SelectionBulkBar({
           style={{ bottom: tagPos.bottom, left: tagPos.left }}
         >
           <V8Menu label={`Tag ${count} sounds`}>
-            {tags.length === 0 ? (
-              <V8MenuItem disabled>No tags yet</V8MenuItem>
-            ) : (
-              tags.map((tag) => (
-                <V8MenuItem
-                  key={tag.id}
-                  icon={
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
-                    />
-                  }
-                  onClick={() => {
-                    setTagOpen(false);
-                    onTag(tag.id);
-                  }}
-                >
-                  {tag.name}
-                </V8MenuItem>
-              ))
-            )}
+            <div className="v8m-scroll">
+              {tags.length === 0 ? (
+                <V8MenuItem disabled>No tags yet</V8MenuItem>
+              ) : (
+                tags.map((tag) => (
+                  <V8MenuItem
+                    key={tag.id}
+                    icon={
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
+                      />
+                    }
+                    onClick={() => {
+                      setTagOpen(false);
+                      onTag(tag.id);
+                    }}
+                  >
+                    {tag.name}
+                  </V8MenuItem>
+                ))
+              )}
+            </div>
           </V8Menu>
         </div>
       ) : null}

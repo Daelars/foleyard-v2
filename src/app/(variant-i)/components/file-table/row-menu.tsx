@@ -123,34 +123,36 @@ export function V3RowMenuItems({
         </>
       ) : null}
       <V8MenuSeparator />
-      {allTags && allTags.length > 0 ? (
-        allTags.map((tag) => {
-          const attached = file.tags.some((item) => item.id === tag.id);
-          return (
-            <V8MenuItem
-              key={tag.id}
-              checked={attached}
-              icon={
-                <span
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
-                />
-              }
-              meta={
-                <TagOriginMark
-                  origin={attachmentsByTagId.get(tag.id)?.origin}
-                  confidence={attachmentsByTagId.get(tag.id)?.confidence}
-                />
-              }
-              onClick={() => onToggleFileTag?.(file.id, tag.id)}
-            >
-              {tag.name}
-            </V8MenuItem>
-          );
-        })
-      ) : (
-        <V8MenuItem disabled>No tags yet</V8MenuItem>
-      )}
+      <div className="v8m-scroll">
+        {allTags && allTags.length > 0 ? (
+          allTags.map((tag) => {
+            const attached = file.tags.some((item) => item.id === tag.id);
+            return (
+              <V8MenuItem
+                key={tag.id}
+                checked={attached}
+                icon={
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
+                  />
+                }
+                meta={
+                  <TagOriginMark
+                    origin={attachmentsByTagId.get(tag.id)?.origin}
+                    confidence={attachmentsByTagId.get(tag.id)?.confidence}
+                  />
+                }
+                onClick={() => onToggleFileTag?.(file.id, tag.id)}
+              >
+                {tag.name}
+              </V8MenuItem>
+            );
+          })
+        ) : (
+          <V8MenuItem disabled>No tags yet</V8MenuItem>
+        )}
+      </div>
       {v2Items && v2Items.length > 0 && onV2Command ? (
         <>
           <V8MenuSeparator />

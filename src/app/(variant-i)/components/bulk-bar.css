@@ -19,7 +19,7 @@
 
 .v8b-pill {
   display: flex;
-  max-width: min(760px, 100%);
+  max-width: min(880px, 100%);
   height: 56px;
   align-items: center;
   gap: 4px;

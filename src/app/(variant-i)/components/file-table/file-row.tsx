@@ -66,10 +66,17 @@ export const V3FileRow = memo(function V3FileRow({
   if (file.format) {
     metaParts.push(<span key="format">{file.format}</span>);
   }
-  for (const tag of file.tags) {
+  for (const tag of file.tags.slice(0, 2)) {
     metaParts.push(
       <span key={tag.id}>
         {tag.name} <TagOriginMark origin={tag.origin} confidence={tag.confidence} />
+      </span>,
+    );
+  }
+  if (file.tags.length > 2) {
+    metaParts.push(
+      <span key="more-tags" className="v8t-more-tags">
+        +{file.tags.length - 2}
       </span>,
     );
   }

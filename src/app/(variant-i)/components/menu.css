@@ -6,6 +6,7 @@
 .v8m {
   display: flex;
   width: 224px;
+  max-height: 520px;
   flex-direction: column;
   padding: 5px;
   border: 1px solid var(--fy-line-strong);
@@ -13,6 +14,18 @@
   background: var(--fy-panel);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   animation: vi-fade 0.1s ease-out;
+}
+
+/* Long checklists (the tag list can carry the whole vocabulary) scroll in
+   place so the verbs and the removal stay reachable. */
+.v8m-scroll {
+  display: flex;
+  min-height: 0;
+  max-height: 216px;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-width: thin;
 }
 
 @media (prefers-reduced-motion: reduce) {

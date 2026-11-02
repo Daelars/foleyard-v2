@@ -17,7 +17,8 @@ semantic with its confidence.
 - `src/definition.ts` — v2 definition: id `auto-tag-v2`, commands
   including `.tag-files`, `.preview`, `.list-candidates`,
   `.list-shelf`, `.promote-candidate`, `.dismiss-candidate`,
-  `.find-similar`, `.clap-status`, `.download-model`, `.tag-semantic`.
+  `.repair-promoted-origins`, `.find-similar`, `.clap-status`,
+  `.download-model`, `.tag-semantic`.
   Permissions:
   `library:read`, `files:read`, `tags:read`, `tags:write`,
   `settings:read`, `embeddings:read`, `embeddings:write`.
@@ -25,18 +26,23 @@ semantic with its confidence.
 - `src/semantic.ts` — pure zero-shot ranking: cosine over the
   approved vocabulary, `SEMANTIC_THRESHOLD` (0.5) floor,
   `SEMANTIC_TOP_K` (3) cap, CLAP prompt template.
-- `src/rules.ts` — pure vocabulary: twelve seed token rules, the
-  `MAX_TAG_FILES` (500) bound, case-insensitive matching,
-  uncovered-word extraction, queue aggregation with examples and
-  counts, and input cleaning. Caps: `MAX_QUEUE_FILES` (2000) files
-  walked, `MAX_CANDIDATES` (100) entries per listing.
+- `src/rules.ts` — pure vocabulary: twelve seed token rules,
+  `AUTO_TAG_ORIGIN` (`deterministic`), the `MAX_TAG_FILES` (500)
+  input-batch bound, case-insensitive matching, uncovered-word
+  extraction, queue aggregation with examples and counts, and input
+  cleaning. Caps: `MAX_PROMOTE_FILES` (50,000) sounds per promotion
+  walk, `MAX_QUEUE_FILES` (2000) files walked, `MAX_CANDIDATES` (100)
+  entries per listing.
 - `src/handlers.ts` — preview (immediate, no side effects),
   tag-files (immediate in `direct` mode; progress plus cancellation
   in `job` mode), list-candidates (immediate paged walk, no writes),
   list-shelf (pending candidates as shelf rows; Accept is
   promote-candidate, Reject is dismiss-candidate, no snooze),
-  promote-candidate (find-or-create by name, attach as manual),
-  dismiss-candidate (persisted dismissed set in extension state).
+  promote-candidate (find-or-create by name, walk the whole library
+  and attach every match as deterministic, reporting `scanned` and
+  `truncated`), repair-promoted-origins (move rows earlier promotes
+  wrote as manual back to deterministic), dismiss-candidate
+  (persisted dismissed set in extension state).
   Rule tags attach with the deterministic origin. No v1 imports, no
   direct filesystem access.
 
@@ -62,11 +68,48 @@ semantic with its confidence.
   firing later on the same file.
 - **Deterministic only.** This slice never invents tags: a file gets
   exactly what the rules fire, and uncovered words queue up as
-  candidates instead of guesses.
-- **Bounds.** At most `MAX_TAG_FILES` (500) sounds per call; larger
-  batches reject with a reason instead of truncating silently.
+  candidates instead of guesses. Accepting a candidate writes the same
+  `deterministic` origin as a rule hit, so the library's "rules only"
+  filter sees promoted words too.
+- **Bounds.** `tag-files` accepts at most `MAX_TAG_FILES` (500) sounds
+  per call, which is the v2 selection limit; larger batches reject
+  with a reason. A promotion is a whole-library match, not a batch:
+  it walks every page up to `MAX_PROMOTE_FILES` (50,000) sounds and
+  returns `truncated: true` if that safety bound ever stops it, so a
+  cap can never drop matches silently again.
 - **Off means off.** Disabled or unapproved, the tool writes nothing
   and fetches nothing: no model, no inference, no migration pressure.
+
+## Repairing earlier promotions
+
+Promotions used to attach as `manual`, so the rules-only filter hid
+them even though a filename rule matched. Current promotions write
+`deterministic`; existing rows need one repair pass.
+
+Run **Repair promoted tag origins** (palette, or
+`auto-tag-v2.repair-promoted-origins` with `{ "confirm": true }`).
+With no `word` it repairs every word it can prove was promoted: ones
+recorded by new promotes, candidates older runs marked `promoted`,
+and stored custom rules. Pass `{ "word": "sfx", "confirm": true }`
+for a word it cannot find. Only files whose filename still matches
+the word are touched, and only attachments still marked `manual`;
+hand tags on other files stay manual. The repository never
+downgrades manual to automatic, so the repair is a detach plus a
+deterministic re-attach. Words with no matching tag report as
+`missing`, and `repaired` counts the rows moved.
+
+Prefer SQL? The same repair is a single statement against the
+database, but it cannot tell an old promotion from a hand tag, so it
+rewrites every manual attachment of those tags:
+
+```sql
+UPDATE file_tags
+SET origin = 'deterministic'
+WHERE origin = 'manual'
+  AND tag_id IN (SELECT id FROM tags WHERE lower(name) IN ('sfx', 'mus'));
+```
+
+Back up the database first; the command is the safer path.
 
 ## Use it
 

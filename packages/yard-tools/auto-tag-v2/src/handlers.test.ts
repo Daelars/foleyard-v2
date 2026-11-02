@@ -33,8 +33,10 @@ import {
   AUTO_TAG_V2_PROMOTE_CANDIDATE,
   AUTO_TAG_V2_RECORD_COVERAGE,
   AUTO_TAG_V2_REMOVE_BY_ORIGIN,
+  AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
   AUTO_TAG_V2_TAG_FILES,
   AUTO_TAG_V2_TAG_SEMANTIC,
+  collectPromoteTargets,
   createAutoTagV2Definition,
   registerAutoTagV2Handlers,
   type AutoTagV2ClapStatusResult,
@@ -46,6 +48,7 @@ import {
   type AutoTagV2PreviewResult,
   type AutoTagV2PromoteCandidateResult,
   type AutoTagV2RecordCoverageResult,
+  type AutoTagV2RepairPromotedResult,
   type AutoTagV2TagFilesResult,
   type AutoTagV2TagSemanticResult,
   type CoverageSnapshot,
@@ -221,7 +224,13 @@ function world(overrides?: {
         });
       }
     },
-    detach: () => {},
+    detach: (fileId, tagId) => {
+      for (let index = attachments.length - 1; index >= 0; index -= 1) {
+        if (attachments[index]?.fileId === fileId && attachments[index]?.tagId === tagId) {
+          attachments.splice(index, 1);
+        }
+      }
+    },
     attachmentsForFiles: (fileIds) => attachments
       .filter((entry) => fileIds.includes(entry.fileId))
       .flatMap((entry) => {
@@ -551,7 +560,7 @@ describe("auto-tag-v2 candidates", () => {
     expect((await listCandidates(w)).words).not.toContain("paper");
   });
 
-  it("promoting creates the tag once and attaches manual", async () => {
+  it("promoting creates the tag once and attaches deterministic", async () => {
     const w = world();
     await w.host.execute({
       extensionId: AUTO_TAG_V2_ID,
@@ -568,10 +577,14 @@ describe("auto-tag-v2 candidates", () => {
     const value = immediateValue<AutoTagV2PromoteCandidateResult>(result);
     expect(value.tag).toBe("paper");
     expect(value.attached).toBe(1);
+    expect(value.scanned).toBe(3);
+    expect(value.truncated).toBe(false);
     expect(value.missing).toEqual([]);
     expect(w.created).toEqual(["paper"]);
+    // The "rules only" filter reads this origin, so a promoted word must
+    // land deterministic rather than pretending it was a hand tag.
     expect(w.attachments).toEqual([
-      { fileId: "f3", tagId: w.tagsByName.get("paper"), origin: "manual", confidence: null },
+      { fileId: "f3", tagId: w.tagsByName.get("paper"), origin: "deterministic", confidence: null },
     ]);
     // Promoting overrides the earlier dismiss.
     expect((await listCandidates(w)).words).not.toContain("paper");
@@ -580,6 +593,144 @@ describe("auto-tag-v2 candidates", () => {
     )!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
   });
+
+  it("promotes every match past the old 500-sound cap", async () => {
+    const files = Array.from({ length: 620 }, (_, index) =>
+      record(`m${index}`, `paper-rustle-${String(index).padStart(4, "0")}.wav`),
+    );
+    const w = world({ files });
+    const value = immediateValue<AutoTagV2PromoteCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+        input: { word: "paper" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.attached).toBe(620);
+    expect(value.scanned).toBe(620);
+    expect(value.truncated).toBe(false);
+    expect(w.attachments).toHaveLength(620);
+    expect(w.attachments.every((entry) => entry.origin === "deterministic")).toBe(true);
+  });
+
+  it("reports truncation instead of stopping silently at the promotion bound", () => {
+    const files = Array.from({ length: 5 }, (_, index) =>
+      record(`p${index}`, `paper-${index}.wav`),
+    );
+    const pager = (cursor: string | null) => {
+      const start = cursor ? Number.parseInt(cursor, 10) : 0;
+      const slice = files.slice(start, start + 2);
+      return {
+        files: slice,
+        nextCursor: start + 2 < files.length ? String(start + 2) : null,
+      };
+    };
+    const truncated = collectPromoteTargets(pager, "paper", 3);
+    expect(truncated.targets).toHaveLength(3);
+    expect(truncated.truncated).toBe(true);
+
+    const complete = collectPromoteTargets(pager, "paper", 5);
+    expect(complete.targets).toHaveLength(5);
+    expect(complete.truncated).toBe(false);
+    expect(complete.scanned).toBe(5);
+
+    expect(collectPromoteTargets(pager, "nope", 5).targets).toEqual([]);
+  });
+
+  it("surfaces promoted attachments through the rules-only origin filter", async () => {
+    const w = world();
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      input: { word: "paper" },
+      selection: { fileIds: [] },
+    });
+    const deterministic = immediateValue<{ entries: string[]; summary: string }>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_ORIGINS,
+        input: { origin: "deterministic" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(deterministic.entries.map((entry) => JSON.parse(entry).id)).toEqual(["f3"]);
+    const manual = immediateValue<{ entries: string[]; summary: string }>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_ORIGINS,
+        input: { origin: "manual" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(manual.entries).toEqual([]);
+  });
+
+  it("repairs manual attachments left by earlier promotes", async () => {
+    const w = world();
+    // What the old promote wrote: a manual row on a filename match.
+    const legacyTagId = "t-legacy";
+    w.tagsByName.set("paper", legacyTagId);
+    w.attachments.push({ fileId: "f3", tagId: legacyTagId, origin: "manual", confidence: null });
+
+    const value = immediateValue<AutoTagV2RepairPromotedResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+        input: { word: "paper", confirm: true },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.words).toEqual(["paper"]);
+    expect(value.repaired).toBe(1);
+    expect(value.missing).toEqual([]);
+    expect(value.truncated).toBe(false);
+    expect(w.attachments).toEqual([
+      { fileId: "f3", tagId: legacyTagId, origin: "deterministic", confidence: null },
+    ]);
+  });
+
+  it("repairs recorded promotions without an explicit word and demands confirmation", async () => {
+    const w = world();
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      input: { word: "paper" },
+      selection: { fileIds: [] },
+    });
+    const row = w.attachments.find((entry) => entry.fileId === "f3")!;
+    row.origin = "manual";
+    const legacyTagId = row.tagId;
+
+    const refused = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect((refused as { ok: boolean }).ok).toBe(false);
+    expect(row.origin).toBe("manual");
+
+    const value = immediateValue<AutoTagV2RepairPromotedResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+        input: { confirm: true },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.repaired).toBe(1);
+    expect(
+      w.attachments.filter((entry) => entry.fileId === "f3" && entry.tagId === legacyTagId),
+    ).toEqual([
+      expect.objectContaining({ origin: "deterministic" }),
+    ]);
+    const command = w.definition.commands.find(
+      (entry) => entry.id === AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+    )!;
+    expect(validateV2Value(command.result!, value, "result")).toBeNull();
+  });
+
 
   it("promoting explicit IDs attaches only those and reports missing", async () => {
     const w = world();

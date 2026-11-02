@@ -33,6 +33,7 @@ export const AUTO_TAG_V2_COVERAGE_SUMMARY = "auto-tag-v2.coverage-summary";
 export const AUTO_TAG_V2_LIST_ORIGINS = "auto-tag-v2.list-origins";
 export const AUTO_TAG_V2_LATEST_ARRIVALS = "auto-tag-v2.latest-arrivals";
 export const AUTO_TAG_V2_REMOVE_BY_ORIGIN = "auto-tag-v2.remove-by-origin";
+export const AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS = "auto-tag-v2.repair-promoted-origins";
 export const AUTO_TAG_V2_RENAME_TAG = "auto-tag-v2.rename-tag";
 export const AUTO_TAG_V2_MERGE_TAG = "auto-tag-v2.merge-tag";
 
@@ -108,9 +109,24 @@ function promoteCandidateResultSchema(): ExtensionV2ValueSchema {
       tag: { kind: "string" },
       tagId: { kind: "string" },
       attached: { kind: "number", integer: true, min: 0 },
+      scanned: { kind: "number", integer: true, min: 0 },
+      truncated: { kind: "boolean" },
       missing: { kind: "string-array" },
     },
-    required: ["tag", "tagId", "attached", "missing"],
+    required: ["tag", "tagId", "attached", "scanned", "truncated", "missing"],
+  };
+}
+
+function repairPromotedOriginsResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      words: { kind: "string-array" },
+      repaired: { kind: "number", integer: true, min: 0 },
+      missing: { kind: "string-array" },
+      truncated: { kind: "boolean" },
+    },
+    required: ["words", "repaired", "missing", "truncated"],
   };
 }
 
@@ -453,6 +469,24 @@ export function createAutoTagV2Definition(): ExtensionV2Definition {
         docsId: "commands",
       },
       {
+        id: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+        title: "Repair promoted tag origins",
+        description:
+          "Rewrite attachments that earlier promotes wrote as manual into the deterministic origin, so the rules-only filter sees them.",
+        scope: "global",
+        destructive: true,
+        input: {
+          kind: "object",
+          properties: {
+            word: { kind: "string", minLength: 1 },
+            confirm: { kind: "boolean" },
+          },
+          required: ["confirm"],
+        },
+        result: repairPromotedOriginsResultSchema(),
+        docsId: "commands",
+      },
+      {
         id: AUTO_TAG_V2_RENAME_TAG,
         title: "Rename tag with alias",
         description: "Rename a canonical tag and preserve its old normalized name as an alias.",
@@ -515,6 +549,11 @@ export function createAutoTagV2Definition(): ExtensionV2Definition {
         type: "file-context-menu",
         commandId: AUTO_TAG_V2_FIND_SIMILAR,
         title: "Find similar",
+      },
+      {
+        id: "auto-tag-v2.palette-repair-promoted",
+        type: "command-palette",
+        commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
       },
       {
         id: "auto-tag-v2.palette-clap-status",

@@ -75,6 +75,26 @@ describe("v2 palette dialog routing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("opens the Drop Rules preview over the selection", () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ ok: true, outcome: { kind: "immediate", value: {} } }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onOpenDropRulesPreview = vi.fn();
+    const { result } = renderHook(() =>
+      useV2PaletteBridge(["a", "b"], null, emptyV2UiState(), {
+        onOpenDropRulesPreview,
+      }),
+    );
+
+    act(() => {
+      result.current.runV2Command("drop-rules-v2", "drop-rules-v2.preview");
+    });
+    expect(onOpenDropRulesPreview).toHaveBeenCalledWith(["a", "b"]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("stays headless without openers", () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,

@@ -11,6 +11,10 @@ import {
   FOLDER_JANITOR_V2_SCAN_LIBRARY,
 } from "@foleyard/folder-janitor-v2";
 import { LIBRARY_GATHERER_V2_ID } from "@foleyard/library-gatherer-v2";
+import {
+  DROP_RULES_V2_ID,
+  DROP_RULES_V2_PREVIEW,
+} from "@foleyard/drop-rules-v2";
 
 import {
   invokeV2Command,
@@ -43,6 +47,8 @@ export type V2PaletteDialogOpeners = {
   onOpenJanitor?: () => void;
   /** Open the gather dialog (grant orchestration lives there). */
   onOpenGather?: () => void;
+  /** Open the Drop Rules preview over the current selection. */
+  onOpenDropRulesPreview?: (fileIds: string[]) => void;
 };
 
 export function useV2PaletteBridge(
@@ -56,18 +62,32 @@ export function useV2PaletteBridge(
 } {
   const selectionKey = selectedIds.join("\0");
 
-  const items = useMemo(
-    () =>
-      resolveV2UiPoint(
-        catalog,
-        "palette",
-        { fileIds: selectionKey.split("\0").filter(Boolean) },
-        uiState,
-      ).filter((item) => item.availability.available),
-    [catalog, selectionKey, uiState],
-  );
+  const items = useMemo(() => {
+    const fileIds = selectionKey.split("\0").filter(Boolean);
+    const resolved = resolveV2UiPoint(catalog, "palette", { fileIds }, uiState).filter(
+      (item) => item.availability.available,
+    );
+    if (fileIds.length === 0) return resolved;
+    // Drop Rules preview is declared for the palette but its scope is
+    // `drop`: offer it against the current selection, which is what the
+    // preview dialog plans names for. Apply and prepare-drag stay in the
+    // drop menu because they need a staging/destination grant.
+    const dropPreview = resolveV2UiPoint(
+      catalog,
+      "palette",
+      { fileIds, dropFileCount: fileIds.length },
+      uiState,
+    ).filter(
+      (item) =>
+        item.availability.available &&
+        item.extensionId === DROP_RULES_V2_ID &&
+        item.commandId === DROP_RULES_V2_PREVIEW &&
+        !resolved.some((existing) => existing.key === item.key),
+    );
+    return [...resolved, ...dropPreview];
+  }, [catalog, selectionKey, uiState]);
 
-  const { onOpenJanitor, onOpenGather } = openers;
+  const { onOpenJanitor, onOpenGather, onOpenDropRulesPreview } = openers;
   const runV2Command = useCallback(
     (extensionId: string, commandId: string) => {
       // Dialog-owned tools (same routing as row/menu invocation):
@@ -85,6 +105,14 @@ export function useV2PaletteBridge(
       }
       if (extensionId === LIBRARY_GATHERER_V2_ID && onOpenGather) {
         onOpenGather();
+        return;
+      }
+      if (
+        extensionId === DROP_RULES_V2_ID &&
+        commandId === DROP_RULES_V2_PREVIEW &&
+        onOpenDropRulesPreview
+      ) {
+        onOpenDropRulesPreview(selectionKey.split("\0").filter(Boolean));
         return;
       }
       const fileIds = selectionKey.split("\0").filter(Boolean);
@@ -111,7 +139,7 @@ export function useV2PaletteBridge(
         }
       });
     },
-    [selectionKey, onOpenJanitor, onOpenGather],
+    [selectionKey, onOpenJanitor, onOpenGather, onOpenDropRulesPreview],
   );
 
   return {

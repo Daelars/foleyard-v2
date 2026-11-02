@@ -1,20 +1,12 @@
 "use client";
 
-import { FileAudio, FileText, FolderOpen, Loader2, PackagePlus } from "lucide-react";
+// app-v3 adapter for Make Pack v2, drawn in V8 (flows.css). The command
+// flow is unchanged: form → review plan → background job → result; the
+// destination grant still comes from the desktop folder picker.
+import { useCallback } from "react";
+import { Loader2 } from "lucide-react";
 
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogDescription,
-  DialogDivider,
-  DialogFooter,
-  DialogTitle,
-  Field,
-  PackFormatOption,
-  PackSourceOption,
-  Switch,
-} from "@/components/variant-i";
+import { Dialog } from "@/components/variant-i";
 import { isDesktopApp } from "@/lib/desktop";
 
 import {
@@ -22,6 +14,8 @@ import {
   type MakePackV2Format,
   type MakePackV2Source,
 } from "@/components/extensions/make-pack-v2/use-make-pack-v2";
+
+import "../flows.css";
 
 interface MakePackV2DialogProps {
   open: boolean;
@@ -31,7 +25,6 @@ interface MakePackV2DialogProps {
 }
 
 const TITLE_ID = "v3-make-pack-v2-title";
-const DESC_ID = "v3-make-pack-v2-desc";
 
 export function V3MakePackV2Dialog({
   open,
@@ -41,6 +34,7 @@ export function V3MakePackV2Dialog({
 }: MakePackV2DialogProps) {
   const pack = useMakePackV2({ open, initialSource, initialFileIds });
   const selectionCount = pack.fileIds.length;
+  const desktop = isDesktopApp();
 
   const canPreview =
     !pack.busy &&
@@ -52,351 +46,292 @@ export function V3MakePackV2Dialog({
   const setFormatValue = (value: string) =>
     pack.setOutputFormat(value as MakePackV2Format);
 
-  const footer = pack.phase === "done" ? null : (
-    <>
-      {pack.phase === "working" ? (
-        <Button tone="secondary" onClick={() => void pack.handleCancelJob()}>
-          Cancel pack
-        </Button>
-      ) : (
-        <>
-          {pack.phase === "preview" ? (
-            <Button
-              tone="primary"
-              onClick={() => void pack.handleStartJob()}
-              disabled={pack.busy || !pack.grantId}
-              loading={pack.busy}
-              title={
-                pack.grantId
-                  ? "Start the pack as a background job"
-                  : "Choose a destination first"
-              }
-            >
-              <PackagePlus />
-              Pack {pack.preview ? `(${pack.preview.targets.fileIds.length})` : ""}
-            </Button>
-          ) : (
-            <Button
-              tone="primary"
-              onClick={() => void pack.handlePreview()}
-              disabled={!canPreview}
-              loading={pack.busy}
-            >
-              <PackagePlus />
-              Preview pack
-            </Button>
-          )}
-        </>
-      )}
-    </>
-  );
+  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
+  const showForm = pack.phase === "form" || pack.phase === "preview";
 
   return (
     <Dialog
       open={open}
-      onClose={() => onOpenChange(false)}
+      onClose={close}
       labelledBy={TITLE_ID}
-      describedBy={DESC_ID}
-      maxWidth="max-w-lg"
+      maxWidth="max-w-[520px]"
+      className="rounded-[14px] border-[color:var(--fy-line-strong)] bg-[color:var(--fy-shell)] p-0 shadow-[0_24px_64px_rgba(0,0,0,0.5)]"
     >
-      <DialogTitle id={TITLE_ID}>
-        <span className="inline-flex items-center gap-2">
-          <PackagePlus className="size-4 text-accent-text" />
-          Make Pack v2
-        </span>
-      </DialogTitle>
-      <DialogDescription id={DESC_ID}>
-        Turn sounds into a clean folder or zip through the v2 extension engine.
-      </DialogDescription>
-      <DialogDivider />
+      <div className="v8f">
+        <header className="v8f-head">
+          <h2 id={TITLE_ID}>Make Pack</h2>
+        </header>
 
-      <div className="vi-scroll max-h-[60vh] space-y-4 overflow-y-auto">
-        <section className="space-y-4 rounded-xl border border-[var(--vi-edge)] bg-white/[0.02] p-4">
-          <div className="flex items-center gap-2">
-            <PackagePlus className="size-4 text-accent-text" />
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-              Pack source
-            </span>
-            {pack.source === "selection" && selectionCount > 0 && (
-              <span className="shrink-0 rounded-full border border-[var(--vi-edge)] bg-black/30 px-1.5 py-px font-mono text-[9px] uppercase tracking-[0.1em] text-zinc-400">
-                {selectionCount}
-              </span>
-            )}
-          </div>
+        <div className="vi-scroll v8f-body">
+          {showForm ? (
+            <>
+              <fieldset className="v8f-group">
+                <legend>Source</legend>
+                <label
+                  className="v8f-radio"
+                  data-disabled={selectionCount === 0 ? "true" : undefined}
+                >
+                  <input
+                    type="radio"
+                    name="pack-v2-source"
+                    value="selection"
+                    checked={pack.source === "selection"}
+                    disabled={selectionCount === 0}
+                    onChange={() => setSourceValue("selection")}
+                  />
+                  <span>Current selection</span>
+                </label>
+                <label className="v8f-radio">
+                  <input
+                    type="radio"
+                    name="pack-v2-source"
+                    value="shelf"
+                    checked={pack.source === "shelf"}
+                    onChange={() => setSourceValue("shelf")}
+                  />
+                  <span>Sound Shelf</span>
+                </label>
+                <label className="v8f-radio">
+                  <input
+                    type="radio"
+                    name="pack-v2-source"
+                    value="recent"
+                    checked={pack.source === "recent"}
+                    onChange={() => setSourceValue("recent")}
+                  />
+                  <span>Recently previewed</span>
+                </label>
+              </fieldset>
 
-          <div className="grid gap-2">
-            <PackSourceOption
-              value="selection"
-              label="Current selection"
-              description={
-                selectionCount > 0
-                  ? `${selectionCount} sounds in the selection`
-                  : "Pack the current library selection"
-              }
-              selected={pack.source === "selection"}
-              onSelect={setSourceValue}
-            />
-            <PackSourceOption
-              value="shelf"
-              label="Sound Shelf"
-              description="Pack everything on the Sound Shelf"
-              selected={pack.source === "shelf"}
-              onSelect={setSourceValue}
-            />
-            <PackSourceOption
-              value="recent"
-              label="Recently previewed"
-              description="Pack sounds you recently previewed"
-              selected={pack.source === "recent"}
-              onSelect={setSourceValue}
-            />
-          </div>
-          {pack.source === "selection" && selectionCount === 0 ? (
-            <p role="alert" className="text-xs text-accent-text">
-              Select at least one sound to pack from the selection.
-            </p>
-          ) : null}
-        </section>
-
-        <section className="space-y-4 rounded-xl border border-[var(--vi-edge)] bg-white/[0.02] p-4">
-          <div className="flex items-center gap-2">
-            <FileText className="size-4 text-accent-text" />
-            <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-              Pack details
-            </span>
-          </div>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <span className="text-[13px] font-medium text-zinc-100">
-                Pack name
-              </span>
-              <Field
-                id="v3-make-pack-v2-name"
-                value={pack.packName}
-                onChange={(event) => pack.setPackName(event.target.value)}
-                placeholder="My Sound Pack"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <span className="text-[13px] font-medium text-zinc-100">
-                Destination
-              </span>
-              <div className="flex gap-2">
-                <Field
-                  value={pack.destPath}
-                  onChange={() => undefined}
-                  placeholder="/path/to/output/folder"
-                  aria-label="Destination"
-                  className="flex-1"
+              <label className="v8f-form-row">
+                <span>Pack name</span>
+                <input
+                  className="v8f-input"
+                  value={pack.packName}
+                  placeholder="My Sound Pack"
+                  onChange={(event) => pack.setPackName(event.target.value)}
                 />
-                {isDesktopApp() && (
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    onClick={() => void pack.handlePickDest()}
-                  >
-                    {pack.busy ? "…" : "Choose"}
-                  </Button>
+              </label>
+
+              <div className="v8f-form-row">
+                <span>Destination</span>
+                <div className="v8f-dest">
+                  <input
+                    className="v8f-input mono"
+                    readOnly
+                    value={pack.destPath}
+                    placeholder={desktop ? "/path/to/output/folder" : "Desktop app required"}
+                    aria-label="Destination"
+                  />
+                  {desktop ? (
+                    <button
+                      type="button"
+                      className="v8f-btn"
+                      disabled={pack.busy}
+                      onClick={() => void pack.handlePickDest()}
+                    >
+                      Choose…
+                    </button>
+                  ) : null}
+                </div>
+                {desktop ? null : (
+                  <p className="v8f-note">Destination picker requires the desktop app.</p>
                 )}
               </div>
-              {!isDesktopApp() ? (
-                <p className="text-xs text-zinc-500">
-                  Destination picker requires the desktop app.
-                </p>
-              ) : null}
-            </div>
-            <div className="space-y-1.5">
-              <span className="text-[13px] font-medium text-zinc-100">
-                Output format
-              </span>
-              <div className="flex gap-2">
-                <PackFormatOption
-                  value="folder"
-                  label="Folder"
-                  selected={pack.outputFormat === "folder"}
-                  onSelect={setFormatValue}
+
+              <fieldset className="v8f-group v8f-group--row">
+                <legend>Format</legend>
+                <label className="v8f-radio">
+                  <input
+                    type="radio"
+                    name="pack-v2-format"
+                    value="folder"
+                    checked={pack.outputFormat === "folder"}
+                    onChange={() => setFormatValue("folder")}
+                  />
+                  <span>Folder</span>
+                </label>
+                <label className="v8f-radio">
+                  <input
+                    type="radio"
+                    name="pack-v2-format"
+                    value="zip"
+                    checked={pack.outputFormat === "zip"}
+                    onChange={() => setFormatValue("zip")}
+                  />
+                  <span>Zip archive</span>
+                </label>
+              </fieldset>
+
+              <label className="v8f-check">
+                <input
+                  type="checkbox"
+                  checked={pack.includeManifest}
+                  onChange={(event) => pack.setIncludeManifest(event.target.checked)}
                 />
-                <PackFormatOption
-                  value="zip"
-                  label="Zip archive"
-                  selected={pack.outputFormat === "zip"}
-                  onSelect={setFormatValue}
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--vi-edge)] px-3 py-2.5">
-              <span className="text-[13px] font-medium text-zinc-100">
                 Include manifest.json
-              </span>
-              <Switch
-                label="Include manifest.json"
-                checked={pack.includeManifest}
-                onCheckedChange={pack.setIncludeManifest}
-              />
-            </div>
-          </div>
-        </section>
+              </label>
+            </>
+          ) : null}
 
-        {pack.error ? (
-          <Alert tone="error" title="Pack failed" body={pack.error} />
-        ) : null}
+          {pack.error ? (
+            <p role="alert" className="v8f-validation" data-tone="error">
+              {pack.error}
+            </p>
+          ) : null}
 
-        {pack.preview && pack.phase !== "form" ? (
-          <section className="space-y-4 rounded-xl border border-[var(--vi-edge)] bg-white/[0.02] p-4">
-            <div className="flex items-center gap-2">
-              <FileAudio className="size-4 text-accent-text" />
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-                Preview
-              </span>
-            </div>
-            <p className="text-sm text-zinc-200">{pack.preview.summary}</p>
-            {pack.preview.tables.map((table) => (
-              <div key={table.id} className="vi-scroll mt-2 overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="text-left font-mono uppercase tracking-wider text-zinc-500">
-                      {table.columns.map((column) => (
-                        <th key={column} className="px-2 py-1">
-                          {column}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.rows.map((row, index) => (
-                      <tr
-                        key={index}
-                        className="border-t border-white/5 text-zinc-300"
-                      >
-                        {row.map((cell, cellIndex) => (
-                          <td key={cellIndex} className="break-all px-2 py-1">
-                            {cell}
-                          </td>
+          {pack.preview && pack.phase !== "form" ? (
+            <section className="v8f-sec" aria-label="Pack preview">
+              <p>{pack.preview.summary}</p>
+              {pack.preview.tables.map((table) => (
+                <div key={table.id} className="vi-scroll overflow-x-auto">
+                  <table className="v8f-table">
+                    <thead>
+                      <tr>
+                        {table.columns.map((column) => (
+                          <th key={column}>{column}</th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row, index) => (
+                        <tr key={index}>
+                          {row.map((cell, cellIndex) => (
+                            <td key={cellIndex}>{cell}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+              {pack.preview.notices.map((notice, index) => (
+                <p
+                  key={index}
+                  role={notice.tone === "error" ? "alert" : undefined}
+                  className="v8f-validation"
+                  data-tone={notice.tone === "error" ? "error" : undefined}
+                >
+                  {notice.message}
+                </p>
+              ))}
+            </section>
+          ) : null}
+
+          {pack.phase === "working" ? (
+            <section className="v8f-progress" role="status">
+              <div className="v8f-bar">
+                <i
+                  style={{
+                    width: `${
+                      pack.progress.total > 0
+                        ? Math.min(
+                            100,
+                            (pack.progress.completed / pack.progress.total) * 100,
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
               </div>
-            ))}
-            {pack.preview.notices.map((notice, index) => (
-              <p
-                key={index}
-                role={notice.tone === "error" ? "alert" : undefined}
-                className={
-                  notice.tone === "warning"
-                    ? "mt-1 text-xs text-amber-300"
-                    : notice.tone === "error"
-                      ? "mt-1 text-xs text-accent-text"
-                      : "mt-1 text-xs text-zinc-400"
-                }
-              >
-                {notice.message}
-              </p>
-            ))}
-          </section>
-        ) : null}
+              <div className="v8f-meta">
+                <span>Packing</span>
+                <span className="mono">
+                  {pack.progress.total > 0
+                    ? `${pack.progress.completed} / ${pack.progress.total}`
+                    : "Starting…"}
+                </span>
+              </div>
+            </section>
+          ) : null}
 
-        {pack.phase === "working" ? (
-          <section className="space-y-4 rounded-xl border border-[var(--vi-edge)] bg-white/[0.02] p-4">
-            <div className="flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin text-accent-text" />
-              <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-                Packing
-              </span>
-            </div>
-            <p className="text-sm text-zinc-300" role="status">
-              {pack.progress.total > 0
-                ? `Working… ${pack.progress.completed} of ${pack.progress.total}`
-                : "Starting…"}
-            </p>
-            <div className="h-1 overflow-hidden rounded-full bg-white/[0.06]">
-              <div
-                className="h-full rounded-full bg-accent-fill shadow-[0_0_8px_color-mix(in_oklab,var(--accent-fill)_40%,transparent)] transition-[width] duration-300 ease-out"
-                style={{
-                  width: `${
-                    pack.progress.total > 0
-                      ? Math.min(
-                          100,
-                          (pack.progress.completed / pack.progress.total) * 100,
-                        )
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-            <p className="mt-1 text-xs text-zinc-500">
-              Cancelling removes unfinished job output; finished packs and
-              unrelated files stay.
-            </p>
-          </section>
-        ) : null}
-
-        {pack.phase === "done" && pack.result ? (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-teal-300/25 bg-teal-300/[0.05] px-3.5 py-3">
-              <p className="text-xs leading-relaxed text-zinc-400">
+          {pack.phase === "done" && pack.result ? (
+            <section className="v8f-sec" aria-label="Pack result">
+              <p>
                 Packed {pack.result.copied} sound
                 {pack.result.copied === 1 ? "" : "s"}
-                {pack.result.outputPath
-                  ? ` to ${pack.result.outputPath}`
-                  : ""}
-                . No originals were changed.
+                {pack.result.outputPath ? ` to ${pack.result.outputPath}` : ""}. No
+                originals were changed.
               </p>
-            </div>
-            {pack.result.skipped.length > 0 ? (
-              <p className="text-xs text-amber-300">
-                Skipped (missing on disk): {pack.result.skipped.join(", ")}
-              </p>
-            ) : null}
-            {pack.result.missing.length > 0 ? (
-              <p className="text-xs text-amber-300">
-                Missing from the Library: {pack.result.missing.join(", ")}
-              </p>
-            ) : null}
-            {pack.result.failedFiles.map((file, index) => (
-              <p key={file} role="alert" className="text-xs text-accent-text">
-                {file}: {pack.result?.failedReasons[index] ?? "failed"}
-              </p>
-            ))}
-            {pack.result.manifestIncluded ? (
-              <p className="text-xs text-zinc-500">manifest.json included.</p>
-            ) : null}
-            <Button
-              tone="secondary"
-              className="w-full"
-              disabled={!isDesktopApp() || !pack.result.outputPath}
-              title={
-                isDesktopApp()
-                  ? "Reveal the pack (capability desktop:reveal)"
-                  : "Reveal requires the desktop app (capability desktop:reveal unavailable)"
-              }
-              onClick={() => void pack.handleReveal()}
-            >
-              <FolderOpen />
-              Open destination
-            </Button>
-          </div>
-        ) : pack.phase === "form" ? (
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-[var(--vi-edge)] bg-white/[0.02] p-3">
-            <PackagePlus className="size-4 text-zinc-500" />
-            <p className="text-xs text-zinc-400">
-              Preview the pack, choose a destination, then start the job.
-            </p>
-          </div>
-        ) : null}
-      </div>
+              {pack.result.skipped.length > 0 ? (
+                <p className="v8f-validation">
+                  Skipped (missing on disk): {pack.result.skipped.join(", ")}
+                </p>
+              ) : null}
+              {pack.result.missing.length > 0 ? (
+                <p className="v8f-validation">
+                  Missing from the Library: {pack.result.missing.join(", ")}
+                </p>
+              ) : null}
+              {pack.result.failedFiles.map((file, index) => (
+                <p key={file} role="alert" className="v8f-validation" data-tone="error">
+                  {file}: {pack.result?.failedReasons[index] ?? "failed"}
+                </p>
+              ))}
+              {pack.result.manifestIncluded ? (
+                <p className="v8f-note">manifest.json included.</p>
+              ) : null}
+              <button
+                type="button"
+                className="v8f-btn"
+                disabled={!desktop || !pack.result.outputPath}
+                title={
+                  desktop
+                    ? "Reveal the pack (capability desktop:reveal)"
+                    : "Reveal requires the desktop app (capability desktop:reveal unavailable)"
+                }
+                onClick={() => void pack.handleReveal()}
+              >
+                Open destination
+              </button>
+            </section>
+          ) : null}
+        </div>
 
-      {pack.phase === "done" ? null : (
-        <DialogFooter>
-          {pack.phase !== "working" && (
-            <Button tone="secondary" onClick={() => onOpenChange(false)}>
-              Close
-            </Button>
-          )}
-          {footer}
-        </DialogFooter>
-      )}
+        {pack.phase === "done" ? null : (
+          <footer className="v8f-foot">
+            {pack.phase === "working" ? (
+              <button
+                type="button"
+                className="v8f-btn"
+                onClick={() => void pack.handleCancelJob()}
+              >
+                Cancel pack
+              </button>
+            ) : (
+              <>
+                <button type="button" className="v8f-btn" data-tone="ghost" onClick={close}>
+                  Close
+                </button>
+                {pack.phase === "preview" ? (
+                  <button
+                    type="button"
+                    className="v8f-btn"
+                    data-tone="primary"
+                    disabled={pack.busy || !pack.grantId}
+                    title={pack.grantId ? "Start the pack as a background job" : "Choose a destination first"}
+                    onClick={() => void pack.handleStartJob()}
+                  >
+                    {pack.busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                    Pack{pack.preview ? ` (${pack.preview.targets.fileIds.length})` : ""}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="v8f-btn"
+                    data-tone="primary"
+                    disabled={!canPreview}
+                    onClick={() => void pack.handlePreview()}
+                  >
+                    {pack.busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
+                    Preview pack
+                  </button>
+                )}
+              </>
+            )}
+          </footer>
+        )}
+      </div>
     </Dialog>
   );
 }

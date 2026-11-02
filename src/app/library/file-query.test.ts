@@ -25,6 +25,7 @@ describe("origin filter query", () => {
       tagOrigin,
       directory: null,
       libraryRoots: ["/lib"],
+      browseFolders: false,
       sort: { key: "filename" as const, dir: 1 as const },
     };
   }
@@ -43,6 +44,50 @@ describe("origin filter query", () => {
     expect(cleared.kind).toBe("list");
     if (cleared.kind !== "list") return;
     expect(cleared.fetchParams).not.toContain("origin=");
+  });
+});
+
+// Area: All files browse toggle (V8 piece 4). Flat lists every indexed file;
+// folder mode stops at the single root's top level and lets the directory
+// rows carry the rest. Multiple roots have no single folder level.
+describe("all files browse query", () => {
+  function input(overrides: Partial<Parameters<typeof describeFilesQuery>[0]> = {}) {
+    return {
+      view: "all" as const,
+      search: "",
+      collectionId: null,
+      tagId: null,
+      tagOrigin: null,
+      directory: null,
+      libraryRoots: ["/lib"],
+      browseFolders: false,
+      sort: { key: "filename" as const, dir: 1 as const },
+      ...overrides,
+    };
+  }
+
+  it("lists flat across every root when browse is off", () => {
+    const flat = describeFilesQuery(input({ libraryRoots: ["/a", "/b"] }));
+    expect(flat.kind).toBe("list");
+    if (flat.kind !== "list") return;
+    expect(flat.fetchParams).not.toContain("libraryRoot=");
+    expect(flat.fetchParams).not.toContain("atLibraryRoot=");
+  });
+
+  it("stops at the library root when browse is on", () => {
+    const root = describeFilesQuery(input({ browseFolders: true }));
+    expect(root.kind).toBe("list");
+    if (root.kind !== "list") return;
+    expect(root.fetchParams).toContain("libraryRoot=%2Flib");
+    expect(root.fetchParams).toContain("atLibraryRoot=true");
+  });
+
+  it("shows root rows only on multi-root libraries when browse is on", () => {
+    expect(
+      describeFilesQuery(
+        input({ browseFolders: true, libraryRoots: ["/a", "/b"] }),
+      ).kind,
+    ).toBe("empty");
   });
 });
 

@@ -188,6 +188,7 @@ function AppV3Content() {
     tagId: selectedTagId,
     tagOrigin,
     directory: selectedDirectory,
+    browseFolders: view.browseFolders,
     getTags: () => org.tags,
     getSelectedFile: () => selectionApiRef.current.get(),
     syncSelectedFile: (updater) => selectionApiRef.current.sync(updater),
@@ -1056,6 +1057,14 @@ function AppV3Content() {
                       directories={directories}
                       currentDirectory={selectedDirectory}
                       currentCollectionName={selectedCollectionName}
+                      browse={
+                        currentView === "all" || currentView === "directory"
+                          ? {
+                              on: view.browseFolders,
+                              onToggle: view.toggleBrowseFolders,
+                            }
+                          : undefined
+                      }
                       onNavigate={navigateDirectory}
                       onNavigateLibrary={showLibrary}
                       selectedFileId={selectedFile?.id ?? null}

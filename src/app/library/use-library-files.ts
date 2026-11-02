@@ -46,6 +46,8 @@ export interface LibraryFilesInput extends LibraryFilesCallbacks {
   tagId: string | null;
   tagOrigin: TagOrigin | null;
   directory: FileTableDirectory | null;
+  /** All files view: folder rows at the library root instead of the flat list. */
+  browseFolders: boolean;
 }
 
 interface FilesPage {
@@ -183,6 +185,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       tagOrigin: input.tagOrigin,
       directory: input.directory,
       libraryRoots: input.libraryRoots,
+      browseFolders: input.browseFolders,
       sort,
     });
     if (described.kind !== "list") {
@@ -224,6 +227,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
     input.tagOrigin,
     input.directory,
     input.libraryRoots,
+    input.browseFolders,
     sort,
     noteFavoritesTotal,
   ]);
@@ -281,7 +285,8 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       input.view === "favorites" ||
       input.view === "collection" ||
       input.view === "extensions" ||
-      input.view === "shelf"
+      input.view === "shelf" ||
+      (input.view === "all" && !input.browseFolders)
     ) {
       setDirectories([]);
       return;
@@ -305,7 +310,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         toast.error("Failed to load directories");
       }
     }
-  }, [input.search, input.view, input.directory, input.tagId]);
+  }, [input.search, input.view, input.directory, input.tagId, input.browseFolders]);
 
   /**
    * One batch, one request, one outcome. The batch carries an explicit target

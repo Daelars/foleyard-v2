@@ -42,6 +42,11 @@ export interface FileTableProps {
   directories: FileTableDirectory[];
   currentDirectory: FileTableDirectory | null;
   currentCollectionName?: string | null;
+  /**
+   * All files only: the folder toggle. On shows the breadcrumb and folder
+   * rows; off lists every file flat. Absent outside the All files view.
+   */
+  browse?: { on: boolean; onToggle: () => void };
   onNavigate: (dir: FileTableDirectory | null) => void;
   onNavigateLibrary?: () => void;
   selectedFileId: string | null;

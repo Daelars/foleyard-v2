@@ -4,6 +4,7 @@
 // keyboard, scroll-to-selected, load-more and desktop-drag behavior; rows,
 // breadcrumbs, empty state and menus use the variant I treatment.
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { FolderTree } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { useFileTableDesktopActions } from "@/components/FileTable/desktop-actions";
@@ -33,6 +34,7 @@ export const V3FileTable = memo(function V3FileTable({
   directories,
   currentDirectory,
   currentCollectionName,
+  browse,
   onNavigate,
   onNavigateLibrary,
   selectedFileId,
@@ -203,7 +205,7 @@ export const V3FileTable = memo(function V3FileTable({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col px-4 pb-4 md:px-5">
-      {(currentDirectory || currentCollectionName) && !searchQuery && (
+      {(browse?.on || currentDirectory || currentCollectionName) && !searchQuery && (
         <V3BreadcrumbBar
           currentDirectory={currentDirectory}
           currentCollectionName={currentCollectionName}
@@ -220,7 +222,23 @@ export const V3FileTable = memo(function V3FileTable({
             fileTableGridClass(desktopActions.desktop),
           )}
         >
-          <span />
+          {browse ? (
+            <button
+              type="button"
+              onClick={browse.onToggle}
+              aria-pressed={browse.on}
+              aria-label={browse.on ? "Show all files" : "Browse folders"}
+              title={browse.on ? "Show all files" : "Browse folders"}
+              className={cn(
+                "grid size-6 place-items-center rounded outline-none transition-colors hover:bg-white/[0.06] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]",
+                browse.on ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500",
+              )}
+            >
+              <FolderTree aria-hidden className="size-3.5" />
+            </button>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={() => onFlipSort("filename")}

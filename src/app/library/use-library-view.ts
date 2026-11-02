@@ -17,6 +17,11 @@ export interface LibraryViewState {
   selectedTagId: string | null;
   tagOrigin: TagOrigin | null;
   selectedDirectory: FileTableDirectory | null;
+  /**
+   * The All files view's folder toggle: off lists every indexed file flat,
+   * on shows the folder rows and breadcrumb at the library root.
+   */
+  browseFolders: boolean;
   searchQuery: string;
   autoTagPage: AutoTagPage;
 }
@@ -27,6 +32,7 @@ export const initialLibraryViewState: LibraryViewState = {
   selectedTagId: null,
   tagOrigin: null,
   selectedDirectory: null,
+  browseFolders: false,
   searchQuery: "",
   autoTagPage: "coverage",
 };
@@ -96,6 +102,25 @@ export function applyNavigateDirectory(
     ...clearedSelection(state),
     currentView: directory ? "directory" : "all",
     selectedDirectory: directory,
+  };
+}
+
+/**
+ * Flip the All files folder mode. Turning it off leaves any open folder and
+ * returns to the flat list; turning it on keeps the current folder.
+ */
+export function applyToggleBrowseFolders(
+  state: LibraryViewState,
+): LibraryViewState {
+  const browseFolders = !state.browseFolders;
+  return {
+    ...state,
+    browseFolders,
+    selectedDirectory: browseFolders ? state.selectedDirectory : null,
+    currentView:
+      !browseFolders && state.currentView === "directory"
+        ? "all"
+        : state.currentView,
   };
 }
 
@@ -286,6 +311,11 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     [notifyNavigated],
   );
 
+  const toggleBrowseFolders = useCallback(() => {
+    setViewState((prev) => applyToggleBrowseFolders(prev));
+    notifyNavigated();
+  }, [notifyNavigated]);
+
   /** Organization slice calls back when the selected collection is gone. */
   const clearCollectionSelection = useCallback(() => {
     setViewState((prev) => ({ ...prev, selectedCollection: null, currentView: "all" }));
@@ -310,6 +340,7 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     selectedTagId,
     tagOrigin,
     selectedDirectory,
+    browseFolders: viewState.browseFolders,
     searchQuery,
     setSearchQuery,
     debouncedSearchQuery,
@@ -325,6 +356,7 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     handleFilterTagOrigin,
     showCollection,
     navigateDirectory,
+    toggleBrowseFolders,
     clearCollectionSelection,
     restoreCollectionSelection,
     enterView,

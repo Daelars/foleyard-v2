@@ -49,6 +49,7 @@ import {
 } from "@/lib/extensions-v2/contributions";
 import type { V2ResolvedContribution } from "@yard-core";
 import { V3DesktopTitleBar } from "./components/title-bar";
+import { VariantIToaster } from "./components/toasts";
 import { V3ExtensionGrid } from "./components/extensions/extension-grid";
 import { V3FolderJanitorDialog } from "./components/ext-flows/folder-janitor";
 import { V3LibraryGathererDialog } from "./components/ext-flows/library-gatherer";
@@ -1219,87 +1220,94 @@ function AppV3Content() {
           )}
             </>
           )}
+          {/* The stage lives inside the workspace column, the way the
+              prototype's `.v6t-stage` sits inside `.fy-shell`, so it centres on
+              the column at any sidebar width without knowing it. Both pills
+              share the slot; the bulk pill replaces the card. */}
+          {selectedIds.length > 1 ? (
+            <V3SelectionBulkBar
+              count={selectedIds.length}
+              tags={org.tags}
+              soundShelfEnabled={soundShelfEnabled}
+              removeDefault={settingsScan.removeDefault}
+              asking={confirmBulkRemove}
+              onSaveAll={() => void handleBulkSaveAll()}
+              onAddToQueue={handleBulkAddToQueue}
+              onAddToShelf={() => void handleBulkAddToShelf()}
+              onTag={(tagId) => void handleBulkTag(tagId)}
+              onAskRemove={requestBulkRemove}
+              onConfirmRemove={() => void executeBulkRemove(settingsScan.removeDefault)}
+              onCancelRemove={cancelBulkRemove}
+              onClear={handleClearSelection}
+            >
+              {bulkV2Items.length > 0 ? (
+                <V3SelectionActions
+                  items={bulkV2Items}
+                  selectionCount={selectedIds.length}
+                  onInvoke={(item) => invokeV2RowCommand(item, selectedIds)}
+                />
+              ) : null}
+              {makePackV2Enabled ? (
+                <BulkIcon
+                  icon={<PackagePlus aria-hidden />}
+                  label="Make a pack"
+                  onClick={() => openPackV2("selection", selectedIds)}
+                />
+              ) : null}
+            </V3SelectionBulkBar>
+          ) : null}
+
+          <div className={selectedIds.length > 1 ? "hidden" : undefined}>
+            {/* The player slot. The bulk pill replaces the card inside this stage. */}
+            <div className="v8p-stage">
+              <V3AudioPlayer
+                ref={audioPlayerRef}
+                selectedFile={selectedFile}
+                onClose={() =>
+                  transport.closePlayer({
+                    clearSelectedFile: () => selection.setSelectedFile(null),
+                    setPlaying: transport.setIsPlayerPlaying,
+                  })
+                }
+                onPlaybackChange={transport.setIsPlayerPlaying}
+                onEnded={() =>
+                  transport.trackEnded({
+                    orderedFiles,
+                    files,
+                    focusFile: selection.focusFile,
+                  })
+                }
+                onNext={() =>
+                  transport.stepTo("next", {
+                    orderedFiles,
+                    files,
+                    focusFile: selection.focusFile,
+                  })
+                }
+                onPrev={() =>
+                  transport.stepTo("prev", {
+                    orderedFiles,
+                    files,
+                    focusFile: selection.focusFile,
+                  })
+                }
+                autoplay={transport.autoplay}
+                onToggleAutoplay={transport.setAutoplay}
+                nextTitle={nextTitle}
+                onToggleFavorite={handleToggleFavorite}
+                collections={org.collections}
+                onAddToCollection={extUi.handleAddToCollection}
+                onCreateCollection={settingsScan.openSettings}
+                tags={org.tags}
+                onToggleTag={handleToggleFileTag}
+              />
+            </div>
+          </div>
+
+          {/* The toast host shares the stage's axis: mounted in the column, it
+              spans the column, so one line sits over the pill it belongs to. */}
+          <VariantIToaster />
         </main>
-      </div>
-
-      {selectedIds.length > 1 ? (
-        <V3SelectionBulkBar
-          count={selectedIds.length}
-          tags={org.tags}
-          soundShelfEnabled={soundShelfEnabled}
-          removeDefault={settingsScan.removeDefault}
-          asking={confirmBulkRemove}
-          onSaveAll={() => void handleBulkSaveAll()}
-          onAddToQueue={handleBulkAddToQueue}
-          onAddToShelf={() => void handleBulkAddToShelf()}
-          onTag={(tagId) => void handleBulkTag(tagId)}
-          onAskRemove={requestBulkRemove}
-          onConfirmRemove={() => void executeBulkRemove(settingsScan.removeDefault)}
-          onCancelRemove={cancelBulkRemove}
-          onClear={handleClearSelection}
-        >
-          {bulkV2Items.length > 0 ? (
-            <V3SelectionActions
-              items={bulkV2Items}
-              selectionCount={selectedIds.length}
-              onInvoke={(item) => invokeV2RowCommand(item, selectedIds)}
-            />
-          ) : null}
-          {makePackV2Enabled ? (
-            <BulkIcon
-              icon={<PackagePlus aria-hidden />}
-              label="Make a pack"
-              onClick={() => openPackV2("selection", selectedIds)}
-            />
-          ) : null}
-        </V3SelectionBulkBar>
-      ) : null}
-
-      <div className={selectedIds.length > 1 ? "hidden" : undefined}>
-        {/* The player slot. The bulk pill replaces the card inside this stage. */}
-        <div className="v8p-stage">
-        <V3AudioPlayer
-          ref={audioPlayerRef}
-          selectedFile={selectedFile}
-          onClose={() =>
-            transport.closePlayer({
-              clearSelectedFile: () => selection.setSelectedFile(null),
-              setPlaying: transport.setIsPlayerPlaying,
-            })
-          }
-          onPlaybackChange={transport.setIsPlayerPlaying}
-          onEnded={() =>
-            transport.trackEnded({
-              orderedFiles,
-              files,
-              focusFile: selection.focusFile,
-            })
-          }
-          onNext={() =>
-            transport.stepTo("next", {
-              orderedFiles,
-              files,
-              focusFile: selection.focusFile,
-            })
-          }
-          onPrev={() =>
-            transport.stepTo("prev", {
-              orderedFiles,
-              files,
-              focusFile: selection.focusFile,
-            })
-          }
-          autoplay={transport.autoplay}
-          onToggleAutoplay={transport.setAutoplay}
-          nextTitle={nextTitle}
-          onToggleFavorite={handleToggleFavorite}
-          collections={org.collections}
-          onAddToCollection={extUi.handleAddToCollection}
-          onCreateCollection={settingsScan.openSettings}
-          tags={org.tags}
-          onToggleTag={handleToggleFileTag}
-        />
-        </div>
       </div>
 
       <V3CommandPalette

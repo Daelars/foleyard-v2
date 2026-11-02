@@ -6,7 +6,13 @@ vi.mock("@/lib/client-waveform", () => ({
   computeAndCachePeaks: vi.fn(async () => [0.2, 0.6, 0.9, 0.4, 0.7, 0.3]),
 }));
 
-import { V3AudioPlayer } from "./player";
+import { V3AudioPlayer, type AudioPlayerProps } from "./player";
+
+/** The player record plus the technical columns `/api/files` also returns. */
+type TestFile = NonNullable<AudioPlayerProps["selectedFile"]> & {
+  sampleRate?: number | null;
+  channels?: number | null;
+};
 
 // Area: app-v3 player adapter, V8 pill-to-deck. The deck keeps only the
 // verbs heard between sounds (loop, collection, tag, favourite, play) and
@@ -54,7 +60,7 @@ class FakeResizeObserver {
   disconnect() {}
 }
 
-const FILE = {
+const FILE: TestFile = {
   id: "f1",
   filename: "rain.wav",
   path: "C:/sounds/rain.wav",
@@ -65,6 +71,13 @@ const FILE = {
   isFavorite: false,
   tags: [{ id: "t1", name: "rain" }],
   collections: [{ id: "c1", name: "Field recordings" }],
+};
+
+/** The same sound with the technical columns `/api/files` returns. */
+const FILE_WITH_META: TestFile = {
+  ...FILE,
+  sampleRate: 48000,
+  channels: 2,
 };
 
 function baseProps() {
@@ -219,6 +232,51 @@ describe("V3AudioPlayer (V8 deck)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Expand player" }));
     expect(screen.getByRole("slider", { name: /Seek through rain.wav/ })).toBeTruthy();
+  });
+
+  it("reads the deck's meta from the real technical columns", async () => {
+    const props = baseProps();
+    props.selectedFile = FILE_WITH_META;
+    const { container } = await renderPlayer(props);
+
+    expect(screen.getByText("WAV · 48 kHz · Stereo")).toBeTruthy();
+    // The clock is the prototype's zero-padded mm:ss either side of the slash.
+    expect(container.querySelector(".v8p-clock")?.textContent).toBe("00:00/00:32");
+  });
+
+  it("omits the technical columns the scan has not read", async () => {
+    await renderPlayer();
+
+    expect(screen.getByText("WAV")).toBeTruthy();
+    expect(screen.queryByText(/kHz/)).toBeNull();
+  });
+
+  it("states the mono/stereo count from the real channels", async () => {
+    const props = baseProps();
+    props.selectedFile = { ...FILE, sampleRate: 48000, channels: 1 };
+    await renderPlayer(props);
+
+    expect(screen.getByText(/Mono$/)).toBeTruthy();
+  });
+
+  it("keeps the pill's clock in the prototype's format", async () => {
+    const props = baseProps();
+    props.selectedFile = FILE_WITH_META;
+    await renderPlayer(props);
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse player" }));
+
+    expect(screen.getByText("WAV · 00:00 / 00:32")).toBeTruthy();
+  });
+
+  it("marks a favourite as a filled star", async () => {
+    const props = baseProps();
+    props.selectedFile = { ...FILE, isFavorite: true };
+    const { container } = await renderPlayer(props);
+
+    const button = screen.getByRole("button", { name: "Unfavourite" });
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector(".v8p-star-on")).toBeTruthy();
   });
 
   it("closes the player from More", async () => {

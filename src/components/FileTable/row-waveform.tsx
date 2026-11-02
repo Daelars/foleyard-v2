@@ -11,11 +11,18 @@ export function RowWaveform({
   sourceVersion,
   active,
   sizeBytes,
+  barColor,
+  height = 34,
+  barRadius = 999,
 }: {
   fileId: string;
   sourceVersion: string;
   active: boolean;
   sizeBytes?: number | null;
+  /** Row artwork draws its bars in the tile's ink instead of white. */
+  barColor?: string;
+  height?: number;
+  barRadius?: number;
 }) {
   const [peaks, setPeaks] = useState<number[]>([]);
 
@@ -30,11 +37,11 @@ export function RowWaveform({
   return (
     <Waveform
       data={peaks}
-      height={34}
+      height={height}
       barWidth={3}
       barGap={1}
-      barRadius={999}
-      barColor={active ? "var(--accent-fill)" : "rgba(255,255,255,0.25)"}
+      barRadius={barRadius}
+      barColor={barColor ?? (active ? "var(--accent-fill)" : "rgba(255,255,255,0.25)")}
       fadeEdges={false}
       className="w-full"
       aria-hidden="true"

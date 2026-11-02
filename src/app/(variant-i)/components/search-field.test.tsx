@@ -32,8 +32,6 @@ function Harness({
         onCommit(next);
         setValue(next);
       }}
-      onOpenPalette={() => {}}
-      fileCount={0}
     />
   );
 }
@@ -71,8 +69,6 @@ describe("V3SearchField", () => {
         <V3SearchField
           value={value}
           onCommit={() => {}}
-          onOpenPalette={() => {}}
-          fileCount={0}
         />
       );
     }

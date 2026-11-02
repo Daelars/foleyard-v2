@@ -1,49 +1,56 @@
 "use client";
 
 // app-v3 adapter for FileTableFileRow: same selection/drag/toggle contract,
-// V8 row treatment (60px line, 40px deterministic artwork tile carrying the
-// real waveform, 15px title over a dim mono provenance line, a TAGS column of
-// up to two chips, a FORMAT pill, right-aligned mono length, heart and drag
-// handle). A picked row carries an accent edge; a file removed at the last
-// scan reads dim and marked.
+// V8 row treatment (58x42 deterministic artwork tile carrying the real
+// waveform in the tile's ink, 15px title over a dim mono provenance line, a
+// TAGS column of up to two chips that folds away while a file is open, a
+// FORMAT pill, right-aligned mono length, the prototype's red favourite star
+// and the desktop drag handle). A picked row carries an accent edge; a file
+// removed at the last scan reads dim and marked.
 import { memo, type CSSProperties } from "react";
-import { GripVertical, Heart, Pause, Play } from "lucide-react";
+import { GripVertical } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import { highlightMatch } from "@/components/FileTable/highlight-match";
-import { fileTableGridClass } from "@/components/FileTable/layout";
 import { RowWaveform } from "@/components/FileTable/row-waveform";
 import type {
   FileTableFileRecord,
   SelectModifiers,
 } from "@/components/FileTable/types";
 
+import { tableGridClass } from "./table-grid";
+
 /**
- * Artwork tones for the row tile, keyed by the file id: the artwork is
- * content, not chrome, so the tint never leaks into buttons or navigation.
- * A deterministic hash picks one pair per file; no image pipeline involved.
+ * Artwork tones for the row tile, matching the prototype's `artwork.tsx`: a
+ * muted ground with a light ink, picked by hashing the file's folder so every
+ * sound from one folder shares its colour. The artwork is content, not chrome,
+ * so the tint never leaks into buttons or navigation.
  */
-const ROW_TONES: ReadonlyArray<readonly [string, string]> = [
-  ["#1e3a38", "#12211f"],
-  ["#3a2a22", "#251a14"],
-  ["#282b42", "#191b2b"],
-  ["#3a3220", "#251f13"],
-  ["#2a3325", "#1b2117"],
-  ["#332639", "#211a25"],
-  ["#22303a", "#161f26"],
-  ["#3a2428", "#25171a"],
+const TONES: ReadonlyArray<readonly [bg: string, ink: string]> = [
+  ["#1e3a38", "#8fd6c9"],
+  ["#3a2a22", "#e2a882"],
+  ["#282b42", "#a9b0ef"],
+  ["#3a3220", "#dcc07a"],
+  ["#2a3325", "#a9c795"],
+  ["#332639", "#cba6d6"],
+  ["#22303a", "#9fc3d6"],
+  ["#3a2428", "#e2a1a9"],
 ];
 
-type ToneStyle = CSSProperties & { "--v8t-tone-a": string; "--v8t-tone-b": string };
+type ToneStyle = CSSProperties & {
+  "--v8t-tone": string;
+  "--v8t-tone-ink": string;
+};
 
-function rowTone(fileId: string): ToneStyle {
+function rowTone(file: FileTableFileRecord): { style: ToneStyle; ink: string } {
+  const source = file.directory ?? file.path;
   let hash = 0;
-  for (let index = 0; index < fileId.length; index += 1) {
-    hash = (hash * 31 + fileId.charCodeAt(index)) >>> 0;
+  for (let index = 0; index < source.length; index += 1) {
+    hash = (hash * 31 + source.charCodeAt(index)) >>> 0;
   }
-  const [from, to] = ROW_TONES[hash % ROW_TONES.length];
-  return { "--v8t-tone-a": from, "--v8t-tone-b": to };
+  const [bg, ink] = TONES[hash % TONES.length];
+  return { style: { "--v8t-tone": bg, "--v8t-tone-ink": ink }, ink };
 }
 
 const MINUTE = 60;
@@ -101,7 +108,6 @@ export const V3FileRow = memo(function V3FileRow({
   isMultiSelected = false,
   isSelectedFilePlaying,
   onSelect,
-  onToggleFavorite,
   searchQuery,
   showDesktopActions,
   handleDragEnd,
@@ -109,6 +115,7 @@ export const V3FileRow = memo(function V3FileRow({
   onContextMenu,
   virtualIndex,
   start,
+  compact,
 }: {
   desktop: boolean;
   file: FileTableFileRecord;
@@ -121,7 +128,6 @@ export const V3FileRow = memo(function V3FileRow({
     index: number,
     modifiers?: SelectModifiers,
   ) => void;
-  onToggleFavorite: (id: string) => Promise<void>;
   searchQuery: string;
   showDesktopActions: boolean;
   handleDragEnd: () => void;
@@ -133,9 +139,12 @@ export const V3FileRow = memo(function V3FileRow({
   onContextMenu: (event: React.MouseEvent, file: FileTableFileRecord) => void;
   virtualIndex: number;
   start: number;
+  /** A file is open in the dossier: the tags column is folded away. */
+  compact: boolean;
 }) {
   const missing = Boolean(file.removedAt);
   const playing = isSelected && isSelectedFilePlaying;
+  const tone = rowTone(file);
   const metaParts: React.ReactNode[] = [];
   if (file.directory) {
     metaParts.push(<span key="directory">{file.directory}</span>);
@@ -147,7 +156,7 @@ export const V3FileRow = memo(function V3FileRow({
 
   return (
     <div
-      className={cn("v8t-row group", fileTableGridClass(desktop))}
+      className={cn("v8t-row group", tableGridClass(desktop, compact))}
       style={{ transform: `translateY(${start}px)` }}
       tabIndex={0}
       role="row"
@@ -169,7 +178,7 @@ export const V3FileRow = memo(function V3FileRow({
       <button
         type="button"
         className="v8t-art"
-        style={rowTone(file.id)}
+        style={tone.style}
         disabled={missing}
         aria-label={playing ? `Pause ${file.filename}` : `Play ${file.filename}`}
         onClick={(event) => {
@@ -183,10 +192,10 @@ export const V3FileRow = memo(function V3FileRow({
             sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
             active={isSelected}
             sizeBytes={file.fileSize}
+            barColor={tone.ink}
+            height={26}
+            barRadius={1}
           />
-        </span>
-        <span className="v8t-art-glyph" aria-hidden>
-          {playing ? <Pause /> : <Play />}
         </span>
       </button>
       <span className="v8t-name">
@@ -204,47 +213,44 @@ export const V3FileRow = memo(function V3FileRow({
             ))}
           </span>
         ) : null}
+        {file.isFavorite ? (
+          <span className="v8t-flags" aria-hidden>
+            <span className="v8t-flag" title="Favorite">
+              ★
+            </span>
+          </span>
+        ) : null}
       </span>
-      <span className="v8t-tags hidden md:flex">
-        {file.tags.length === 0 ? (
-          <span className="v8t-untagged">untagged</span>
-        ) : (
-          <>
-            {file.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag.id}
-                className="v8t-tag"
-                data-origin={tag.origin ?? undefined}
-                title={tagTitle(tag)}
-              >
-                <span className="v8t-tag-hash" aria-hidden>
-                  #
+      {compact ? null : (
+        <span className="v8t-tags hidden md:flex">
+          {file.tags.length === 0 ? (
+            <span className="v8t-untagged">untagged</span>
+          ) : (
+            <>
+              {file.tags.slice(0, 2).map((tag) => (
+                <span
+                  key={tag.id}
+                  className="v8t-tag"
+                  data-origin={tag.origin ?? undefined}
+                  title={tagTitle(tag)}
+                >
+                  <span className="v8t-tag-hash" aria-hidden>
+                    #
+                  </span>
+                  {tag.name}
                 </span>
-                {tag.name}
-              </span>
-            ))}
-            {file.tags.length > 2 ? (
-              <span className="v8t-tag-more">+{file.tags.length - 2}</span>
-            ) : null}
-          </>
-        )}
-      </span>
+              ))}
+              {file.tags.length > 2 ? (
+                <span className="v8t-tag-more">+{file.tags.length - 2}</span>
+              ) : null}
+            </>
+          )}
+        </span>
+      )}
       <span className="v8t-format-cell">
         {file.format ? <span className="v8t-format">{file.format}</span> : null}
       </span>
       <span className="v8t-duration">{formatLength(file.duration)}</span>
-      <button
-        type="button"
-        aria-label={file.isFavorite ? `Unsave ${file.filename}` : `Save ${file.filename}`}
-        aria-pressed={file.isFavorite}
-        onClick={(event) => {
-          event.stopPropagation();
-          void onToggleFavorite(file.id);
-        }}
-        className="v8t-fav"
-      >
-        <Heart aria-hidden />
-      </button>
       {desktop ? (
         <div
           role="button"

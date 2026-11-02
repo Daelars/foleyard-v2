@@ -1,0 +1,190 @@
+/*
+ * Library header bar — the V8 prototype's `.fy-library-head`
+ * (`v3.css` 2122–2190): scope title and real count, the scoped search field,
+ * the folder-browse toggle and the 44/60 row-density switch.
+ *
+ * Values are the prototype's, not an approximation: 30px insets, a 26px
+ * title, a 280×44 search well on the panel tone, a 32px browse glyph and an
+ * 82px density well with 38×34 segments.
+ */
+
+.v8lh {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 30px 30px 18px;
+}
+
+.v8lh-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.v8lh-title h2 {
+  color: var(--fy-text-1);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.v8lh-count {
+  color: var(--fy-text-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.v8lh-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* --- Search --------------------------------------------------------------- */
+
+.v8lh-search {
+  display: flex;
+  width: 280px;
+  height: 44px;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--fy-panel);
+  color: var(--fy-text-3);
+  transition: background-color 140ms ease;
+}
+
+.v8lh-search:focus-within {
+  background: var(--fy-raised);
+}
+
+.v8lh-search > svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  stroke-width: 1.6;
+}
+
+.v8lh-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--fy-text-1);
+  font: inherit;
+  font-size: 14px;
+}
+
+.v8lh-search input::placeholder {
+  color: var(--fy-text-4);
+}
+
+.v8lh-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.v8lh-search-clear {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--fy-text-3);
+}
+
+.v8lh-search-clear:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.v8lh-search-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* --- Folder browse -------------------------------------------------------- */
+
+.v8lh-browse {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8lh-browse:hover {
+  color: var(--fy-text-1);
+}
+
+.v8lh-browse[data-on="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.v8lh-browse svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+
+/* --- Density -------------------------------------------------------------- */
+
+.v8lh-density {
+  display: flex;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--fy-panel);
+}
+
+.v8lh-density-btn {
+  min-width: 38px;
+  height: 34px;
+  border-radius: 4px;
+  color: var(--fy-text-4);
+  font-size: 12px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.v8lh-density-btn:hover {
+  color: var(--fy-text-2);
+}
+
+.v8lh-density-btn[data-active="true"] {
+  background: var(--fy-raised);
+  color: var(--fy-text-1);
+}
+
+/* --- Active-search actions (Smart Collections) ----------------------------
+ * The prototype has no saved-search affordance; when Smart Collections is
+ * enabled and a search is running, the save/update actions the old page
+ * header carried stay here rather than disappearing.
+ */
+
+.v8lh-action {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.v8lh-action:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+}

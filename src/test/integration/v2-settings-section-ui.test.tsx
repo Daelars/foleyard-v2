@@ -106,6 +106,11 @@ describe("v2 settings section UI", () => {
     expect(screen.getByText("files:write")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
+    // Approval asks first: the inline confirm stands in for the button.
+    expect(
+      calls.some((call) => call.url.endsWith("/approvals")),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm approve 1" }));
     await waitFor(() =>
       expect(
         calls.some(

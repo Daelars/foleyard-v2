@@ -260,6 +260,51 @@ function V3ExtensionDetailsDialog({
 }
 
 /**
+ * Draft, validation and write for one v2 setting row. Text and number
+ * values commit on blur/Enter; enum choices and switches write at once.
+ * Every write validates against the declaration first.
+ */
+export function useV2SettingDraft(
+  row: V2SettingRow,
+  onUpdate: (settingId: string, value: unknown) => void,
+) {
+  const { declaration } = row;
+  const current =
+    row.value !== undefined && row.value !== null
+      ? String(row.value)
+      : String(declaration.defaultValue ?? "");
+  const [draft, setDraft] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+
+  const write = (value: unknown) => {
+    const invalid = validateV2SettingValue(declaration, value);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    setError(null);
+    onUpdate(declaration.id, value);
+  };
+
+  return {
+    draft,
+    setDraft,
+    error,
+    commit: (raw: string) =>
+      write(
+        declaration.type === "number" ? Number.parseFloat(raw)
+        : declaration.type === "boolean" ? raw === "true"
+        : raw,
+      ),
+    choose: (value: string) => write(value),
+    toggle: (checked: boolean) => {
+      setError(null);
+      onUpdate(declaration.id, checked);
+    },
+  };
+}
+
+/**
  * Validated v2 setting control with the I treatment: boolean rows as
  * `SettingSwitchRow`, enum rows as `SettingRow` + `Select`, and
  * string/number/path rows as `SettingRow` + `Field` with commit on
@@ -279,26 +324,7 @@ export function V3SettingControl({
 }) {
   const { declaration } = row;
   const inputId = `v3-${extensionId}-${declaration.id}`;
-  const current =
-    row.value !== undefined && row.value !== null
-      ? String(row.value)
-      : String(declaration.defaultValue ?? "");
-  const [draft, setDraft] = useState(current);
-  const [error, setError] = useState<string | null>(null);
-
-  const commit = (raw: string) => {
-    const value =
-      declaration.type === "number" ? Number.parseFloat(raw)
-      : declaration.type === "boolean" ? raw === "true"
-      : raw;
-    const invalid = validateV2SettingValue(declaration, value);
-    if (invalid) {
-      setError(invalid);
-      return;
-    }
-    setError(null);
-    onUpdate(declaration.id, value);
-  };
+  const { draft, setDraft, error, commit, choose, toggle } = useV2SettingDraft(row, onUpdate);
 
   return (
     <SettingRow
@@ -324,25 +350,14 @@ export function V3SettingControl({
           <Switch
             label={declaration.label}
             checked={row.value === true}
-            onCheckedChange={(checked) => {
-              setError(null);
-              onUpdate(declaration.id, checked);
-            }}
+            onCheckedChange={toggle}
           />
         </div>
       ) : declaration.type === "enum" ? (
         <Select
           label={declaration.label}
           value={String(row.value ?? declaration.defaultValue ?? "")}
-          onChange={(value) => {
-            const invalid = validateV2SettingValue(declaration, value);
-            if (invalid) {
-              setError(invalid);
-              return;
-            }
-            setError(null);
-            onUpdate(declaration.id, value);
-          }}
+          onChange={choose}
           options={(declaration.options ?? []).map((option) => ({
             value: option.value,
             label: option.label,

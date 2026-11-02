@@ -1,16 +1,20 @@
 "use client";
 
-import { Button, ExtensionRow } from "@/components/variant-i";
-import { cn } from "@/lib/utils";
-import { useV2ExtensionEntries } from "@/components/extensions-v2/use-v2-extension-entries";
+import { useState } from "react";
 
-import { V3SettingControl } from "./tools-cards";
+import { ConfirmInline } from "@/components/variant-i";
+import { useV2ExtensionEntries } from "@/components/extensions-v2/use-v2-extension-entries";
+import type { V2SettingRow } from "@/components/extensions-v2/settings";
+
+import { SettingsButton, SettingsInput, SettingsSwitch } from "../settings/parts";
+import { useV2SettingDraft } from "./tools-cards";
 
 /**
- * Live v2 settings section for the Settings dialog, I treatment.
- * Wires the generic v2 entries renderer to the real routes: enable/
- * disable (PATCH), validated setting writes (PUT) and resets (POST
- * reset), and explicit permission approval (POST approvals).
+ * Live v2 settings section for the Settings dialog, V8 treatment (styled
+ * by settings/settings.css). Wires the generic v2 entries renderer to the
+ * real routes: enable/disable (PATCH), validated setting writes (PUT) and
+ * resets (POST reset), and explicit permission approval (POST approvals),
+ * which asks for an inline confirm first.
  */
 export function V3ExtensionsSection({
   onEnabledToggle,
@@ -20,81 +24,84 @@ export function V3ExtensionsSection({
 }) {
   const { entries, loading, error, toggle, updateSetting, reset, approve } =
     useV2ExtensionEntries();
+  const [approving, setApproving] = useState<string | null>(null);
 
   // Keep the current rows visible while a write-triggered refresh is in
   // flight (stale-while-revalidate); only the first load shows the loader.
   if (loading && entries.length === 0) {
-    return <p className="p-6 text-center text-xs text-zinc-500">Loading v2 extensions…</p>;
+    return <p className="v8s-empty">Loading v2 extensions…</p>;
   }
   if (error) {
     return (
-      <p role="alert" className="p-6 text-center text-xs text-accent-text">
+      <p role="alert" className="v8s-validation">
         {error}
       </p>
     );
   }
   if (entries.length === 0) {
-    return (
-      <p className="p-6 text-center text-xs text-zinc-500">
-        No v2 extensions registered.
-      </p>
-    );
+    return <p className="v8s-empty">No v2 extensions registered.</p>;
   }
   return (
-    <div className="w-full space-y-4">
+    <div className="v8s-exts">
       {entries.map((entry) => {
         const denied = entry.declaredPermissions.filter(
           (permission) => !entry.effectivePermissions.includes(permission),
         );
         return (
-          <section
-            key={entry.id}
-            aria-label={`${entry.name} settings`}
-            className="rounded-lg border border-[var(--vi-edge)] bg-black/25 p-4"
-          >
-            <ExtensionRow
-              monogram={entry.name.slice(0, 2).toUpperCase()}
-              name={entry.name}
-              version={entry.version}
-              settingsCount={entry.rows.length}
-              description={entry.description}
-              enabled={entry.enabled}
-              onToggle={(enabled) => {
-                void toggle(entry.id, enabled).then((ok) => {
-                  if (ok) onEnabledToggle?.(entry.id, enabled);
-                });
-              }}
-            />
-            <div className="mt-3 space-y-3">
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                  Permissions
-                </p>
+          <section key={entry.id} aria-label={`${entry.name} settings`} className="v8s-ext">
+            <div className="v8s-ext-row">
+              <span aria-hidden className="v8s-monogram">
+                {entry.name.slice(0, 2).toUpperCase()}
+              </span>
+              <span className="v8s-ext-text">
+                <span className="v8s-ext-name">
+                  {entry.name}
+                  <span className="mono">v{entry.version}</span>
+                  <span className="mono">{entry.rows.length} settings</span>
+                </span>
+                <span className="v8s-ext-desc">{entry.description}</span>
+              </span>
+              <SettingsSwitch
+                label={`Toggle ${entry.name}`}
+                checked={entry.enabled}
+                onCheckedChange={(enabled) => {
+                  void toggle(entry.id, enabled).then((ok) => {
+                    if (ok) onEnabledToggle?.(entry.id, enabled);
+                  });
+                }}
+              />
+            </div>
+
+            <div className="v8s-ext-sub">
+              <div className="v8s-ext-subhead">
+                <span>Permissions</span>
                 {denied.length > 0 && approve ? (
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    onClick={() => approve(entry.id, entry.declaredPermissions)}
-                  >
-                    Approve all
-                  </Button>
+                  approving === entry.id ? (
+                    <ConfirmInline
+                      verb={`Approve ${denied.length}`}
+                      destructive={false}
+                      onCancel={() => setApproving(null)}
+                      onConfirm={() => {
+                        setApproving(null);
+                        approve(entry.id, entry.declaredPermissions);
+                      }}
+                    />
+                  ) : (
+                    <SettingsButton onClick={() => setApproving(entry.id)}>Approve all</SettingsButton>
+                  )
                 ) : null}
               </div>
               {entry.declaredPermissions.length === 0 ? (
-                <p className="text-[11px] text-zinc-600">No permissions declared.</p>
+                <p className="v8s-note">No permissions declared.</p>
               ) : (
-                <div className="flex flex-wrap gap-1.5" aria-label="Permissions">
+                <div className="v8s-perms" aria-label="Permissions">
                   {entry.declaredPermissions.map((permission) => {
                     const granted = entry.effectivePermissions.includes(permission);
                     return (
                       <span
                         key={permission}
-                        className={cn(
-                          "rounded border px-1.5 py-0.5 font-mono text-[10.5px]",
-                          granted
-                            ? "border-emerald-300/25 bg-emerald-300/[0.06] text-emerald-200"
-                            : "border-[color-mix(in_oklab,var(--accent-fill)_45%,transparent)] bg-[color-mix(in_oklab,var(--accent-fill)_8%,transparent)] text-accent-text",
-                        )}
+                        className="v8s-perm"
+                        data-granted={granted}
                         title={
                           granted
                             ? `Permission "${permission}" is granted; the host authorizes each operation.`
@@ -108,36 +115,30 @@ export function V3ExtensionsSection({
                 </div>
               )}
               {denied.length > 0 ? (
-                <p className="text-[11px] text-zinc-500">
+                <p className="v8s-note">
                   {denied.length} declared permission(s) not granted — affected
                   commands show why they are unavailable instead of failing.
                 </p>
               ) : null}
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-zinc-500">
-                  Settings
-                </p>
-                <Button
+            </div>
+
+            <div className="v8s-ext-sub" aria-disabled={!entry.enabled}>
+              <div className="v8s-ext-subhead">
+                <span>Settings</span>
+                <SettingsButton
                   tone="ghost"
-                  size="sm"
                   onClick={() => void reset(entry.id)}
                   title="Reset all settings to declared defaults"
                 >
                   Reset
-                </Button>
+                </SettingsButton>
               </div>
               {entry.rows.length === 0 ? (
-                <p className="text-xs text-zinc-600">No settings declared.</p>
+                <p className="v8s-note">No settings declared.</p>
               ) : (
-                <div
-                  className={cn(
-                    "space-y-2",
-                    !entry.enabled && "pointer-events-none opacity-50",
-                  )}
-                  aria-disabled={!entry.enabled}
-                >
+                <div className="v8s-rows">
                   {entry.rows.map((row) => (
-                    <V3SettingControl
+                    <SettingControlRow
                       key={row.declaration.id}
                       extensionId={entry.id}
                       row={row}
@@ -153,6 +154,75 @@ export function V3ExtensionsSection({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+/** One declared setting as a hairline row: label left, control right. */
+function SettingControlRow({
+  extensionId,
+  row,
+  disabled,
+  onUpdate,
+}: {
+  extensionId: string;
+  row: V2SettingRow;
+  disabled: boolean;
+  onUpdate: (settingId: string, value: unknown) => void;
+}) {
+  const { declaration } = row;
+  const inputId = `v3-${extensionId}-${declaration.id}`;
+  const { draft, setDraft, error, commit, choose, toggle } = useV2SettingDraft(row, onUpdate);
+
+  return (
+    <div className="v8s-row">
+      <span className="v8s-row-text">
+        <span className="v8s-row-label">{declaration.label}</span>
+        {declaration.description ? (
+          <span className="v8s-row-desc">{declaration.description}</span>
+        ) : null}
+        <span className="v8s-row-default">Default: {String(declaration.defaultValue ?? "—")}</span>
+        {error ? (
+          <span role="alert" className="v8s-row-error">
+            {error}
+          </span>
+        ) : null}
+      </span>
+      {declaration.type === "boolean" ? (
+        <SettingsSwitch label={declaration.label} checked={row.value === true} onCheckedChange={toggle} />
+      ) : declaration.type === "enum" ? (
+        <select
+          id={inputId}
+          aria-label={declaration.label}
+          className="v8s-select"
+          disabled={disabled}
+          value={String(row.value ?? declaration.defaultValue ?? "")}
+          onChange={(event) => choose(event.target.value)}
+        >
+          {(declaration.options ?? []).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <SettingsInput
+          id={inputId}
+          aria-label={declaration.label}
+          className="mono"
+          disabled={disabled}
+          type={declaration.type === "number" ? "number" : "text"}
+          value={draft}
+          aria-invalid={error !== null}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              commit((event.target as HTMLInputElement).value);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

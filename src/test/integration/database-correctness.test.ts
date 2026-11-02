@@ -836,6 +836,15 @@ describe("database correctness", () => {
       aliases: ["storm", "thunder"],
     });
 
+    // A rename of a tag that is no longer there reads as missing, not failed.
+    const missing = await callRoute<{ error: string }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: "not-a-tag", name: "Nope" },
+    });
+    expect(missing.status).toBe(404);
+    expect(missing.body.error).toMatch(/does not exist/i);
+
     // A tag cannot be merged into itself.
     const self = await callRoute<{ error: string }>(patchTag, {
       method: "PATCH",

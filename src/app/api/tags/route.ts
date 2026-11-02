@@ -102,7 +102,14 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (typeof name === 'string' && name.trim()) {
-      renameTagPreservingAlias(tagId, name.trim());
+      try {
+        renameTagPreservingAlias(tagId, name.trim());
+      } catch (error) {
+        if (error instanceof Error && /does not exist/.test(error.message)) {
+          throw new ApiError(error.message, 404);
+        }
+        throw error;
+      }
       return NextResponse.json({ success: true });
     }
 

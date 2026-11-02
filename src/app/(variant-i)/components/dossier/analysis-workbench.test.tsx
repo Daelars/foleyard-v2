@@ -12,9 +12,6 @@ vi.mock("@/lib/dossier/client", () => ({
   updateFileRegionRequest: vi.fn(),
   deleteFileRegionRequest: vi.fn(),
 }));
-vi.mock("@/components/ui/waveform", () => ({
-  Waveform: () => <div data-testid="waveform" />,
-}));
 
 import { fetchFileAnalysis } from "@/lib/dossier/client";
 
@@ -44,6 +41,7 @@ function workbench(overrides: Partial<DossierWorkbench> = {}): DossierWorkbench 
     fileId: "f1",
     duration: 2,
     selection: { startSeconds: 0, endSeconds: 2 },
+    setSelection: vi.fn(),
     activeRegionId: null,
     analysis,
     analysisStatus: "ready",
@@ -93,9 +91,9 @@ describe("dossier levels", () => {
     expect(screen.getByText("0:00.0")).toBeTruthy();
     expect(screen.getByText("0:02.0")).toBeTruthy();
     expect(screen.getByText("2.0s")).toBeTruthy();
-    expect(screen.getByText("-20.0 dB")).toBeTruthy();
-    expect(screen.getByText("-20.1 dB")).toBeTruthy();
-    expect(screen.getByText("-2.5 dB")).toBeTruthy();
+    expect(screen.getByText("−20.0 dB")).toBeTruthy();
+    expect(screen.getByText("−20.1 dB")).toBeTruthy();
+    expect(screen.getByText("−2.5 dB")).toBeTruthy();
     expect(screen.queryByText("Measuring levels…")).toBeNull();
   });
 
@@ -113,8 +111,8 @@ describe("dossier levels", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "gain applied" })).toBeTruthy();
-    expect(screen.getByText("-22.5 dB")).toBeTruthy();
-    expect(screen.getByText("-22.6 dB")).toBeTruthy();
+    expect(screen.getByText("−22.5 dB")).toBeTruthy();
+    expect(screen.getByText("−22.6 dB")).toBeTruthy();
   });
 
   it("shows pending and failed measurement states without inventing levels", () => {
@@ -168,7 +166,7 @@ describe("dossier levels", () => {
     ).toBe(true);
   });
 
-  it("toggles loop and the diff strip", () => {
+  it("toggles loop and enables the diff once a match exists", () => {
     const toggleLoop = vi.fn();
     const toggleDiff = vi.fn();
     const { rerender } = render(
@@ -194,14 +192,17 @@ describe("dossier levels", () => {
         })}
       />,
     );
-    expect(screen.getAllByTestId("waveform")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "diff" }).hasAttribute("disabled"),
+    ).toBe(false);
   });
 });
 
 describe("dossier saved regions", () => {
-  it("explains the empty list", () => {
-    render(<V3DossierRegions workbench={workbench()} />);
-    expect(screen.getByText("No saved regions yet")).toBeTruthy();
+  it("renders nothing until a region is saved", () => {
+    const { container } = render(<V3DossierRegions workbench={workbench()} />);
+    expect(container.querySelector(".ds-regionbar")).toBeNull();
+    expect(screen.queryByText("No saved regions yet")).toBeNull();
   });
 
   it("applies and removes a saved region", () => {
@@ -227,7 +228,7 @@ describe("dossier saved regions", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Attack/ }));
+    fireEvent.click(screen.getByRole("button", { name: /0:00.3/ }));
     expect(selectRegion).toHaveBeenCalledWith(region);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove region 1" }));
@@ -261,26 +262,30 @@ describe("dossier blind comparison", () => {
 
   it("hides the candidate name until a pick and reveals it afterwards", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
-    const onOpenFile = vi.fn();
+    const onAudition = vi.fn();
     render(
       <V3DossierBlind
         fileId="f1"
         filename="rain-hit.wav"
         analysis={analysis}
         candidate={candidate}
-        onOpenFile={onOpenFile}
+        workbench={workbench({
+          currentPeaks: [0.2, 0.4],
+          candidatePeaks: [0.5, 0.7],
+        })}
+        onAudition={onAudition}
       />,
     );
 
     expect(screen.queryByText("thunder-close.wav")).toBeNull();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("f2"));
 
+    fireEvent.click(screen.getByRole("button", { name: "Hear 2" }));
+    expect(onAudition).toHaveBeenCalledWith("f2");
+
     fireEvent.click(screen.getByRole("button", { name: "Pick 2" }));
     expect(screen.getByText("thunder-close.wav")).toBeTruthy();
-    expect(screen.getByText(/You picked slot 2/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /Open thunder-close/ }));
-    expect(onOpenFile).toHaveBeenCalledWith("f2");
+    expect(screen.getByText("0.92")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Compare again" }));
     expect(screen.queryByText("thunder-close.wav")).toBeNull();
@@ -293,7 +298,8 @@ describe("dossier blind comparison", () => {
         filename="rain-hit.wav"
         analysis={analysis}
         candidate={null}
-        onOpenFile={vi.fn()}
+        workbench={workbench()}
+        onAudition={vi.fn()}
       />,
     );
     expect(container.querySelector(".ds-blind")).toBeNull();

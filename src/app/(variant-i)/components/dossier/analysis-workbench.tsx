@@ -1,7 +1,7 @@
 "use client";
 
 // The Dossier workbench panels: measured levels with the in/out range, the
-// saved-region list and the blind A/B comparison.
+// saved-region bar and the blind A/B comparison.
 //
 // This is presentation over `useDossierWorkbench`. Every number comes from
 // `/api/analysis` or a saved row; missing measurements render an honest
@@ -10,31 +10,15 @@
 // the loop flag is audition-local, matching `docs/dossier.md`.
 
 import type { ReactNode } from "react";
-import { AlertCircle, Check, Layers, Plus, Repeat, RotateCcw, X } from "lucide-react";
+import { AlertCircle, Check, Layers, Play, Plus, Repeat, RotateCcw, X } from "lucide-react";
 
 import { useFileAnalysis } from "@/app/library/use-file-analysis";
 import { useBlindCompare } from "@/app/library/use-blind-compare";
-import { Waveform } from "@/components/ui/waveform";
 import type { FileAnalysis } from "@yard-core";
 
+import { BarsWave, clock, formatDb } from "./parts";
 import type { SimilarMatch } from "./similar";
 import type { DossierWorkbench } from "./use-dossier-workbench";
-
-function clock(seconds: number, tenths = false): string {
-  const total = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const mins = Math.floor(total / 60);
-  const secs = total - mins * 60;
-  return tenths
-    ? `${mins}:${secs.toFixed(1).padStart(4, "0")}`
-    : `${mins}:${Math.round(secs).toFixed(0).padStart(2, "0")}`;
-}
-
-function formatDb(value: number | null | undefined): string {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
-  const rounded = Math.round(value * 10) / 10;
-  const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
-  return `${sign}${Math.abs(rounded).toFixed(1)}`;
-}
 
 function levelValue(
   value: number | null | undefined,
@@ -103,8 +87,6 @@ export function V3DossierLevels({ workbench }: { workbench: DossierWorkbench }) 
     diff,
     toggleDiff,
     candidate,
-    currentPeaks,
-    candidatePeaks,
     resetSelection,
   } = workbench;
 
@@ -121,7 +103,7 @@ export function V3DossierLevels({ workbench }: { workbench: DossierWorkbench }) 
 
   return (
     <div className="ds-work">
-      <div className="ds-grid" aria-label="File levels">
+      <div className="ds-grid" aria-label="File levels" aria-busy={pending || undefined}>
         <Cell label="in" value={clock(selection.startSeconds, true)} />
         <Cell label="out" value={clock(selection.endSeconds, true)} />
         <Cell label="length" value={`${length.toFixed(1)}s`} />
@@ -141,28 +123,19 @@ export function V3DossierLevels({ workbench }: { workbench: DossierWorkbench }) 
               : "—"
           }
         />
-        <Cell
-          label="gain"
-          value={
-            canPreviewGain ? `${formatDb(gain.gainDb)} dB` : "—"
-          }
-        />
+        <Cell label="gain" value={canPreviewGain ? `${formatDb(gain.gainDb)} dB` : "—"} />
       </div>
 
       {pending ? (
-        <p className="ds-status" role="status">
+        <span className="sr-only" role="status">
           Measuring levels…
-        </p>
+        </span>
       ) : null}
       {failed ? (
         <p className="ds-status" data-tone="error" role="alert">
           <AlertCircle aria-hidden />
           {analysisError ?? "Levels unavailable."}
-          <button
-            type="button"
-            className="ds-status-action"
-            onClick={requestAnalysis}
-          >
+          <button type="button" className="ds-status-action" onClick={requestAnalysis}>
             Analyse
           </button>
         </p>
@@ -235,35 +208,6 @@ export function V3DossierLevels({ workbench }: { workbench: DossierWorkbench }) 
           {regionError}
         </p>
       ) : null}
-
-      {diff && candidate ? (
-        <div className="ds-diffwave">
-          <span className="ds-diffwave-label mono">this</span>
-          <Waveform
-            data={currentPeaks}
-            height={26}
-            barWidth={2}
-            barGap={1}
-            barRadius={1}
-            barColor="rgba(255,255,255,0.62)"
-            fadeEdges={false}
-            aria-hidden="true"
-          />
-          <span className="ds-diffwave-label mono" title={candidate.filename}>
-            match
-          </span>
-          <Waveform
-            data={candidatePeaks}
-            height={26}
-            barWidth={2}
-            barGap={1}
-            barRadius={1}
-            barColor="rgba(255,143,112,0.62)"
-            fadeEdges={false}
-            aria-hidden="true"
-          />
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -271,7 +215,6 @@ export function V3DossierLevels({ workbench }: { workbench: DossierWorkbench }) 
 export function V3DossierRegions({ workbench }: { workbench: DossierWorkbench }) {
   const {
     regions,
-    regionsLoading,
     regionsError,
     refreshRegions,
     selectRegion,
@@ -280,71 +223,50 @@ export function V3DossierRegions({ workbench }: { workbench: DossierWorkbench })
     removingRegionId,
   } = workbench;
 
+  if (regionsError) {
+    return (
+      <p className="ds-status" data-tone="error" role="alert">
+        <AlertCircle aria-hidden />
+        {regionsError}
+        <button type="button" className="ds-status-action" onClick={refreshRegions}>
+          Retry
+        </button>
+      </p>
+    );
+  }
+
+  if (regions.length === 0) return null;
+
   return (
-    <section className="ds-sec" aria-label="Saved regions">
-      <h2>
-        Regions <span className="mono">{regions.length}</span>
-      </h2>
-
-      {regionsLoading ? (
-        <p className="ds-status" role="status">
-          Loading regions…
-        </p>
-      ) : null}
-      {regionsError ? (
-        <p className="ds-status" data-tone="error" role="alert">
-          <AlertCircle aria-hidden />
-          {regionsError}
-          <button type="button" className="ds-status-action" onClick={refreshRegions}>
-            Retry
+    <div className="ds-regionbar">
+      {regions.map((region, index) => (
+        <span
+          key={region.id}
+          className="ds-region"
+          data-active={region.id === activeRegionId}
+        >
+          <button
+            type="button"
+            className="mono"
+            onClick={() => selectRegion(region)}
+            title={`Use ${region.label}`}
+          >
+            {index + 1} · {clock(region.startSeconds, true)}–
+            {clock(region.endSeconds, true)}
           </button>
-        </p>
-      ) : null}
-
-      {!regionsLoading && !regionsError && regions.length === 0 ? (
-        <p className="ds-empty">No saved regions yet</p>
-      ) : null}
-
-      {regions.length > 0 ? (
-        <ul className="ds-regionbar">
-          {regions.map((region, index) => (
-            <li key={region.id}>
-              <span
-                className="ds-region"
-                data-active={region.id === activeRegionId}
-              >
-                <button
-                  type="button"
-                  className="ds-region-apply mono"
-                  onClick={() => selectRegion(region)}
-                  title={`Use ${region.label}`}
-                >
-                  <span className="ds-region-name">{region.label}</span>
-                  <span className="ds-region-time">
-                    {clock(region.startSeconds, true)}–
-                    {clock(region.endSeconds, true)}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="ds-region-x"
-                  aria-label={`Remove region ${index + 1}`}
-                  title={`Remove ${region.label}`}
-                  disabled={removingRegionId === region.id}
-                  onClick={() => void removeRegion(region.id)}
-                >
-                  {removingRegionId === region.id ? (
-                    <span aria-hidden>…</span>
-                  ) : (
-                    <X aria-hidden />
-                  )}
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
+          <button
+            type="button"
+            className="ds-region-x"
+            aria-label={`Remove region ${index + 1}`}
+            title={`Remove ${region.label}`}
+            disabled={removingRegionId === region.id}
+            onClick={() => void removeRegion(region.id)}
+          >
+            <X aria-hidden />
+          </button>
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -353,13 +275,16 @@ export function V3DossierBlind({
   filename,
   analysis,
   candidate,
-  onOpenFile,
+  workbench,
+  onAudition,
 }: {
   fileId: string;
   filename: string;
   analysis: FileAnalysis | null;
   candidate: SimilarMatch | null;
-  onOpenFile: (fileId: string) => void;
+  workbench: DossierWorkbench;
+  /** Audition one side of the pair through the shared player. */
+  onAudition: (fileId: string) => void;
 }) {
   const match = useFileAnalysis(candidate?.fileId ?? null);
   const blind = useBlindCompare(
@@ -378,108 +303,73 @@ export function V3DossierBlind({
   if (!candidate) return null;
 
   const slots = [
-    { number: 1 as const, slot: "x" as const, value: blind.x },
-    { number: 2 as const, slot: "y" as const, value: blind.y },
+    { number: 1 as const, value: blind.x },
+    { number: 2 as const, value: blind.y },
   ];
-  const picked = blind.pickResult;
-  const pickedThisFile = picked?.pickedWasA ?? false;
-  const measuringMatch =
-    match.status === "idle" ||
-    match.status === "loading" ||
-    match.status === "pending";
+  const peaksFor = (id: string) =>
+    id === fileId ? workbench.currentPeaks : workbench.candidatePeaks;
 
   return (
-    <section className="ds-sec ds-blind" data-revealed={blind.revealed}>
-      <h2>
-        Blind A/B <span className="mono">{Math.round(candidate.score * 100)}%</span>
-      </h2>
-
+    <div className="ds-blind" data-revealed={blind.revealed}>
       <div className="ds-blind-slots">
-        {slots.map(({ number, slot, value }) => (
+        {slots.map(({ number, value }) => (
           <div className="ds-blind-slot" key={number}>
+            <button
+              type="button"
+              className="ds-blind-hear"
+              onClick={() => value && onAudition(value.fileId)}
+              aria-label={`Hear ${number}`}
+              title={`Hear ${number}`}
+            >
+              <Play aria-hidden />
+            </button>
             <span className="ds-blind-num mono">{number}</span>
             <span className="ds-blind-figure">
-              <span className="ds-blind-gain mono">
-                {value?.matched ? `${formatDb(value.gainDb)} dB` : "unity"}
+              <span className="ds-blind-wave">
+                <BarsWave
+                  peaks={value ? peaksFor(value.fileId) : []}
+                  bars={40}
+                />
               </span>
               {blind.revealed ? (
-                <span
-                  className="ds-blind-name"
-                  title={value?.filename ?? undefined}
-                >
-                  {value?.fileId === fileId ? "this file" : value?.filename ?? "—"}
+                <span className="ds-blind-name" title={value?.filename ?? undefined}>
+                  {value?.fileId === fileId
+                    ? "this file"
+                    : value?.filename ?? "—"}
                 </span>
               ) : null}
             </span>
-            {!blind.revealed ? (
-              <button
-                type="button"
-                className="ds-blind-pick"
-                aria-label={`Pick ${number}`}
-                onClick={() => blind.pick(slot)}
-              >
-                pick {number}
-              </button>
-            ) : null}
           </div>
         ))}
       </div>
 
-      {measuringMatch ? (
-        <p className="ds-status" role="status">
-          Measuring the match…
-        </p>
-      ) : null}
-      {match.status === "failed" ? (
-        <p className="ds-status" data-tone="error" role="alert">
-          <AlertCircle aria-hidden />
-          {match.error ?? "The match could not be measured."}
+      {blind.revealed ? (
+        <div className="ds-blind-result">
+          <span className="ds-blind-score mono">{candidate.score.toFixed(2)}</span>
+          <span className="ds-blind-word">similarity</span>
           <button
             type="button"
-            className="ds-status-action"
-            onClick={match.analyze}
+            className="ds-blind-again"
+            onClick={blind.reset}
+            aria-label="Compare again"
+            title="Compare again"
           >
-            Analyse
+            <RotateCcw aria-hidden />
           </button>
-        </p>
-      ) : null}
-
-      {blind.revealed ? (
-        <>
-          <div className="ds-blind-result">
-            <span className="ds-blind-score mono">
-              {Math.round(candidate.score * 100)}%
-            </span>
-            <span className="ds-blind-word">similarity</span>
-            <button
-              type="button"
-              className="ds-blind-again"
-              onClick={blind.reset}
-              aria-label="Compare again"
-              title="Compare again"
-            >
-              <RotateCcw aria-hidden />
-            </button>
-          </div>
-          <p className="ds-blind-reveal">
-            You picked slot {picked?.pickedSlot === "x" ? 1 : 2} —{" "}
-            {pickedThisFile ? "this file" : candidate.filename}
-          </p>
-          {!pickedThisFile ? (
-            <button
-              type="button"
-              className="ds-blind-open"
-              onClick={() => onOpenFile(candidate.fileId)}
-            >
-              Open {candidate.filename}
-            </button>
-          ) : null}
-        </>
+        </div>
       ) : (
-        <p className="ds-blind-note">
-          Two levels, matched in loudness. Which one is closer?
-        </p>
+        <div className="ds-blind-ask">
+          <span>Which is closer?</span>
+          <span className="ds-blind-ask-buttons">
+            <button type="button" onClick={() => blind.pick("x")} aria-label="Pick 1">
+              1
+            </button>
+            <button type="button" onClick={() => blind.pick("y")} aria-label="Pick 2">
+              2
+            </button>
+          </span>
+        </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -1176,15 +1176,10 @@ function AppV3Content() {
                         audioPlayerRef.current?.togglePlayback()
                       }
                       onClose={() => selection.setSelectedFile(null)}
-                      onToggleFavorite={handleToggleFavorite}
                       onToggleTag={handleToggleFileTag}
                       onOpenFile={handleOpenDossierFile}
-                      onRemoveFile={handleRemoveFileFromLibrary}
-                      v2Items={resolveV2FileItems(selectedFile.id)}
-                      onV2Command={(item) =>
-                        handleV2RowCommand(item, selectedFile)
-                      }
                       similarEnabled={autoTagEnabled}
+                      workbench={dossierWorkbench}
                       slots={{
                         levels: (
                           <V3DossierLevels workbench={dossierWorkbench} />
@@ -1198,7 +1193,14 @@ function AppV3Content() {
                             filename={selectedFile.filename}
                             analysis={dossierWorkbench.analysis}
                             candidate={dossierWorkbench.candidate}
-                            onOpenFile={handleOpenDossierFile}
+                            workbench={dossierWorkbench}
+                            onAudition={(fileId) => {
+                              if (fileId === selectedFile.id) {
+                                audioPlayerRef.current?.togglePlayback();
+                                return;
+                              }
+                              void handleOpenDossierFile(fileId);
+                            }}
                           />
                         ) : null,
                       }}

@@ -40,6 +40,8 @@ export type DossierWorkbench = {
   /** Decoded duration when measured, otherwise the indexed duration. */
   duration: number;
   selection: { startSeconds: number; endSeconds: number };
+  /** Set the range from the sleeve's in/out handles. */
+  setSelection: (next: { startSeconds: number; endSeconds: number }) => void;
   activeRegionId: string | null;
 
   analysis: FileAnalysis | null;
@@ -113,14 +115,14 @@ type SimilarInternal = {
 };
 
 /** Lazily read peaks for a file whose row is not loaded (the A/B match). */
-function useDossierPeaks(fileId: string | null, enabled: boolean): number[] {
+export function useFilePeaks(fileId: string | null): number[] {
   const [state, setState] = useState<{ fileId: string | null; peaks: number[] }>({
     fileId: null,
     peaks: [],
   });
 
   useEffect(() => {
-    if (!fileId || !enabled) return;
+    if (!fileId) return;
     const controller = new AbortController();
     // The Dossier does not have the match's size/mtime, so it uses its own
     // cache version; the server waveform route still produces the real peaks.
@@ -136,7 +138,7 @@ function useDossierPeaks(fileId: string | null, enabled: boolean): number[] {
     return () => {
       controller.abort();
     };
-  }, [enabled, fileId]);
+  }, [fileId]);
 
   return state.fileId === fileId ? state.peaks : [];
 }
@@ -155,7 +157,7 @@ export function useDossierWorkbench(
 
   const analysis = useFileAnalysis(fileId);
   const regionStore = useFileRegions(fileId);
-  const [selection, setSelection] = useState<SelectionState>({
+  const [selectionState, setSelectionState] = useState<SelectionState>({
     fileId: null,
     startSeconds: null,
     endSeconds: null,
@@ -169,8 +171,8 @@ export function useDossierWorkbench(
 
   // Adjust-on-file-change instead of effects: the first frame after another
   // row is selected must not show the previous file's range or toggles.
-  if (selection.fileId !== fileId) {
-    setSelection({ fileId, ...WHOLE_FILE });
+  if (selectionState.fileId !== fileId) {
+    setSelectionState({ fileId, ...WHOLE_FILE });
   }
   if (local.fileId !== fileId) {
     setLocal({ fileId, ...LOCAL_RESET });
@@ -198,8 +200,8 @@ export function useDossierWorkbench(
 
   const duration =
     analysis.analysis?.durationSeconds ?? file?.duration ?? 0;
-  const startSeconds = selection.startSeconds ?? 0;
-  const endSeconds = selection.endSeconds ?? duration;
+  const startSeconds = selectionState.startSeconds ?? 0;
+  const endSeconds = selectionState.endSeconds ?? duration;
 
   // A pending similarity pass is derived, not set in an effect, so the first
   // frame after a new file already reads "loading" instead of the old match.
@@ -210,8 +212,8 @@ export function useDossierWorkbench(
         ? similarInternal.state
         : { status: "loading" };
   const candidate = similar.status === "ready" ? similar.matches[0] ?? null : null;
-  const currentPeaks = useDossierPeaks(fileId, local.diff);
-  const candidatePeaks = useDossierPeaks(candidate?.fileId ?? null, local.diff);
+  const currentPeaks = useFilePeaks(fileId);
+  const candidatePeaks = useFilePeaks(candidate?.fileId ?? null);
 
   const activeRegion = regionStore.regions.find(
     (region) =>
@@ -222,12 +224,28 @@ export function useDossierWorkbench(
   const gain = loudnessMatchGainDb(analysis.analysis);
 
   const resetSelection = useCallback(() => {
-    setSelection({ fileId, ...WHOLE_FILE });
+    setSelectionState({ fileId, ...WHOLE_FILE });
   }, [fileId]);
+
+  const setSelection = useCallback(
+    (next: { startSeconds: number; endSeconds: number }) => {
+      if (!(duration > 0)) return;
+      const start = Math.max(
+        0,
+        Math.min(next.startSeconds, next.endSeconds - 0.1, duration - 0.1),
+      );
+      const end = Math.max(
+        start + 0.1,
+        Math.min(next.endSeconds, duration),
+      );
+      setSelectionState({ fileId, startSeconds: start, endSeconds: end });
+    },
+    [duration, fileId],
+  );
 
   const selectRegion = useCallback(
     (region: FileRegion) => {
-      setSelection({
+      setSelectionState({
         fileId: region.fileId,
         startSeconds: region.startSeconds,
         endSeconds: region.endSeconds,
@@ -293,6 +311,7 @@ export function useDossierWorkbench(
     fileId,
     duration,
     selection: { startSeconds, endSeconds },
+    setSelection,
     activeRegionId: activeRegion?.id ?? null,
 
     analysis: analysis.analysis,

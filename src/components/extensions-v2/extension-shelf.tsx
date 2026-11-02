@@ -1,14 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  ArrowDownToLine,
+  Bookmark,
   Check,
   Copy,
+  Eraser,
+  FolderInput,
   FolderOpen,
+  Package,
   Play,
   Plus,
   RotateCcw,
+  Shapes,
+  Sparkles,
   Square,
+  Tags,
   Trash2,
   Undo2,
   X,
@@ -21,7 +29,6 @@ import type {
   V2ResolvedShelfVerb,
   V2ShelfItem,
   V2ShelfRowVerb,
-  V2ShelfTone,
   V2ShelfVerbIcon,
 } from "@yard-core";
 
@@ -34,20 +41,25 @@ import {
 } from "@/lib/extensions-v2/shelves";
 import { cn } from "@/lib/utils";
 
+import "./extension-shelf.css";
+
 /**
  * V8 extension shelf (Application context).
  *
- * One self-contained renderer for the shelf contract: a header badge
- * (running pip, else count), rows capped at the contribution's
- * `visibleRows`, click-to-expand detail lines, declared hover verbs, an
- * inline-confirmed destructive verb via the shared `ConfirmInline`, and
- * an optional tail verb. Data comes from the list command; verbs execute
- * as commands. Nothing in this component is extension-specific, so the
- * V8 sidebar can mount it for any tool that contributes a shelf.
+ * One self-contained renderer for the shelf contract, in V8's shelf grammar
+ * (`sidebar-v7` bet C + `v8.css`): a 32px head that counts only while
+ * collapsed, 36px rows with an 18px glyph tile, the label with an ellipsis,
+ * a status word (or a mono value such as a duration) in the right slot, hover
+ * verbs that take that slot, and a click that opens the row in place into
+ * 24px detail lines. "Show N more" caps the rows at the contribution's
+ * `visibleRows`; the optional tail verb sits under them. A destructive verb
+ * turns the right slot into its inline confirm (verb, ✓, ✗) instead of
+ * opening anything. Data comes from the list command; verbs execute as
+ * commands.
  *
- * `ExtensionShelf` resolves the shelf from the catalog and owns the
- * fetch loop. `ExtensionShelfView` is the same UI with state injected,
- * which is what the sidebar and the test harness use.
+ * `ExtensionShelf` resolves the shelf from the catalog and owns the fetch
+ * loop. `ExtensionShelfView` is the same UI with state injected, which is
+ * what the V8 sidebar and the test harness use.
  */
 
 const VERB_ICONS: Record<V2ShelfVerbIcon, LucideIcon> = {
@@ -64,12 +76,19 @@ const VERB_ICONS: Record<V2ShelfVerbIcon, LucideIcon> = {
   retry: RotateCcw,
 };
 
-const TONE_CLASS: Record<V2ShelfTone, string> = {
-  info: "text-[var(--fy-accent)]",
-  warn: "text-[var(--fy-warn)]",
-  danger: "text-[var(--fy-danger)]",
-  success: "text-[var(--fy-success)]",
-  muted: "text-[var(--fy-text-3)]",
+/**
+ * The catalog glyph each bundled tool draws in the row's 18px tile, matching
+ * the sidebar's own extension rows. The shelf contract carries no per-row
+ * artwork, so a shelf's rows all wear its tool's glyph.
+ */
+const EXTENSION_GLYPHS: Record<string, LucideIcon> = {
+  "auto-tag-v2": Tags,
+  "sound-shelf-v2": Bookmark,
+  "make-pack-v2": Package,
+  "smart-collections-v2": Sparkles,
+  "folder-janitor-v2": Eraser,
+  "library-gatherer-v2": FolderInput,
+  "drop-rules-v2": ArrowDownToLine,
 };
 
 function verbIcon(
@@ -80,50 +99,12 @@ function verbIcon(
   return destructive ? Trash2 : Check;
 }
 
-const ACTION_CLASS =
-  "grid size-6 shrink-0 place-items-center rounded text-[var(--fy-text-3)] outline-none transition-colors hover:bg-white/[0.09] hover:text-[var(--fy-text-1)] focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)] [&_svg]:size-[13px] [&_svg]:stroke-[1.7]";
-
-function VerbButton({
-  label,
-  icon: Icon,
-  destructive,
-  itemLabel,
-  onClick,
-}: {
-  label: string;
-  icon: LucideIcon;
-  destructive: boolean;
-  itemLabel: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`${label} ${itemLabel}`}
-      title={label}
-      onClick={onClick}
-      className={cn(
-        ACTION_CLASS,
-        destructive &&
-          "hover:bg-[color-mix(in_oklab,var(--fy-danger)_14%,transparent)] hover:text-[var(--fy-danger)]",
-      )}
-    >
-      <Icon aria-hidden />
-    </button>
-  );
-}
-
 function ShelfLine({ item }: { item: NonNullable<V2ShelfItem["lines"]>[number] }) {
   return (
-    <li className="flex min-w-0 items-baseline gap-2 py-0.5 text-xs">
-      <span className="shrink-0 text-[var(--fy-text-3)]">{item.label}</span>
+    <li className="v8sh-prop" data-tone={item.tone}>
+      <span className="v8sh-prop-name">{item.label}</span>
       {item.value ? (
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-right font-mono text-[11px] text-[var(--fy-text-2)]",
-            item.tone ? TONE_CLASS[item.tone] : null,
-          )}
-        >
+        <span className="v8sh-prop-value" data-tone={item.tone}>
           {item.value}
         </span>
       ) : null}
@@ -134,15 +115,18 @@ function ShelfLine({ item }: { item: NonNullable<V2ShelfItem["lines"]>[number] }
 function ShelfRow({
   shelf,
   item,
+  glyph,
   onInvoke,
 }: {
   shelf: V2ResolvedShelf;
   item: V2ShelfItem;
+  glyph: ReactNode;
   onInvoke: (verb: V2ShelfRowVerb) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<V2ShelfRowVerb | null>(null);
   const lines = item.lines ?? [];
+  const verbs = item.verbs ?? [];
   const expandable = lines.length > 0;
 
   const resolveVerb = (rowVerb: V2ShelfRowVerb) => {
@@ -160,82 +144,79 @@ function ShelfRow({
 
   return (
     <li
-      className="group min-w-0 border-b border-[var(--fy-line)] last:border-b-0"
+      className="v8sh-row"
       data-open={open ? "true" : undefined}
+      data-asking={asking ? "true" : undefined}
+      data-acts={verbs.length}
     >
-      <div className="flex min-h-9 min-w-0 items-center gap-2 px-1">
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 rounded py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
-          data-nav
-          tabIndex={-1}
-          aria-expanded={expandable ? open : undefined}
-          onClick={() => {
-            if (expandable) setOpen((value) => !value);
-          }}
-        >
-          <span
-            className="size-1.5 shrink-0 rounded-full bg-[var(--fy-text-4)]"
-            aria-hidden
-          />
-          <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--fy-text-1)]">
-            {item.label}
+      <button
+        type="button"
+        className="v8sh-row-main"
+        data-nav
+        tabIndex={-1}
+        aria-expanded={expandable ? open : undefined}
+        onClick={() => {
+          if (expandable) setOpen((value) => !value);
+        }}
+      >
+        <span className="v8sh-glyph" aria-hidden>
+          {glyph}
+        </span>
+        <span className="v8sh-name">{item.label}</span>
+        {open || asking ? null : item.status ? (
+          <span className="v8sh-status" data-tone={item.status.tone}>
+            {item.status.label}
           </span>
-          {open || asking ? null : item.status ? (
-            <span
-              className={cn(
-                "shrink-0 text-[11px]",
-                TONE_CLASS[item.status.tone],
-              )}
-            >
-              {item.status.label}
-            </span>
-          ) : item.value ? (
-            <span className="shrink-0 font-mono text-[11px] text-[var(--fy-text-3)]">
-              {item.value}
-            </span>
-          ) : null}
-        </button>
+        ) : item.value ? (
+          <span className="v8sh-time">{item.value}</span>
+        ) : null}
+      </button>
 
-        {asking ? (
-          <ConfirmInline
-            verb={
-              shelf.verbs.find((verb) => verb.commandId === asking.commandId)
-                ?.label ?? "Confirm"
-            }
-            destructive={resolveVerb(asking).destructive}
-            onCancel={() => setAsking(null)}
-            onConfirm={() => run(asking)}
-          />
-        ) : (item.verbs?.length ?? 0) > 0 ? (
-          <span className="flex shrink-0 items-center gap-px opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100">
-            {item.verbs!.map((rowVerb) => {
+      {verbs.length > 0 || asking ? (
+        <span className="v8sh-acts">
+          {asking ? (
+            <ConfirmInline
+              verb={
+                shelf.verbs.find((verb) => verb.commandId === asking.commandId)
+                  ?.label ?? "Confirm"
+              }
+              destructive={resolveVerb(asking).destructive}
+              onCancel={() => setAsking(null)}
+              onConfirm={() => run(asking)}
+            />
+          ) : (
+            verbs.map((rowVerb) => {
               const { declared, destructive } = resolveVerb(rowVerb);
               if (!declared) return null;
+              const Icon = verbIcon(declared, destructive);
               return (
-                <VerbButton
+                <button
                   key={`${item.id}:${rowVerb.commandId}`}
-                  label={declared.label}
-                  icon={verbIcon(declared, destructive)}
-                  destructive={destructive}
-                  itemLabel={item.label}
+                  type="button"
+                  className="v8sh-act"
+                  aria-label={`${declared.label} ${item.label}`}
+                  title={declared.label}
                   onClick={() => {
                     if (destructive) setAsking(rowVerb);
                     else run(rowVerb);
                   }}
-                />
+                >
+                  <Icon aria-hidden />
+                </button>
               );
-            })}
-          </span>
-        ) : null}
-      </div>
+            })
+          )}
+        </span>
+      ) : null}
 
       {open && expandable ? (
-        <ul className="m-0 list-none py-1 pl-5 pr-2">
-          {lines.map((line) => (
-            <ShelfLine key={line.id} item={line} />
-          ))}
-        </ul>
+        <div className="v8sh-detail">
+          <ul className="v8sh-props">
+            {lines.map((line) => (
+              <ShelfLine key={line.id} item={line} />
+            ))}
+          </ul>
+        </div>
       ) : null}
     </li>
   );
@@ -252,7 +233,7 @@ function ShelfTail({
   const tail = shelf.tail;
   if (!tail) return null;
   return (
-    <div className="flex min-h-9 items-center px-1">
+    <div className="v8sh-tail" data-asking={asking ? "true" : undefined}>
       {asking ? (
         <ConfirmInline
           verb={tail.label}
@@ -266,7 +247,7 @@ function ShelfTail({
       ) : (
         <button
           type="button"
-          className="rounded px-1.5 py-1 text-left text-xs text-[var(--fy-text-3)] outline-none transition-colors hover:text-[var(--fy-text-1)] focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
+          className="v8sh-more"
           data-nav
           tabIndex={-1}
           onClick={() => {
@@ -288,6 +269,8 @@ export type ExtensionShelfViewProps = {
   running?: boolean;
   /** Render the title/count head. Off when the sidebar owns the row. */
   showHeader?: boolean;
+  /** Overrides the row glyph; defaults to the extension's own catalog icon. */
+  glyph?: ReactNode;
   className?: string;
 };
 
@@ -297,6 +280,7 @@ export function ExtensionShelfView({
   controller,
   running,
   showHeader = true,
+  glyph,
   className,
 }: ExtensionShelfViewProps) {
   const [expanded, setExpanded] = useState(false);
@@ -305,51 +289,45 @@ export function ExtensionShelfView({
   const isRunning = running ?? controller.jobs.running;
   const visible = expanded ? items : items.slice(0, shelf.visibleRows);
   const hidden = items.length - visible.length;
+  const ExtensionGlyph = EXTENSION_GLYPHS[shelf.extensionId] ?? Shapes;
+  const rowGlyph = glyph ?? <ExtensionGlyph />;
 
   return (
     <section
       aria-label={`${shelf.title} shelf`}
-      className={cn("min-w-0 text-[var(--fy-text-1)]", className)}
+      className={cn("v8sh", className)}
     >
       {showHeader ? (
-        <header className="flex min-h-8 items-center gap-2 px-1">
-          <h2 className="min-w-0 flex-1 truncate font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--fy-text-3)]">
-            {shelf.title}
-          </h2>
+        <header className="v8sh-head">
+          <h2 className="v8sh-head-label">{shelf.title}</h2>
+          <span className="v8sh-rule" aria-hidden />
           {isRunning ? (
-            <span
-              className="size-1.5 shrink-0 rounded-full bg-[var(--fy-accent)] shadow-[0_0_8px_color-mix(in_oklab,var(--fy-accent)_50%,transparent)] motion-safe:animate-pulse"
-              role="img"
-              aria-label="Running"
-            />
+            <span className="v8sh-pip" role="img" aria-label="Running" />
           ) : null}
           {controller.count > 0 ? (
-            <span className="shrink-0 font-mono text-[11px] text-[var(--fy-text-3)]">
-              {controller.count}
-            </span>
+            <span className="v8sh-count">{controller.count}</span>
           ) : null}
         </header>
       ) : null}
 
       {controller.error ? (
-        <p className="px-1 py-1 text-xs text-[var(--fy-danger)]" role="alert">
+        <p className="v8sh-error" role="alert">
           {controller.error}
         </p>
       ) : null}
 
       {items.length === 0 && !controller.loading ? (
-        <p className="px-1 py-1 text-xs text-[var(--fy-text-3)]">
-          {shelf.emptyText ?? "Nothing here yet"}
-        </p>
+        <p className="v8sh-empty">{shelf.emptyText ?? "Nothing here yet"}</p>
       ) : null}
 
       {visible.length > 0 ? (
-        <ul className="m-0 list-none">
+        <ul className="v8sh-list">
           {visible.map((item) => (
             <ShelfRow
               key={item.id}
               shelf={shelf}
               item={item}
+              glyph={rowGlyph}
               onInvoke={controller.invokeVerb}
             />
           ))}
@@ -359,16 +337,19 @@ export function ExtensionShelfView({
       {hidden > 0 ? (
         <button
           type="button"
-          className="w-full rounded px-1.5 py-1 text-left text-xs text-[var(--fy-text-3)] outline-none transition-colors hover:text-[var(--fy-text-1)] focus-visible:ring-2 focus-visible:ring-[var(--fy-focus)]"
+          className="v8sh-more"
           data-nav
           tabIndex={-1}
           onClick={() => setExpanded(true)}
         >
           {`Show ${hidden} more`}
         </button>
-      ) : (
+      ) : items.length > 0 || !shelf.tail?.destructive ? (
+        // A destructive tail ("Clear shelf") only exists while there is
+        // something to act on, as in V8; a constructive one ("New pack")
+        // keeps its line on an empty shelf.
         <ShelfTail shelf={shelf} onInvoke={controller.invokeVerb} />
-      )}
+      ) : null}
     </section>
   );
 }

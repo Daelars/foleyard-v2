@@ -369,15 +369,15 @@
   color: var(--fy-text-1);
 }
 
-/* An extension's shelf sits in its nest: no head of its own, rows one step
-   quieter than places, and the same six-pixel rhythm as the column. */
+/* An extension's shelf sits in its nest: no head of its own and no extra
+   inset — the nest's own 6px is the shelf's indent, as in V8. */
 .v8sb-shelf {
-  padding: 0 2px 2px 2px;
+  padding: 0;
 }
 
-.v8sb-shelf ul {
-  margin: 0;
-  list-style: none;
+/* The "Show N more" line and the tail verb sit under the names they follow. */
+.v8sb-nest .v8sb-shelf .v8sh-more {
+  padding-left: 33px;
 }
 
 /* --- Footer ---------------------------------------------------------------- */

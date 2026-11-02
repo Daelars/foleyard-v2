@@ -690,14 +690,10 @@ function AppV3Content() {
                   : "Library";
 
   const {
-    folderJanitorEnabled,
     smartCollectionsEnabled,
     viewingSmartCollection,
     activeSmartCollectionId,
   } = useMemo(() => {
-    const janitor =
-      v2Catalog.extensions.find((e) => e.id === FOLDER_JANITOR_V2_ID)
-        ?.enabled ?? false;
     const smart =
       v2Catalog.extensions.find((e) => e.id === "smart-collections-v2")
         ?.enabled ?? false;
@@ -707,7 +703,6 @@ function AppV3Content() {
         ) ?? null)
       : null;
     return {
-      folderJanitorEnabled: janitor,
       smartCollectionsEnabled: smart,
       viewingSmartCollection: activeSmart !== null,
       activeSmartCollectionId: activeSmart?.id ?? null,
@@ -1076,13 +1071,12 @@ function AppV3Content() {
                       isLoading={isLoadingFiles}
                       hasMore={hasMoreFiles}
                       onLoadMore={handleLoadMoreFiles}
-                      showContainerBorder={currentView !== "favorites"}
+                      onClearSearch={() => setSearchQuery("")}
                       soundShelfEnabled={soundShelfEnabled}
                       shelfFileIds={shelf.soundShelfFileIds}
                       resolveV2FileItems={resolveV2FileItems}
                       onV2Command={handleV2RowCommand}
                       onRemoveFile={handleRemoveFileFromLibrary}
-                      folderJanitorEnabled={folderJanitorEnabled}
                       onScanFolder={extUi.handleScanFolder}
                       allTags={org.tags}
                       onToggleFileTag={handleToggleFileTag}

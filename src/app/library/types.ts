@@ -10,6 +10,8 @@ export interface FileRecord {
   fileSize: number | null;
   mtimeMs?: number | null;
   isFavorite: boolean;
+  /** Set when the last scan no longer found the file on disk (soft removal). */
+  removedAt?: string | null;
   tags: { id: string; name: string; origin?: TagOrigin; confidence?: number | null }[];
 }
 

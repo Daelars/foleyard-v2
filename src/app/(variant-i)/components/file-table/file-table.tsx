@@ -4,7 +4,7 @@
 // keyboard, scroll-to-selected, load-more and desktop-drag behavior; rows,
 // breadcrumbs, empty state and menus use the variant I treatment.
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FolderTree } from "lucide-react";
+import { ArrowDown, ArrowUp, FolderTree } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 
 import { useFileTableDesktopActions } from "@/components/FileTable/desktop-actions";
@@ -14,6 +14,8 @@ import { useShelfToggle } from "@/components/FileTable/use-shelf-toggle";
 import { navigateToParent } from "@/lib/directory-navigation";
 import { cn } from "@/lib/utils";
 import type { FileTableProps } from "@/components/FileTable/types";
+
+import "./table.css";
 
 import { V3BreadcrumbBar } from "./breadcrumb-bar";
 import { V3DirectoryRow, DirectoryScanAction } from "./directory-row";
@@ -46,7 +48,6 @@ export const V3FileTable = memo(function V3FileTable({
   isLoading,
   hasMore = false,
   onLoadMore,
-  showContainerBorder = true,
   soundShelfEnabled = false,
   shelfFileIds = [],
   makePackEnabled = false,
@@ -54,8 +55,8 @@ export const V3FileTable = memo(function V3FileTable({
   resolveV2FileItems,
   onV2Command,
   onRemoveFile,
-  folderJanitorEnabled = false,
   onScanFolder,
+  onClearSearch,
   allTags,
   onToggleFileTag,
   sortKey,
@@ -95,7 +96,7 @@ export const V3FileTable = memo(function V3FileTable({
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 64,
+    estimateSize: () => 60,
     overscan: 20,
   });
 
@@ -192,20 +193,15 @@ export const V3FileTable = memo(function V3FileTable({
         ? rowMenu.menu.item.dir.label
         : "";
 
-  if (items.length === 0 && !isLoading) {
-    return (
-      <V3EmptyState
-        currentDirectory={currentDirectory}
-        currentCollectionName={currentCollectionName}
-        searchQuery={searchQuery}
-        onBack={handleBack}
-      />
-    );
-  }
+  const showBreadcrumb =
+    Boolean(browse?.on || currentDirectory || currentCollectionName) &&
+    !searchQuery;
+  const showHeader =
+    items.length > 0 || Boolean(browse?.on || currentDirectory || currentCollectionName);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col px-4 pb-4 md:px-5">
-      {(browse?.on || currentDirectory || currentCollectionName) && !searchQuery && (
+    <div className="v8t px-4 pb-4 md:px-5">
+      {showBreadcrumb ? (
         <V3BreadcrumbBar
           currentDirectory={currentDirectory}
           currentCollectionName={currentCollectionName}
@@ -213,15 +209,10 @@ export const V3FileTable = memo(function V3FileTable({
           onNavigate={onNavigate}
           onNavigateLibrary={handleNavigateLibrary}
         />
-      )}
+      ) : null}
 
-      {items.length > 0 && (
-        <div
-          className={cn(
-            "mt-4 mb-4 grid items-center gap-3 border-b border-[var(--vi-edge)] px-3 pb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500",
-            fileTableGridClass(desktopActions.desktop),
-          )}
-        >
+      {showHeader ? (
+        <div className={cn("v8t-head", fileTableGridClass(desktopActions.desktop))}>
           {browse ? (
             <button
               type="button"
@@ -229,41 +220,36 @@ export const V3FileTable = memo(function V3FileTable({
               aria-pressed={browse.on}
               aria-label={browse.on ? "Show all files" : "Browse folders"}
               title={browse.on ? "Show all files" : "Browse folders"}
-              className={cn(
-                "grid size-6 place-items-center rounded outline-none transition-colors hover:bg-white/[0.06] hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]",
-                browse.on ? "bg-white/[0.08] text-zinc-100" : "text-zinc-500",
-              )}
+              data-on={browse.on ? "true" : undefined}
+              className="v8t-browse"
             >
-              <FolderTree aria-hidden className="size-3.5" />
+              <FolderTree aria-hidden />
             </button>
           ) : (
             <span />
           )}
-          <button
-            type="button"
+          <SortHead
+            label="Name"
+            active={sortKey === "filename"}
+            direction={sortDir}
             onClick={() => onFlipSort("filename")}
-            className="text-left outline-none transition-colors hover:text-accent-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]"
-          >
-            Name{" "}
-            {sortKey === "filename" ? (sortDir === 1 ? "↑ " : "↓ ") : ""}
-          </button>
+          />
           <span className="hidden sm:block">Wave</span>
-          <button
-            type="button"
+          <SortHead
+            label="Length"
+            active={sortKey === "duration"}
+            direction={sortDir}
             onClick={() => onFlipSort("duration")}
-            className="text-right outline-none transition-colors hover:text-accent-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]"
-          >
-            Time{" "}
-            {sortKey === "duration" ? (sortDir === 1 ? "↑ " : "↓ ") : ""}
-          </button>
+            end
+          />
           <span />
           {desktopActions.desktop ? <span /> : null}
         </div>
-      )}
+      ) : null}
 
       <div
         ref={parentRef}
-        className="foleyard-library-scroll min-h-0 flex-1 overflow-y-auto"
+        className="v8t-scroll foleyard-library-scroll"
         onKeyDown={handleRowKeyDown}
         onScroll={() => {
           const viewport = parentRef.current;
@@ -276,62 +262,57 @@ export const V3FileTable = memo(function V3FileTable({
           }
         }}
       >
-        <div
-          className={cn(
-            "overflow-hidden rounded-lg border border-[var(--vi-edge)]",
-            !showContainerBorder && "border-transparent",
-          )}
-          style={{
-            height: `${virtualizer.getTotalSize()}px`,
-            width: "100%",
-            position: "relative",
-          }}
-        >
-          {virtualizer.getVirtualItems().map((virtualRow) => {
-            const item = items[virtualRow.index];
+        {items.length === 0 && !isLoading ? (
+          <V3EmptyState searchQuery={searchQuery} onClearSearch={onClearSearch} />
+        ) : (
+          <div
+            className="v8t-body"
+            style={{ height: `${virtualizer.getTotalSize()}px` }}
+          >
+            {virtualizer.getVirtualItems().map((virtualRow) => {
+              const item = items[virtualRow.index];
 
-            if (item.type === "directory") {
+              if (item.type === "directory") {
+                return (
+                  <V3DirectoryRow
+                    key={`dir-${item.data.key}`}
+                    dir={item.data}
+                    start={virtualRow.start}
+                    onNavigate={onNavigate}
+                    desktop={desktopActions.desktop}
+                    onContextMenu={handleDirectoryContextMenu}
+                  />
+                );
+              }
+
+              const file = item.data;
+              const isSelected = selectedFileId === file.id;
+              const isDragging = desktopActions.draggingFile === file.id;
+              const showDesktopActions = desktopActions.desktop && (isSelected || isDragging);
+
               return (
-                <V3DirectoryRow
-                  key={`dir-${item.data.key}`}
-                  dir={item.data}
-                  start={virtualRow.start}
-                  onNavigate={onNavigate}
-                  folderJanitorEnabled={folderJanitorEnabled}
-                  onScanFolder={onScanFolder}
+                <V3FileRow
+                  key={`file-${file.id}`}
                   desktop={desktopActions.desktop}
-                  onContextMenu={handleDirectoryContextMenu}
+                  file={file}
+                  handleDragEnd={desktopActions.handleDragEnd}
+                  handleNativeDragStart={desktopActions.handleNativeDragStart}
+                  isDragging={isDragging}
+                  isSelected={isSelected}
+                  isMultiSelected={selectedIdSet.has(file.id)}
+                  isSelectedFilePlaying={isSelectedFilePlaying}
+                  onSelect={onSelect}
+                  onToggleFavorite={onToggleFavorite}
+                  searchQuery={searchQuery}
+                  showDesktopActions={showDesktopActions}
+                  start={virtualRow.start}
+                  virtualIndex={virtualRow.index}
+                  onContextMenu={handleFileContextMenu}
                 />
               );
-            }
-
-            const file = item.data;
-            const isSelected = selectedFileId === file.id;
-            const isDragging = desktopActions.draggingFile === file.id;
-            const showDesktopActions = desktopActions.desktop && (isSelected || isDragging);
-
-            return (
-              <V3FileRow
-                key={`file-${file.id}`}
-                desktop={desktopActions.desktop}
-                file={file}
-                handleDragEnd={desktopActions.handleDragEnd}
-                handleNativeDragStart={desktopActions.handleNativeDragStart}
-                isDragging={isDragging}
-                isSelected={isSelected}
-                isMultiSelected={selectedIdSet.has(file.id)}
-                isSelectedFilePlaying={isSelectedFilePlaying}
-                onSelect={onSelect}
-                onToggleFavorite={onToggleFavorite}
-                searchQuery={searchQuery}
-                showDesktopActions={showDesktopActions}
-                start={virtualRow.start}
-                virtualIndex={virtualRow.index}
-                onContextMenu={handleFileContextMenu}
-              />
-            );
-          })}
-        </div>
+            })}
+          </div>
+        )}
       </div>
 
       <RowContextMenu
@@ -374,6 +355,34 @@ export const V3FileTable = memo(function V3FileTable({
     </div>
   );
 });
+
+function SortHead({
+  label,
+  active,
+  direction,
+  onClick,
+  end = false,
+}: {
+  label: string;
+  active: boolean;
+  direction: 1 | -1;
+  onClick: () => void;
+  end?: boolean;
+}) {
+  const Arrow = direction === 1 ? ArrowUp : ArrowDown;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-on={active ? "true" : undefined}
+      aria-label={`Sort by ${label.toLowerCase()}`}
+      className={cn("v8t-sort", end && "v8t-sort-end")}
+    >
+      {label}
+      {active ? <Arrow aria-hidden /> : null}
+    </button>
+  );
+}
 
 function V3FileMenu({
   file,

@@ -5,18 +5,18 @@
 // bulk pill in the player's slot. Removal asks inline and executes against
 // the Settings → General default target.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, ListPlus, Star, Tag, Trash2, X } from "lucide-react";
+import { Bookmark, ChevronDown, ListPlus, Star, Tag, Trash2, X } from "lucide-react";
 
 import { ConfirmInline } from "@/components/variant-i";
 import type { FileTableFileTag } from "@/components/FileTable/types";
 
 import "./bulk-bar.css";
-import { V8Menu, V8MenuItem } from "./menu";
 
 export function BulkChip({
   icon,
   open = false,
   disabled = false,
+  chevron = false,
   onClick,
   title,
   children,
@@ -24,6 +24,8 @@ export function BulkChip({
   icon: React.ReactNode;
   open?: boolean;
   disabled?: boolean;
+  /** A picker's chip carries the chevron the transport's chips carry. */
+  chevron?: boolean;
   onClick?: () => void;
   title?: string;
   children: React.ReactNode;
@@ -39,6 +41,7 @@ export function BulkChip({
     >
       {icon}
       {children}
+      {chevron ? <ChevronDown aria-hidden className="v8b-chip-chevron" /> : null}
     </button>
   );
 }
@@ -116,7 +119,8 @@ export function V3SelectionBulkBar({
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
     setTagPos({
-      bottom: window.innerHeight - rect.top + 8,
+      // The transport's layer sits 10px above its chip's top edge, left-aligned.
+      bottom: window.innerHeight - rect.top + 10,
       left: Math.min(Math.max(8, rect.left), window.innerWidth - 232),
     });
   }, []);
@@ -158,6 +162,7 @@ export function V3SelectionBulkBar({
         <BulkChip
           icon={<Tag aria-hidden />}
           open={tagOpen}
+          chevron
           onClick={() => (tagOpen ? setTagOpen(false) : (measure(), setTagOpen(true)))}
           title={`Tag ${count} sounds`}
         >
@@ -167,34 +172,31 @@ export function V3SelectionBulkBar({
       {tagOpen && tagPos ? (
         <div
           ref={tagMenuRef}
-          className="fixed z-[70]"
+          className="v8b-layer"
+          role="menu"
+          aria-label={`Tag ${count} sounds`}
           style={{ bottom: tagPos.bottom, left: tagPos.left }}
         >
-          <V8Menu label={`Tag ${count} sounds`}>
-            <div className="v8m-scroll">
-              {tags.length === 0 ? (
-                <V8MenuItem disabled>No tags yet</V8MenuItem>
-              ) : (
-                tags.map((tag) => (
-                  <V8MenuItem
-                    key={tag.id}
-                    icon={
-                      <span
-                        className="size-2 rounded-full"
-                        style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
-                      />
-                    }
-                    onClick={() => {
-                      setTagOpen(false);
-                      onTag(tag.id);
-                    }}
-                  >
-                    {tag.name}
-                  </V8MenuItem>
-                ))
-              )}
-            </div>
-          </V8Menu>
+          <div className="v8b-layer-body">
+            {tags.length === 0 ? (
+              <p className="v8b-empty">No tags yet.</p>
+            ) : (
+              tags.map((tag) => (
+                <button
+                  key={tag.id}
+                  type="button"
+                  role="menuitem"
+                  className="v8b-row"
+                  onClick={() => {
+                    setTagOpen(false);
+                    onTag(tag.id);
+                  }}
+                >
+                  #{tag.name}
+                </button>
+              ))
+            )}
+          </div>
         </div>
       ) : null}
     </>
@@ -238,7 +240,6 @@ export function V3SelectionBulkBar({
           <BulkIcon
             icon={<Trash2 aria-hidden />}
             label="Remove"
-            tone="danger"
             onClick={onAskRemove}
           />
         )}

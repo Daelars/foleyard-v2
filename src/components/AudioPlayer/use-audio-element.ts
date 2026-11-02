@@ -2,6 +2,29 @@
 
 import { useEffect, useRef, useState } from "react";
 
+/**
+ * The "recently previewed" record belongs to playback, not to reads. The
+ * streaming GET is also read by the client waveform decoder and by Range
+ * seeks, so it no longer records; the element's `play` event does.
+ */
+const recordedPreviews = new Set<string>();
+
+function recordPreview(fileId: string): void {
+  if (recordedPreviews.has(fileId)) return;
+  recordedPreviews.add(fileId);
+  void fetch(`/api/audio?id=${encodeURIComponent(fileId)}`, {
+    method: "POST",
+    cache: "no-store",
+  }).then(
+    (response) => {
+      if (!response.ok) recordedPreviews.delete(fileId);
+    },
+    () => {
+      recordedPreviews.delete(fileId);
+    },
+  );
+}
+
 export function useAudioElement(
   fileId: string,
   volume: number,
@@ -44,7 +67,10 @@ export function useAudioElement(
       setCurrentTime(audio.currentTime || 0);
       setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     };
-    const handlePlay = () => setIsPlaying(true);
+    const handlePlay = () => {
+      setIsPlaying(true);
+      recordPreview(fileId);
+    };
     const handlePause = () => setIsPlaying(false);
     const handleEnded = () => {
       setIsPlaying(false);

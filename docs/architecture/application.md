@@ -63,8 +63,8 @@ helpers grouped):
 | `GET /api/directories` | directory browsing |
 | `GET/POST /api/collections` | regular/smart Collections |
 | `GET/POST /api/tags` | tags |
-| `GET /api/audio` | Range-streamed audio preview |
-| `GET /api/waveform` | waveform peaks (FFmpeg for compressed) |
+| `GET/POST /api/audio` | Range-streamed audio preview; POST records an explicit play as a recent preview |
+| `GET /api/waveform` | waveform peaks (FFmpeg for compressed); list rows and the deck |
 | `GET/POST /api/analysis` | cached / background peak and LUFS measurement |
 | `GET/POST/PATCH/DELETE /api/regions` | saved per-file waveform regions |
 | `GET/POST /api/scan` | scan start + status polling |

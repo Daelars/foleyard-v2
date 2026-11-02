@@ -11,19 +11,26 @@ import { V3FileTable } from "./file-table";
 // converted surface: the All files folder toggle, sortable head, picked-row
 // edge, dimmed removed rows, folder rows and the empty state.
 
+const virtualizerOptions = vi.hoisted(() => ({
+  current: null as null | { overscan?: number },
+}));
+
 vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: ({ count }: { count: number }) => ({
-    getTotalSize: () => count * 60,
-    getVirtualItems: () =>
-      Array.from({ length: count }, (_, index) => ({
-        index,
-        start: index * 60,
-        size: 60,
-        key: index,
-      })),
-    scrollToIndex: () => {},
-    measure: () => {},
-  }),
+  useVirtualizer: (options: { count: number; overscan?: number }) => {
+    virtualizerOptions.current = options;
+    return {
+      getTotalSize: () => options.count * 60,
+      getVirtualItems: () =>
+        Array.from({ length: options.count }, (_, index) => ({
+          index,
+          start: index * 60,
+          size: 60,
+          key: index,
+        })),
+      scrollToIndex: () => {},
+      measure: () => {},
+    };
+  },
 }));
 
 vi.mock("@/components/FileTable/row-waveform", () => ({
@@ -237,6 +244,13 @@ describe("V3FileTable V8 surfaces", () => {
     expect(formatLength(120)).toBe("02:00");
     expect(formatLength(7)).toBe("00:07");
     expect(formatLength(null)).toBe("-");
+  });
+
+  it("mounts only the visible rows plus a small overscan buffer", () => {
+    renderTable();
+    const overscan = virtualizerOptions.current?.overscan;
+    expect(overscan).toBeGreaterThan(0);
+    expect(overscan).toBeLessThanOrEqual(8);
   });
 
   it("offers to clear the search from the empty state", () => {

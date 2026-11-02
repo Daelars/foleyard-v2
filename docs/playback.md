@@ -43,14 +43,21 @@ callbacks.
 `GET /api/audio?id=…` resolves the record via `getFileById`, confines the
 path with `resolveExistingPathWithinRoots(file.path, getLibraryRoots())`,
 serves `Range` bytes (`parseByteRange`, suffix ranges supported, 206
-partial / 200 full) with the per-extension MIME map, and — as a side
-effect — records the file as a recent Make Pack candidate
-(`recordRecentMakePackFile` in
-`src/lib/extensions-v2/recent-source-store.ts`).
+partial / 200 full) with the per-extension MIME map. It has no side
+effect: the deck's `<audio>` element, Range seeks and the client waveform
+decoder all read it, so recording there marked every waveform read as
+previewed. `POST /api/audio?id=…` records the file as a recent Make Pack
+candidate (`recordRecentMakePackFile` in
+`src/lib/extensions-v2/recent-source-store.ts`) and the player sends it
+from the element's `play` event, so only an explicit play counts.
 `GET /api/waveform?id=…&peaks=N` (N in 32–512, default 180) resolves the
 same way, calls `getWaveformPeaks` (`src/lib/waveform-cache.ts`), decodes
 via `src/lib/waveform-decoder.ts`, generates with FFmpeg
 (`src/lib/waveform-generator.ts`, `resizeWaveform` for the requested count).
+The library table's row waveforms read this route through
+`computeServerPeaks`; only the dossier and the deck decode audio in the
+renderer via `computeAndCachePeaks`, and a deck file above 32 MB reads the
+server peaks instead of streaming a prefix.
 
 Format matrix (`SUPPORTED_AUDIO_EXTENSIONS` in
 `packages/yard-core/src/services/library/scan-types.ts`:
@@ -84,8 +91,9 @@ must not be read as a playback guarantee for every browser.
   per `parseByteRange` outcome; unsatisfiable starts return null.
 - Waveform failure logs server-side and returns 500
   (`Failed to generate waveform`); the player still streams audio.
-- `/api/audio` unconditionally records a recent Make Pack entry on
-  success — clients cannot opt out per request.
+- `/api/audio` only records a recent Make Pack entry for an explicit
+  `POST` from a play action; plain streaming GETs cannot opt in, so a fresh
+  session shows no "Recently previewed" entries until something plays.
 - No gain, normalisation or output-device selection: gain would need
   WebAudio routing and device choice `HTMLMediaElement.setSinkId` plus
   desktop support. Neither is implemented, so the player omits both rather
@@ -99,7 +107,8 @@ must not be read as a playback guarantee for every browser.
   `use-waveform-peaks.ts`, `use-volume-preferences.ts`, `types.ts`
 - `src/components/variant-i/components/player.tsx` — `Scrubber` and the
   transport panel primitives the deck uses
-- `src/app/api/audio/route.ts` — Range streaming + recent-recording side effect
+- `src/app/api/audio/route.ts` — Range streaming + explicit preview record
+  (`POST`)
 - `src/app/api/waveform/route.ts` — waveform endpoint
 - `src/lib/waveform-cache.ts`, `src/lib/waveform-generator.ts`,
   `src/lib/waveform-decoder.ts`, `src/lib/client-waveform.ts` — cache, FFmpeg

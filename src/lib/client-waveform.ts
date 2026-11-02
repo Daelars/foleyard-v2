@@ -7,10 +7,13 @@
 const PEAK_COUNT = 512;
 
 /**
- * Browser-native waveform peaks. Rows and the player decode through the
- * Web Audio decoder in parallel instead of queueing behind the server's
- * ffmpeg slot, so lists feel instant with no disk-cache warmup. The server
- * /api/waveform route stays as a fallback for formats the browser rejects.
+ * Waveform peaks for the player.
+ *
+ * Table rows never take this path: they read the small JSON from
+ * /api/waveform (`computeServerPeaks`) so a long list cannot download and
+ * decode whole audio files. The dossier and the deck do decode in the
+ * renderer through the Web Audio decoder, with the server /api/waveform
+ * route as a fallback for formats the browser rejects.
  */
 
 const WAVEFORM_CACHE_DB = "foleyard-waveform-cache";
@@ -202,10 +205,15 @@ function resamplePeaks(peaks: number[], count: number): number[] {
   return out;
 }
 
-/** Server fallback for environments without Web Audio (tests, SSR) or rejected formats. */
-async function fetchServerPeaks(fileId: string, sourceVersion: string, signal?: AbortSignal): Promise<number[]> {
+/** Server peaks: the row path, plus a fallback when the browser rejects a format. */
+async function fetchServerPeaks(
+  fileId: string,
+  sourceVersion: string,
+  signal?: AbortSignal,
+  requestedPeaks = PEAK_COUNT,
+): Promise<number[]> {
   const response = await fetch(
-    `/api/waveform?id=${encodeURIComponent(fileId)}&version=${encodeURIComponent(sourceVersion)}&peaks=${PEAK_COUNT}`,
+    `/api/waveform?id=${encodeURIComponent(fileId)}&version=${encodeURIComponent(sourceVersion)}&peaks=${requestedPeaks}`,
     { signal, cache: "no-store" },
   );
   if (!response.ok) throw new Error(`Waveform request failed with ${response.status}`);
@@ -223,7 +231,8 @@ async function fetchServerPeaks(fileId: string, sourceVersion: string, signal?: 
  * Decode with the browser's native audio stack; fall back to the server on
  * rejection. Files larger than MAX_BROWSER_DECODE_BYTES skip the renderer
  * entirely and read the server's generated peaks, so an hour-long recording
- * never streams its whole body per row (#232).
+ * never streams its whole body (#232). Only the dossier and the deck reach
+ * this path; list rows use `computeServerPeaks` instead.
  */
 async function decodePeaks(
   fileId: string,
@@ -283,6 +292,25 @@ function abortableWait<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+type PeaksSource = "decode" | "server";
+
+/**
+ * Row tiles are about 60px wide: 128 server peaks already exceed the number of
+ * bars drawn, and keep each row's JSON to a couple of kilobytes.
+ */
+const ROW_PEAK_COUNT = 128;
+
+function loadPeaks(
+  source: PeaksSource,
+  fileId: string,
+  sourceVersion: string,
+  sizeBytes?: number | null,
+): Promise<number[]> {
+  return source === "server"
+    ? fetchServerPeaks(fileId, sourceVersion, undefined, ROW_PEAK_COUNT)
+    : decodePeaks(fileId, sourceVersion, sizeBytes);
+}
+
 /**
  * Run the peaks job detached from any single caller's lifetime. A row that
  * unmounts mid-decode (remount churn, folder switches) must not fail the
@@ -290,41 +318,43 @@ function abortableWait<T>(task: Promise<T>, signal: AbortSignal): Promise<T> {
  * left every row blank with no error and no retry.
  */
 async function runPeaksTask(
+  source: PeaksSource,
   fileId: string,
   sourceVersion: string,
   key: string,
   sizeBytes?: number | null,
 ): Promise<number[]> {
-  const cached = await cacheReadWithTimeout(fileId, sourceVersion);
+  // Row peaks are a low-resolution derivative; cache them separately so a
+  // cached row entry can never stand in for the deck's full decode.
+  const cacheKey = source === "server" ? `row:${fileId}` : fileId;
+  const cached = await cacheReadWithTimeout(cacheKey, sourceVersion);
   if (cached) {
     memory.set(key, cached);
     return cached;
   }
   const peaks = await withPeakJobSlot(() =>
-    decodePeaks(fileId, sourceVersion, sizeBytes),
+    loadPeaks(source, fileId, sourceVersion, sizeBytes),
   );
   memory.set(key, peaks);
-  await setCachedPeaks(fileId, sourceVersion, peaks);
+  await setCachedPeaks(cacheKey, sourceVersion, peaks);
   return peaks;
 }
 
-/**
- * Both list rows and the player read browser-decoded peaks with an IndexedDB
- * cache. `options.sizeBytes` lets rows hand long files to the server peaks
- * route instead of streaming them through the renderer.
- */
-export async function computeAndCachePeaks(
+function peaksFor(
+  source: PeaksSource,
   fileId: string,
   sourceVersion: string,
   signal?: AbortSignal,
-  options?: { sizeBytes?: number | null },
+  sizeBytes?: number | null,
 ): Promise<number[]> {
-  const key = `${fileId}:${sourceVersion}`;
+  // Source is part of the memory/pending key so a server-peaks read never
+  // stands in for the deck's decode, and vice versa.
+  const key = `${source}:${fileId}:${sourceVersion}`;
   const inMemory = memory.get(key);
-  if (inMemory) return inMemory;
+  if (inMemory) return Promise.resolve(inMemory);
   let task = pending.get(key);
   if (!task) {
-    task = runPeaksTask(fileId, sourceVersion, key, options?.sizeBytes);
+    task = runPeaksTask(source, fileId, sourceVersion, key, sizeBytes);
     pending.set(key, task);
     const evict = () => {
       if (pending.get(key) === task) pending.delete(key);
@@ -333,4 +363,32 @@ export async function computeAndCachePeaks(
   }
   if (!signal) return task;
   return abortableWait(task, signal);
+}
+
+/**
+ * Table-row peaks: one small JSON response per file from /api/waveform, cached
+ * in IndexedDB. The renderer never fetches or decodes the audio body for a
+ * list row, so first paint and long scrolls stay bounded by peak JSON instead
+ * of by file size (#232).
+ */
+export function computeServerPeaks(
+  fileId: string,
+  sourceVersion: string,
+  signal?: AbortSignal,
+): Promise<number[]> {
+  return peaksFor("server", fileId, sourceVersion, signal);
+}
+
+/**
+ * Deck/dossier peaks: browser decode with an IndexedDB cache.
+ * `options.sizeBytes` lets the caller hand long files to the server peaks
+ * route instead of streaming them through the renderer.
+ */
+export function computeAndCachePeaks(
+  fileId: string,
+  sourceVersion: string,
+  signal?: AbortSignal,
+  options?: { sizeBytes?: number | null },
+): Promise<number[]> {
+  return peaksFor("decode", fileId, sourceVersion, signal, options?.sizeBytes);
 }

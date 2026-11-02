@@ -50,6 +50,12 @@ catalogs, and contributions remain valid, and `apiVersion` stays `2`.
 - Auto Tag v2 is the reference shelf: `auto-tag-v2.shelf-candidates`
   lists pending candidates; Accept is `auto-tag-v2.promote-candidate`
   and Reject is `auto-tag-v2.dismiss-candidate`. There is no snooze.
+- Folder Janitor v2 is the destructive reference:
+  `folder-janitor-v2.shelf-findings` lists the latest scan's file
+  findings; Remove is `folder-janitor-v2.remove-finding` and the tail
+  Remove all is `folder-janitor-v2.remove-all-findings`. Both mark
+  Library index rows removed through `library:write`; reviewed folder
+  deletes stay out of the shelf because verbs return immediate values.
 
 ## Alternatives considered
 

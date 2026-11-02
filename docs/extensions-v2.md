@@ -282,6 +282,15 @@ Shipped reference: Auto Tag v2 contributes
 `auto-tag-v2.promote-candidate` is Accept and
 `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
 
+Folder Janitor v2 contributes `folder-janitor-v2.shelf-findings`: rows are
+the latest scan's tiny, empty and unusual-format sounds. Remove is
+`folder-janitor-v2.remove-finding` and the tail **Remove all** is
+`folder-janitor-v2.remove-all-findings`; both are destructive and mark
+Library index rows removed, never unlink files. Empty folders and
+duplicates stay in the reviewed report because a shelf verb must return
+an immediate value. Folder Janitor has no ignore store, so it ships no
+Keep verb.
+
 
 ## Contracts
 
@@ -495,7 +504,8 @@ the row). Expected: the shelf appears only while enabled and approved;
 rows cap at `visibleRows`; destructive verbs confirm inline; a verb
 runs through `/api/extensions-v2/execute`; the badge count is `total`
 and a live job shows the pip from `/api/extensions-v2/jobs/summary`.
-Provenance: API v2 shelf contract, Auto Tag v2 reference.
+Provenance: API v2 shelf contract, Auto Tag v2 and Folder Janitor v2
+references.
 
 ## Related documentation
 

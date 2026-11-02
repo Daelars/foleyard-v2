@@ -9,18 +9,11 @@
 
 /* --- Dialog shell --------------------------------------------------------- */
 /* Prototype `.v8-scrim` + `.v8-modal` + `.v8-dialog-head` / `-body` / `-foot`.
-   The flow surfaces set the prototype's own type stack: the app's base font is
-   not the redesign's, and these panels sit on top of the shell. */
+   Type inherits the global `--font-sans` / `--font-mono` stacks, which are the
+   prototype's own, so these panels need no local face override. */
 
 .v8f,
 .v8f-scrim {
-  --v8f-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --v8f-mono:
-    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
-    monospace;
-  font-family: var(--v8f-sans);
   font-size: 15px;
   line-height: 1.45;
   letter-spacing: -0.4px;
@@ -35,7 +28,7 @@
 
 .v8f .mono,
 .v8f-scrim .mono {
-  font-family: var(--v8f-mono);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
@@ -83,7 +76,7 @@
   margin-left: auto;
   padding-right: 6px;
   color: var(--fy-text-4);
-  font-family: var(--v8f-mono);
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 

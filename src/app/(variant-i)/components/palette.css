@@ -13,9 +13,6 @@
   border-radius: 12px;
   background: var(--fy-panel);
   color: var(--fy-text-1);
-  font-family:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 15px;
   line-height: 1.45;
   letter-spacing: -0.4px;
@@ -91,7 +88,7 @@
 .v8f-pal-hint {
   flex-shrink: 0;
   color: var(--fy-text-4);
-  font-family: var(--v8f-pal-mono);
+  font-family: var(--font-mono);
   font-size: 10.5px;
 }
 
@@ -102,12 +99,6 @@
   font-size: 10px;
   letter-spacing: -0.02em;
   white-space: nowrap;
-}
-
-.v8f-pal {
-  --v8f-pal-mono:
-    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
-    monospace;
 }
 
 .v8f-pal-empty {

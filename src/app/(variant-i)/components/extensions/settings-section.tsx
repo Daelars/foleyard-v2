@@ -50,14 +50,18 @@ export function V3ExtensionsSection({
         return (
           <section key={entry.id} aria-label={`${entry.name} settings`} className="v8s-ext">
             <div className="v8s-ext-row">
-              <span aria-hidden className="v8s-monogram">
+              <span aria-hidden className="v8s-monogram mono">
                 {entry.name.slice(0, 2).toUpperCase()}
               </span>
               <span className="v8s-ext-text">
                 <span className="v8s-ext-name">
                   {entry.name}
                   <span className="mono">v{entry.version}</span>
-                  <span className="mono">{entry.rows.length} settings</span>
+                  {entry.rows.length > 0 ? (
+                    <span className="mono">
+                      {entry.rows.length} {entry.rows.length === 1 ? "setting" : "settings"}
+                    </span>
+                  ) : null}
                 </span>
                 <span className="v8s-ext-desc">{entry.description}</span>
               </span>
@@ -100,7 +104,7 @@ export function V3ExtensionsSection({
                     return (
                       <span
                         key={permission}
-                        className="v8s-perm"
+                        className="v8s-perm mono"
                         data-granted={granted}
                         title={
                           granted
@@ -173,6 +177,7 @@ function SettingControlRow({
   const { declaration } = row;
   const inputId = `v3-${extensionId}-${declaration.id}`;
   const { draft, setDraft, error, commit, choose, toggle } = useV2SettingDraft(row, onUpdate);
+  const isNumber = declaration.type === "number";
 
   return (
     <div className="v8s-row">
@@ -181,7 +186,6 @@ function SettingControlRow({
         {declaration.description ? (
           <span className="v8s-row-desc">{declaration.description}</span>
         ) : null}
-        <span className="v8s-row-default">Default: {String(declaration.defaultValue ?? "—")}</span>
         {error ? (
           <span role="alert" className="v8s-row-error">
             {error}
@@ -205,13 +209,33 @@ function SettingControlRow({
             </option>
           ))}
         </select>
+      ) : isNumber ? (
+        <span className="v8s-number">
+          <SettingsInput
+            id={inputId}
+            aria-label={declaration.label}
+            className="mono"
+            disabled={disabled}
+            type="number"
+            min={0}
+            value={draft}
+            aria-invalid={error !== null}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={(event) => commit(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                commit((event.target as HTMLInputElement).value);
+              }
+            }}
+          />
+        </span>
       ) : (
         <SettingsInput
           id={inputId}
           aria-label={declaration.label}
           className="mono"
           disabled={disabled}
-          type={declaration.type === "number" ? "number" : "text"}
+          type="text"
           value={draft}
           aria-invalid={error !== null}
           onChange={(event) => setDraft(event.target.value)}

@@ -49,7 +49,7 @@ export function Block({
 }
 
 export function Chip({ children }: { children: ReactNode }) {
-  return <span className="v8s-chip">{children}</span>;
+  return <span className="v8s-chip mono">{children}</span>;
 }
 
 export function SettingsButton({

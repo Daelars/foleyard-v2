@@ -107,3 +107,47 @@ describe("settings initial tab", () => {
     expect(screen.getByText("Extension controls")).toBeTruthy();
   });
 });
+
+// The head carries the prototype's close button beside the status pill, and
+// Escape closes the dialog the same way the scrim press does.
+function renderClosable(onOpenChange: (open: boolean) => void) {
+  return render(
+    <V3SettingsDialog
+      open
+      onOpenChange={onOpenChange}
+      settings={{
+        libraryRoot: null,
+        libraryRoots: [],
+        stats: { activeFiles: 0, removedFiles: 0 },
+      }}
+      onSaveRoot={vi.fn(async () => {})}
+      onRemoveRoot={vi.fn(async () => {})}
+      scanStatus={scanStatus}
+      onStartScan={vi.fn(async () => {})}
+      collections={[]}
+      tags={[]}
+      onCreateCollection={vi.fn(async () => {})}
+      onDeleteCollection={vi.fn(async () => {})}
+      onCreateTag={vi.fn(async () => {})}
+      onDeleteTag={vi.fn(async () => {})}
+    />,
+  );
+}
+
+describe("settings close", () => {
+  it("closes from the head's close button", () => {
+    const onOpenChange = vi.fn();
+    renderClosable(onOpenChange);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("closes on Escape", () => {
+    const onOpenChange = vi.fn();
+    renderClosable(onOpenChange);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});

@@ -1,17 +1,59 @@
 /*
- * Settings dialog in the V8 visual language (V8 redesign, piece 2).
+ * Settings dialog in the V8 visual language.
  *
- * Restyle only: the dialog keeps its structure (head with version and
- * status, top tab bar, per-tab title and line, icon-headed sections,
- * hairline-divided rows). Every colour is a `--fy-*` token from the
- * variant I scope or a translucent white step.
+ * A value-for-value port of the prototype's `v8-settings.css`: the scrim is a
+ * light dim with no blur, the dialog is the prototype's 768px panel, and the
+ * type scale is the prototype's (15px/1.45 body, 18px tab title, 13px section
+ * heads and rows). Class names are the app's `v8s-*`; the shared controls
+ * (`.v8s-btn`, `.v8s-input`, `.v8s-select`, `.v8s-switch`, `.v8s-key`,
+ * `.v8s-cards`) carry the prototype's `.v8-btn`, `.v8-input`, `.v8-select`,
+ * `.v8-switch`, `.v8-key` and `.v8-cards` rules.
+ *
+ * Every colour is a `--fy-*` token from the variant I scope or a translucent
+ * white step.
  */
+
+/* --- Scrim and panel ------------------------------------------------------- */
+
+/* The prototype's backdrop keeps the app visible: a light dim, never a blur. */
+.v8s-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: rgba(0, 0, 0, 0.55);
+  animation: v8s-in 120ms ease-out;
+}
+
+@keyframes v8s-in {
+  from {
+    opacity: 0;
+  }
+}
 
 .v8s {
   display: flex;
-  max-height: 82vh;
+  width: min(768px, 100%);
+  max-height: min(720px, 86vh);
   flex-direction: column;
-  color: var(--fy-text-2);
+  overflow: hidden;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 14px;
+  background: var(--fy-shell);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  color: var(--fy-text-1);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+/* Mono is a family and a tracking change, never a size: it inherits the
+   size of whatever it sits in, exactly as the prototype's `.mono` does. */
+.v8s .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 /* --- Head ------------------------------------------------------------------ */
@@ -21,7 +63,7 @@
   flex-shrink: 0;
   align-items: flex-start;
   gap: 12px;
-  padding: 18px 18px 0 22px;
+  padding: 18px 16px 0 22px;
 }
 
 .v8s-title {
@@ -49,14 +91,13 @@
 .v8s-title p {
   margin-top: 3px;
   color: var(--fy-text-4);
-  font-family: var(--font-mono);
   font-size: 11px;
 }
 
+/* The real status card, without its "Status" label. */
 .v8s-status {
   display: inline-flex;
   height: 30px;
-  max-width: 50%;
   flex-shrink: 0;
   align-items: center;
   gap: 8px;
@@ -65,11 +106,6 @@
   box-shadow: inset 0 0 0 1px var(--fy-line);
   color: var(--fy-text-2);
   font-size: 12px;
-}
-
-.v8s-status span {
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -93,13 +129,38 @@
   }
 }
 
+.v8s-close {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fy-text-3);
+  /* The prototype's close button carries the focus ring: the dialog focuses
+     it on open, so it reads as a bordered square at the head's right edge. */
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
+}
+
+.v8s-close:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.v8s-close svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+}
+
 /* --- Tab bar ---------------------------------------------------------------- */
 
 .v8s-tabs {
   display: flex;
   flex-shrink: 0;
   gap: 2px;
-  margin: 14px 18px 0;
+  margin: 14px 16px 0 18px;
   padding: 3px;
   overflow-x: auto;
   border-radius: 9px;
@@ -111,9 +172,8 @@
 .v8s-tabs button {
   display: inline-flex;
   height: 30px;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   align-items: center;
-  justify-content: center;
   gap: 7px;
   padding: 0 11px;
   border-radius: 6px;
@@ -226,15 +286,18 @@
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--fy-text-2);
-  font-family: var(--font-mono);
   font-size: 10.5px;
   line-height: 20px;
   white-space: nowrap;
 }
 
+/* A toned word where a row's meta sits (Configured / Required). */
 .v8s-word {
+  flex: 0 0 auto;
   color: var(--fy-text-3);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.003em;
   white-space: nowrap;
 }
 
@@ -303,13 +366,6 @@
   line-height: 1.4;
 }
 
-.v8s-row-control {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 10px;
-}
-
 .v8s-item {
   display: flex;
   min-height: 42px;
@@ -342,10 +398,6 @@
   white-space: nowrap;
 }
 
-.v8s-item-name.mono {
-  font-size: 12px;
-}
-
 .v8s-pill {
   flex-shrink: 0;
   height: 18px;
@@ -358,13 +410,14 @@
 }
 
 .v8s-item-count {
+  flex-shrink: 0;
   color: var(--fy-text-4);
-  font-family: var(--font-mono);
   font-size: 11px;
 }
 
 .v8s-item-acts {
   display: inline-flex;
+  flex-shrink: 0;
   gap: 1px;
   opacity: 0;
   transition: opacity 120ms ease;
@@ -380,6 +433,9 @@
   height: 10px;
   flex: 0 0 10px;
   border-radius: 50%;
+}
+
+.v8s-dot[data-empty="true"] {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 
@@ -409,7 +465,6 @@
 .v8s-validation {
   color: var(--fy-danger);
   font-size: 12px;
-  line-height: 1.5;
 }
 
 .v8s-validation[data-ok="true"] {
@@ -439,17 +494,12 @@
 .v8s-sync-grid dd {
   overflow: hidden;
   color: var(--fy-text-1);
-  font-family: var(--font-mono);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 /* --- Controls --------------------------------------------------------------- */
-
-.v8s .mono {
-  font-family: var(--font-mono);
-}
 
 .v8s-btn {
   display: inline-flex;
@@ -463,7 +513,6 @@
   background: rgba(255, 255, 255, 0.07);
   color: var(--fy-text-1);
   font-size: 12px;
-  font-weight: 500;
   white-space: nowrap;
   outline: none;
   transition:
@@ -472,9 +521,9 @@
 }
 
 .v8s-btn svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.7;
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.8;
 }
 
 .v8s-btn:hover {
@@ -491,7 +540,6 @@
 
 .v8s-btn:disabled {
   opacity: 0.6;
-  pointer-events: none;
 }
 
 .v8s-btn[data-tone="primary"] {
@@ -506,16 +554,16 @@
 .v8s-btn[data-tone="primary"]:disabled {
   background: rgba(255, 255, 255, 0.08);
   color: var(--fy-text-4);
-  opacity: 1;
 }
 
 .v8s-btn[data-tone="ghost"] {
+  margin: 4px 0 0 2px;
   background: transparent;
   color: var(--fy-text-3);
 }
 
 .v8s-btn[data-tone="ghost"]:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--fy-text-1);
 }
 
@@ -545,8 +593,7 @@
   stroke-width: 1.7;
 }
 
-.v8s-input,
-.v8s-select {
+.v8s-input {
   width: 180px;
   height: 28px;
   padding: 0 8px;
@@ -558,16 +605,7 @@
   outline: none;
 }
 
-.v8s-select {
-  color-scheme: dark;
-}
-
-.v8s-input::placeholder {
-  color: var(--fy-text-4);
-}
-
-.v8s-input:focus,
-.v8s-select:focus {
+.v8s-input:focus {
   box-shadow: inset 0 0 0 1px var(--fy-focus);
 }
 
@@ -575,10 +613,34 @@
   box-shadow: inset 0 0 0 1px var(--fy-danger);
 }
 
+.v8s-select {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--fy-canvas);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-1);
+  font-size: 12px;
+  color-scheme: dark;
+  outline: none;
+}
+
 .v8s-input:disabled,
 .v8s-select:disabled,
 .v8s-switch:disabled {
   cursor: not-allowed;
+}
+
+.v8s-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fy-text-4);
+  font-size: 11.5px;
+}
+
+.v8s-number .v8s-input {
+  width: 96px;
 }
 
 .v8s-switch {
@@ -622,15 +684,24 @@
   background: rgba(255, 255, 255, 0.06);
   box-shadow: inset 0 0 0 1px var(--fy-line-strong);
   color: var(--fy-text-1);
-  font-family: var(--font-mono);
   font-size: 11.5px;
-  line-height: 26px;
-  text-align: center;
+  outline: none;
+  transition: background-color 120ms ease;
+}
+
+.v8s-key:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .v8s-key[data-capturing="true"] {
   box-shadow: inset 0 0 0 1px var(--fy-accent);
   color: var(--fy-accent);
+}
+
+.v8s-bind {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .v8s-cards {
@@ -662,7 +733,6 @@
 
 .v8s-cards button:disabled {
   opacity: 0.5;
-  pointer-events: none;
 }
 
 .v8s-cards b {
@@ -690,8 +760,9 @@
   display: flex;
   justify-content: space-between;
   color: var(--fy-text-4);
-  font-family: var(--font-mono);
   font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 /* --- Extensions: one section per extension -------------------------------- */
@@ -699,7 +770,7 @@
 .v8s-exts {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 22px;
 }
 
 .v8s-ext {
@@ -726,7 +797,6 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.06);
   color: var(--fy-text-2);
-  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
 }
@@ -792,6 +862,10 @@
   height: 24px;
 }
 
+.v8s-ext-subhead .v8s-btn[data-tone="ghost"] {
+  margin: 0;
+}
+
 .v8s-perms {
   display: flex;
   flex-wrap: wrap;
@@ -806,7 +880,6 @@
   border-radius: 999px;
   background: color-mix(in oklab, var(--fy-success) 10%, transparent);
   color: var(--fy-success);
-  font-family: var(--font-mono);
   font-size: 10.5px;
   line-height: 18px;
 }
@@ -816,12 +889,6 @@
   border-color: rgba(217, 162, 127, 0.5);
   background: transparent;
   color: #d9a27f;
-}
-
-.v8s-row-default {
-  color: var(--fy-text-4);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
 }
 
 .v8s-row-error {

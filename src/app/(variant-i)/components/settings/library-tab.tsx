@@ -237,7 +237,7 @@ export function V3SettingsLibraryTab({ settings, onSaveRoot, onRemoveRoot, scanS
           {stats.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd className="mono">{value}</dd>
             </div>
           ))}
         </dl>

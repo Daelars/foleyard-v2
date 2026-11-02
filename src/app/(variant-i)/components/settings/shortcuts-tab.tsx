@@ -121,12 +121,12 @@ export function V3SettingsShortcutsTab({ shortcutBindings, onRebindShortcut, onR
                 <span className="v8s-row-text">
                   <span className="v8s-row-label">{SHORTCUT_LABELS[action]}</span>
                 </span>
-                <span className="v8s-row-control">
-                  <kbd className="v8s-key" data-capturing={rebinding}>
-                    {rebinding ? "Press a key…" : key === "Space" ? "Space" : key.toUpperCase()}
-                  </kbd>
-                  <SettingsButton
-                    tone="ghost"
+                <span className="v8s-bind">
+                  <button
+                    type="button"
+                    className="v8s-key mono"
+                    data-capturing={rebinding}
+                    aria-label={`${SHORTCUT_LABELS[action]} shortcut`}
                     onClick={() =>
                       rebinding
                         ? setRebindingAction(null)
@@ -135,8 +135,8 @@ export function V3SettingsShortcutsTab({ shortcutBindings, onRebindShortcut, onR
                           : undefined
                     }
                   >
-                    {rebinding ? "Cancel" : "Change"}
-                  </SettingsButton>
+                    {rebinding ? "Press a key" : key}
+                  </button>
                 </span>
               </div>
             );

@@ -22,6 +22,9 @@ export const SOUND_SHELF_V2_ADD = "sound-shelf-v2.add-selected";
 export const SOUND_SHELF_V2_REMOVE = "sound-shelf-v2.remove-selected";
 export const SOUND_SHELF_V2_CLEAR = "sound-shelf-v2.clear";
 export const SOUND_SHELF_V2_LIST = "sound-shelf-v2.list";
+export const SOUND_SHELF_V2_LIST_SHELF = "sound-shelf-v2.list-shelf";
+export const SOUND_SHELF_V2_PLAY = "sound-shelf-v2.play";
+export const SOUND_SHELF_V2_UNSHELVE = "sound-shelf-v2.unshelve";
 
 /** add/remove/clear results: how many changed and how many remain. */
 function mutationResultSchema(): ExtensionV2ValueSchema {
@@ -46,6 +49,39 @@ function listResultSchema(): ExtensionV2ValueSchema {
       total: { kind: "number", integer: true, min: 0 },
     },
     required: ["ids", "repaired", "total"],
+  };
+}
+
+/** Shelf list input: `limit` caps rows, the total still reports the shelf. */
+function listShelfInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      limit: { kind: "number", integer: true, min: 1, max: 100 },
+    },
+  };
+}
+
+/** Play result: the live Library sound the renderer should audition. */
+function playResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      fileId: { kind: "string" },
+      filename: { kind: "string" },
+    },
+    required: ["fileId", "filename"],
+  };
+}
+
+/** One row verb input: the shelf row's Library sound id. */
+function fileRowInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      fileId: { kind: "string", minLength: 1 },
+    },
+    required: ["fileId"],
   };
 }
 
@@ -84,6 +120,7 @@ export function createSoundShelfV2Definition(): ExtensionV2Definition {
         title: "Clear Shelf",
         description: "Remove all sounds from the Sound Shelf scratchpad.",
         scope: "global",
+        destructive: true,
         result: mutation,
         docsId: "commands",
       },
@@ -94,6 +131,34 @@ export function createSoundShelfV2Definition(): ExtensionV2Definition {
           "List the sounds on the Sound Shelf scratchpad; entries that left the Library index are pruned.",
         scope: "global",
         result: list,
+        docsId: "commands",
+      },
+      {
+        id: SOUND_SHELF_V2_LIST_SHELF,
+        title: "Sound Shelf rows",
+        description:
+          "List the sounds on the Sound Shelf as shelf rows with play and unshelve verbs. Nothing is changed.",
+        scope: "global",
+        input: listShelfInputSchema(),
+        docsId: "commands",
+      },
+      {
+        id: SOUND_SHELF_V2_PLAY,
+        title: "Play shelf sound",
+        description:
+          "Resolve one Sound Shelf row to its live Library sound so the renderer can audition it.",
+        scope: "global",
+        input: fileRowInputSchema(),
+        result: playResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: SOUND_SHELF_V2_UNSHELVE,
+        title: "Unshelve sound",
+        description: "Remove one sound from the Sound Shelf scratchpad.",
+        scope: "global",
+        input: fileRowInputSchema(),
+        result: mutation,
         docsId: "commands",
       },
     ],
@@ -126,6 +191,37 @@ export function createSoundShelfV2Definition(): ExtensionV2Definition {
         type: "sidebar",
         commandId: SOUND_SHELF_V2_LIST,
         title: "Sound Shelf (v2)",
+      },
+      {
+        id: "sound-shelf-v2.shelf",
+        type: "shelf",
+        commandId: SOUND_SHELF_V2_LIST_SHELF,
+        title: "Sound Shelf",
+        order: 10,
+        shelf: {
+          verbs: [
+            {
+              commandId: SOUND_SHELF_V2_PLAY,
+              label: "Play",
+              icon: "play",
+            },
+            {
+              commandId: SOUND_SHELF_V2_UNSHELVE,
+              label: "Unshelve",
+              icon: "close",
+            },
+          ],
+          // Clearing the scratchpad is destructive to the whole shelf,
+          // so the shared inline confirm asks before it runs.
+          tail: {
+            commandId: SOUND_SHELF_V2_CLEAR,
+            label: "Clear shelf",
+            icon: "trash",
+            destructive: true,
+          },
+          visibleRows: 3,
+          emptyText: "No sounds on the shelf",
+        },
       },
     ],
   };

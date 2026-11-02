@@ -12,6 +12,7 @@ import {
   type IndexedAudioFile,
   type V2HostServices,
   type V2LibraryReadPorts,
+  type V2ShelfPage,
   type V2ShelfPorts,
 } from "yard-core";
 
@@ -22,7 +23,10 @@ import {
   SOUND_SHELF_V2_CLEAR,
   SOUND_SHELF_V2_ID,
   SOUND_SHELF_V2_LIST,
+  SOUND_SHELF_V2_LIST_SHELF,
+  SOUND_SHELF_V2_PLAY,
   SOUND_SHELF_V2_REMOVE,
+  SOUND_SHELF_V2_UNSHELVE,
   type SoundShelfV2ListResult,
   type SoundShelfV2MutationResult,
 } from "./index";
@@ -198,6 +202,149 @@ describe("sound-shelf-v2 add/remove/clear/list", () => {
     expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a", "c"]);
     const command = w.definition.commands.find((c) => c.id === SOUND_SHELF_V2_LIST)!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
+  });
+});
+
+describe("sound-shelf-v2 shelf", () => {
+  async function listShelf(w: World, input: Record<string, unknown> = {}) {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: SOUND_SHELF_V2_ID,
+        commandId: SOUND_SHELF_V2_LIST_SHELF,
+        input,
+        selection: { fileIds: [] },
+      }),
+    );
+  }
+
+  async function runVerb(
+    w: World,
+    commandId: string,
+    input: Record<string, unknown>,
+  ) {
+    return w.host.execute({
+      extensionId: SOUND_SHELF_V2_ID,
+      commandId,
+      input,
+      selection: { fileIds: [] },
+    });
+  }
+
+  it("lists the shelved files as rows with play and unshelve verbs", async () => {
+    const w = world({ seed: ["a", "b"] });
+    const page = await listShelf(w);
+    expect(page.total).toBe(2);
+    expect(page.items.map((item) => item.label)).toEqual(["a.mp3", "b.mp3"]);
+    const a = page.items[0]!;
+    expect(a.id).toBe("a");
+    expect(a.value).toBe("1:00");
+    expect(a.lines?.map((line) => line.id)).toEqual(["folder", "format"]);
+    expect(a.lines?.[1].value).toBe("MP3 / 44.1 kHz");
+    expect(a.verbs?.map((verb) => verb.commandId)).toEqual([
+      SOUND_SHELF_V2_PLAY,
+      SOUND_SHELF_V2_UNSHELVE,
+    ]);
+    expect(a.verbs?.map((verb) => verb.input)).toEqual([
+      { fileId: "a" },
+      { fileId: "a" },
+    ]);
+    // Listing writes nothing and leaves the scratchpad untouched.
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a", "b"]);
+  });
+
+  it("caps the page while the badge total reports the whole shelf", async () => {
+    const w = world({ seed: ["a", "b", "c"] });
+    const page = await listShelf(w, { limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(3);
+  });
+
+  it("repairs unindexed sounds before building rows", async () => {
+    const w = world({ files: [record("a"), record("c")], seed: ["a", "gone", "c"] });
+    const page = await listShelf(w);
+    expect(page.items.map((item) => item.id)).toEqual(["a", "c"]);
+    expect(page.total).toBe(2);
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a", "c"]);
+  });
+
+  it("runs the row's play verb and returns the live audition target", async () => {
+    const w = world({ seed: ["a"] });
+    const row = (await listShelf(w)).items[0]!;
+    const play = row.verbs!.find(
+      (verb) => verb.commandId === SOUND_SHELF_V2_PLAY,
+    )!;
+    const value = immediateValue<{ fileId: string; filename: string }>(
+      await runVerb(w, play.commandId, play.input as Record<string, unknown>),
+    );
+    expect(value).toEqual({ fileId: "a", filename: "a.mp3" });
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a"]);
+  });
+
+  it("rejects play for a sound that is not in the Library index", async () => {
+    const w = world({ seed: ["a"] });
+    const result = await runVerb(w, SOUND_SHELF_V2_PLAY, { fileId: "gone" });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
+  });
+
+  it("unshelves exactly the row's sound and reports the remaining total", async () => {
+    const w = world({ seed: ["a", "b"] });
+    const row = (await listShelf(w)).items[0]!;
+    const unshelve = row.verbs!.find(
+      (verb) => verb.commandId === SOUND_SHELF_V2_UNSHELVE,
+    )!;
+    const value = immediateValue<SoundShelfV2MutationResult>(
+      await runVerb(w, unshelve.commandId, unshelve.input as Record<string, unknown>),
+    );
+    expect(value).toEqual({ added: 0, removed: 1, total: 1 });
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["b"]);
+    expect((await listShelf(w)).items.map((item) => item.id)).toEqual(["b"]);
+  });
+
+  it("rejects unshelving a stale row instead of reporting a false success", async () => {
+    const w = world({ seed: ["a"] });
+    const result = await runVerb(w, SOUND_SHELF_V2_UNSHELVE, { fileId: "b" });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a"]);
+  });
+
+  it("clears the whole shelf through the declared tail verb", async () => {
+    const w = world({ seed: ["a", "b"] });
+    const value = immediateValue<SoundShelfV2MutationResult>(
+      await runVerb(w, SOUND_SHELF_V2_CLEAR, {}),
+    );
+    expect(value).toEqual({ added: 0, removed: 2, total: 0 });
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual([]);
+  });
+
+  it("keeps the shelf and its verbs behind the same permission preflight", async () => {
+    const w = world({ granted: [], seed: ["a"] });
+    for (const [commandId, input] of [
+      [SOUND_SHELF_V2_LIST_SHELF, {}],
+      [SOUND_SHELF_V2_PLAY, { fileId: "a" }],
+      [SOUND_SHELF_V2_UNSHELVE, { fileId: "a" }],
+    ] as const) {
+      const result = await runVerb(w, commandId, input);
+      expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+    }
+    expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a"]);
+  });
+
+  it("declares the shelf contribution for the V8 sidebar", () => {
+    const definition = createSoundShelfV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(SOUND_SHELF_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      SOUND_SHELF_V2_PLAY,
+      SOUND_SHELF_V2_UNSHELVE,
+    ]);
+    expect(shelf?.shelf?.tail).toMatchObject({
+      commandId: SOUND_SHELF_V2_CLEAR,
+      label: "Clear shelf",
+      destructive: true,
+    });
+    expect(shelf?.shelf?.visibleRows).toBe(3);
   });
 });
 

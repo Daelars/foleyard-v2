@@ -55,7 +55,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 43 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 46 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -103,8 +103,11 @@ approval; settings namespaces exist only where the port declares settings
 | `smart-collections-v2.save-search` | global | — | | yes | yes | `commands` |
 | `sound-shelf-v2.add-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.remove-selected` | selection | required | | — | yes | `commands` |
-| `sound-shelf-v2.clear` | global | — | | — | yes | `commands` |
+| `sound-shelf-v2.clear` | global | — | destructive | — | yes | `commands` |
 | `sound-shelf-v2.list` | global | — | | — | yes | `commands` |
+| `sound-shelf-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `sound-shelf-v2.play` | global | — | | yes | yes | `commands` |
+| `sound-shelf-v2.unshelve` | global | — | | yes | yes | `commands` |
 
 Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.

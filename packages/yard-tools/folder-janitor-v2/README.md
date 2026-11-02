@@ -12,18 +12,22 @@ unusual formats, and missing files, then clean up.
 
 ## Layout
 
-- `src/definition.ts` — v2 definition: id `folder-janitor-v2`, four
+- `src/definition.ts` — v2 definition: id `folder-janitor-v2`, seven
   commands (`.scan-library`, `.scan-folder`, `.remove-files`,
-  `.delete-folders`), two settings, five contributions. Permissions:
-  `library:read`, `library:write`, `files:read`, `files:delete`,
-  `settings:read`, `settings:write`. No `requiredCapabilities`.
+  `.delete-folders`, `.list-shelf`, `.remove-finding`,
+  `.remove-all-findings`), two settings, six contributions including the
+  V8 shelf. Permissions: `library:read`, `library:write`, `files:read`,
+  `files:delete`, `settings:read`, `settings:write`. No
+  `requiredCapabilities`.
 - `src/policy.ts` — pure issue derivation from Library index metadata
   (duplicate, empty/`broken`, tiny, unusual format), format/threshold
-  parsing, path normalization, and the parallel-array report shape.
+  parsing, path normalization, shelf label/size/directory helpers, and
+  the parallel-array report shape.
 - `src/handlers.ts` — scan orchestration (index paging + bounded folder
-  walk), `remove-files` (index mutation), and the destructive
-  `delete-folders` plan contract. No v1 imports, no `node:fs`, no
-  recursive `rmdir`.
+  walk), `remove-files` (index mutation), the destructive
+  `delete-folders` plan contract, the shelf list/remove commands, and
+  the latest-scan persistence the shelf reads. No v1 imports, no
+  `node:fs`, no recursive `rmdir`.
 
 ## Run-mode contract
 
@@ -31,11 +35,54 @@ unusual formats, and missing files, then clean up.
   index and walk folders through the bounded listing op, reporting
   progress and honoring cancellation. They also run in `direct`
   execute (progress/cancel become no-ops). Read-only: no plan needed.
+  Each completed scan persists its file findings for the shelf
+  (`latest-shelf-scan` in extension state).
 - **remove-files** — immediate. Marks the selected index IDs removed
   (`library:write`); reversible at the index level.
 - **delete-folders** — destructive: `direct` previews a review plan;
   `apply` deletes each empty folder only after the host records the
   review stamp. A client `confirmed` flag is never sufficient.
+- **list-shelf / remove-finding / remove-all-findings** — the V8 shelf.
+  `list-shelf` is read-only and returns a `V2ShelfPage`; the two remove
+  commands are immediate and destructive (`library:write`), and go
+  through the same execute preflight as every other command.
+
+## V8 shelf
+
+The `folder-janitor-v2.shelf-findings` contribution lists the most
+recent scan as shelf rows: `Tiny` (`tiny-file`), `Empty` (`broken`, an
+empty audio file) and `Format` (`weird-format`). Each row shows the
+containing folder, size and reason, and carries one Remove verb whose
+input is the exact `remove-finding` call (`{ fileIds }`). The shelf tail
+is **Remove all**, which marks every sound the latest scan lists as a
+shelf finding removed from the index. Both removes are destructive, so
+the shared `<ExtensionShelf>` renders the inline confirmation before
+invoking them.
+
+Details and limits:
+
+- **Latest scan only, held by the tool.** The scan result was not
+  persisted before this shelf; `scan-library` and `scan-folder` now
+  store the file findings they found under `latest-shelf-scan`. The
+  shelf answers from that snapshot between runs; a new scan replaces
+  it. Nothing re-runs a scan to render the shelf.
+- **Index removal, not disk deletion.** `remove-finding` and
+  `remove-all-findings` call the same `libraryMutations.markRemoved`
+  operation as `remove-files`. They mark rows removed from the Library
+  index and never unlink a file, so no new filesystem path or grant is
+  involved. Removed sounds drop out of the stored snapshot, so a
+  refreshed shelf matches the index.
+- **What stays out.** Empty folders need the reviewed `delete-folders`
+  plan (a shelf verb must return an immediate value), duplicates need a
+  keep-one decision, and `missing-file` has nothing left to remove.
+  Those findings remain in the scan report, not in the shelf.
+- **No Keep.** Folder Janitor has no ignore/exclusion store today, so
+  the shelf does not offer Keep; persist an ignore only when the tool
+  gains one. Rows only offer Remove.
+- **Bounds.** The snapshot keeps at most `MAX_SHELF_FINDINGS` (500)
+  file findings; `list-shelf` returns at most 100 rows and reports the
+  full live count as `total`, so the badge stays honest when the page
+  is capped.
 
 ## Policies
 
@@ -76,6 +123,7 @@ unusual formats, and missing files, then clean up.
 | `broken` (unreadable, not-a-file) | **Partial** | v1 read each file to tell unreadable/non-file from missing; v2 reports empty files as `broken` and absent files as `missing-file`, but cannot distinguish an unreadable-but-present file (no `stat` op) — recorded limitation |
 | Remove Files from Index | Same, via `remove-files` | `library:write` (v1 used `files:write`); unknown IDs reported, never fail the batch |
 | Delete Empty Folders | Same, via `delete-folders` + review | v1 deleted on call; v2 requires the review stamp and rechecks containment + emptiness at delete time |
+| V8 sidebar shelf (new) | Latest scan's tiny/empty/format sounds, Remove per row and Remove all | Immediate `remove-finding` / `remove-all-findings` mark index rows removed; folder deletes stay in the reviewed report |
 | Settings (threshold, formats) | Same, own namespace | `folder-janitor-v2.*`; per-run input can override |
 | `janitor.scan` / `library.write` / `files.delete` capabilities | Permission-only | Matches the make-pack-v2 precedent |
 
@@ -92,3 +140,6 @@ time); and silent v1→v2 settings migration.
    (palette), or Scan Folder (folder menu); review the
    report. Remove indexed files (row/bulk menu) or delete empty folders
    — deletes preview first and require confirmation.
+4. After a scan, the V8 sidebar's Folder Janitor shelf shows the same
+   tiny, empty and unusual-format sounds. Remove a row (inline confirm)
+   or **Remove all**; both mark index rows removed.

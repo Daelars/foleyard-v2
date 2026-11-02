@@ -9,7 +9,7 @@ Each tool declares a manifest, commands, permissions, and settings against
 | Package | Extension id | Commands | Docs |
 | --- | --- | --- | --- |
 | `sound-shelf-v2` (`@foleyard/sound-shelf-v2`) | `sound-shelf-v2` | 4 — shelf add/remove/clear/list | `docs/extensions-v2.md`, `docs/commands.md` |
-| `folder-janitor-v2` (`@foleyard/folder-janitor-v2`) | `folder-janitor-v2` | 4 — scan library/folder, remove files, delete folders | `docs/extensions-v2.md`, `docs/commands.md` |
+| `folder-janitor-v2` (`@foleyard/folder-janitor-v2`) | `folder-janitor-v2` | 7 — scan library/folder, remove files, delete folders, list/remove shelf findings | `docs/extensions-v2.md`, `docs/commands.md` |
 | `smart-collections-v2` (`@foleyard/smart-collections-v2`) | `smart-collections-v2` | 1 — save search | `docs/extensions-v2.md`, `docs/collections.md` |
 | `make-pack-v2` (`@foleyard/make-pack-v2`) | `make-pack-v2` | 3 — pack from selection/shelf/recent | `docs/extensions-v2.md`, `docs/commands.md` |
 | `drop-rules-v2` (`@foleyard/drop-rules-v2`) | `drop-rules-v2` | 4 — configure/preview/apply/prepare-drag | `docs/extensions-v2.md`, `docs/filesystem.md` |

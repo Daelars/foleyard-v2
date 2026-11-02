@@ -85,6 +85,11 @@ commandId, selection, input }`:
 5. The badge count is the page `total`; the running pip comes from
    `GET /api/extensions-v2/jobs/summary`
    (`V2JobManager.listJobsByExtension`) over the bounded job history.
+6. The list command owns where rows come from. Auto Tag reads its
+   candidate queue; Folder Janitor reads the latest scan snapshot it
+   persisted in extension state, so the shelf renders between scans.
+   Rows are live-filtered against the index, and the shelf's remove
+   commands edit the same snapshot so the next reread matches.
 
 
 Module dependency direction (enforced by

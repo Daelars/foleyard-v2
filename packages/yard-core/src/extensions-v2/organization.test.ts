@@ -30,6 +30,10 @@ function setup(overrides?: Partial<V2OrganizationFactoryArgs>) {
   const collectionPorts: V2CollectionPorts = {
     list: () => [...collections.values()],
     get: (id) => collections.get(id) ?? null,
+    countSmart: (id) => {
+      const entry = collections.get(id);
+      return entry?.isSmart ? 2 : null;
+    },
     createSmart: (name, filter) => {
       calls.push("persist:collections");
       const id = `c${collections.size + 1}`;
@@ -102,6 +106,7 @@ describe("v2 organization permission confinement", () => {
   it("denies reads and writes without their permission", () => {
     const { collections, tags } = setup({ effectivePermissions: [] });
     expect(() => collections.list()).toThrowError(/"collections:read"/);
+    expect(() => collections.countSmart("c1")).toThrowError(/"collections:read"/);
     expect(() => collections.createSmart("Night", "night")).toThrowError(/"collections:write"/);
     expect(() => tags.list()).toThrowError(/"tags:read"/);
     expect(() => tags.create("night")).toThrowError(/"tags:write"/);
@@ -155,6 +160,14 @@ describe("v2 collections", () => {
     const { collections } = setup();
     expect(() => collections.updateSmartFilter("missing", "night")).toThrowError(/does not exist/);
     expect(() => collections.deleteCollection("missing")).toThrowError(/does not exist/);
+  });
+
+  it("counts only smart Collections through the read port", () => {
+    const { collections } = setup();
+    expect(collections.countSmart("c1")).toBeNull();
+    const created = collections.createSmart("Night", "night");
+    expect(collections.countSmart(created.id)).toBe(2);
+    expect(collections.countSmart("missing")).toBeNull();
   });
 
   it("detaches and deletes with notification after persist", () => {

@@ -31,6 +31,13 @@ export const V2_MAX_TAG_NAME_LENGTH = 80;
 export type V2CollectionPorts = {
   list(): Collection[];
   get(id: string): Collection | null;
+  /**
+   * Matching-file count for one smart Collection, resolved by the app's
+   * filter service. `null` when the Collection is regular, missing, or
+   * has no valid query. Hosts without a count port fall back to the
+   * Collection's `fileCount`.
+   */
+  countSmart?(id: string): number | null;
   createSmart(name: string, filter: string): string;
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -94,6 +101,8 @@ export type V2CoverageAggregate = {
 export type V2CollectionOperations = {
   list(): Collection[];
   get(id: string): Collection | null;
+  /** Matching-file count for a smart Collection, or null when not measurable. */
+  countSmart(id: string): number | null;
   createSmart(name: string, filter: string): { id: string };
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -220,6 +229,14 @@ export function createV2CollectionOperations(args: V2OrganizationFactoryArgs): V
     get(id: string): Collection | null {
       require("collections:read");
       return ports().get(checkId(id, "Collection ID"));
+    },
+    countSmart(id: string): number | null {
+      require("collections:read");
+      const cleanId = checkId(id, "Collection ID");
+      const collection = ports().get(cleanId);
+      if (!collection?.isSmart) return null;
+      if (ports().countSmart) return ports().countSmart!(cleanId);
+      return collection.fileCount ?? null;
     },
     createSmart(name: string, filter: string): { id: string } {
       require("collections:write");
@@ -440,6 +457,7 @@ export function denyV2OrganizationOperations(extensionId: string): {
   const collections: V2CollectionOperations = {
     list: () => deny("collections:read"),
     get: () => deny("collections:read"),
+    countSmart: () => deny("collections:read"),
     createSmart: () => deny("collections:write"),
     updateSmartFilter: () => deny("collections:write"),
     attachFile: () => deny("collections:write"),

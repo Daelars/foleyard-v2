@@ -114,25 +114,18 @@
 }
 
 /*
- * I-styled toast host (Sonner). Renders outside [data-variant-i] (the
- * toaster lives in the root layout tree), so tone rings are declared here
- * against sonner's data-type attribute. The host sets the --vi-* tokens it
- * needs as inline styles on the viewport.
+ * V8 toast host (Sonner). Renders outside [data-variant-i] (the toaster
+ * lives in the root layout tree), so the host sets the --fy-* tokens it
+ * needs as inline styles. Every toast is the same neutral pill; a failure
+ * is the only tone that colours its line.
  */
-.vi-toast-host [data-sonner-toast][data-type="success"] {
-  border-color: rgba(110, 231, 183, 0.25) !important;
+.vi-toast-host [data-sonner-toast] {
+  border-color: var(--fy-line-strong) !important;
 }
 
-.vi-toast-host [data-sonner-toast][data-type="error"] {
-  border-color: color-mix(in oklab, var(--accent-fill) 45%, transparent) !important;
-}
-
-.vi-toast-host [data-sonner-toast][data-type="warning"] {
-  border-color: rgba(252, 211, 77, 0.25) !important;
-}
-
-.vi-toast-host [data-sonner-toast][data-type="info"] {
-  border-color: rgba(255, 255, 255, 0.16) !important;
+.vi-toast-host [data-sonner-toast][data-type="error"] [data-title],
+.vi-toast-host [data-sonner-toast][data-type="error"] [data-description] {
+  color: var(--fy-danger, #e5484d) !important;
 }
 
 [data-variant-i] .vi-scroll::-webkit-scrollbar {

@@ -202,7 +202,10 @@ const V3AudioPlayerContent = forwardRef<
   }, [selectedFile.format, nextTitle]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4">
+    <div
+      data-fy-player
+      className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
+    >
       <div className="pointer-events-auto w-full max-w-3xl">
         <TransportPanel>
           <div className="flex items-center gap-3">

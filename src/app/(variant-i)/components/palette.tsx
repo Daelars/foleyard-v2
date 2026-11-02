@@ -13,6 +13,12 @@ import "./palette.css";
 /** Section names are navigation metadata, not row detail (V8 shows none). */
 const SECTION_HINTS = new Set(["view", "transport", "file", "tool", "sound"]);
 
+/** Settings is bound to Ctrl+, — the row shows the chord, not the bare key. */
+function shortcutLabel(entry: PaletteEntry): string | undefined {
+  if (!entry.shortcut) return undefined;
+  return entry.id === "view:settings" ? `Ctrl+${entry.shortcut}` : entry.shortcut;
+}
+
 export function V3CommandPalette({
   open,
   query,
@@ -48,7 +54,7 @@ export function V3CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-[14vh]"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/55 p-4 pt-[14vh]"
       onClick={onClose}
     >
       <div
@@ -97,8 +103,8 @@ export function V3CommandPalette({
                 onMouseEnter={() => onHoverEntry(index)}
               >
                 <span>{entry.label}</span>
-                {entry.shortcut ? (
-                  <kbd className="v8f-pal-hint">{entry.shortcut}</kbd>
+                {shortcutLabel(entry) ? (
+                  <kbd className="v8f-pal-hint">{shortcutLabel(entry)}</kbd>
                 ) : entry.hint && !SECTION_HINTS.has(entry.hint) ? (
                   <span className="v8f-pal-hint">{entry.hint}</span>
                 ) : null}

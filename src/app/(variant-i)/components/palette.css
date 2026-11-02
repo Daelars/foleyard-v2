@@ -1,6 +1,7 @@
 /*
- * Command palette in the V8 visual language (V8 redesign): one search row,
- * then plain rows with the bound key on the right. Restyle only.
+ * Command palette in the V8 visual language (V8 redesign): the prototype's
+ * 520px panel on the safer `--fy-panel`, one 46px search row, then plain 34px
+ * rows with the bound key on the right. Restyle only.
  */
 
 /* --- Command palette ------------------------------------------------------ */
@@ -10,7 +11,15 @@
   overflow: hidden;
   border: 1px solid var(--fy-line-strong);
   border-radius: 12px;
-  background: var(--fy-shell);
+  background: var(--fy-panel);
+  color: var(--fy-text-1);
+  font-family:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.4px;
+  -webkit-font-smoothing: antialiased;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
@@ -47,13 +56,12 @@
 .v8f-pal-list {
   max-height: 320px;
   overflow-y: auto;
-  padding: 6px;
 }
 
 .v8f-pal-row {
   display: flex;
   width: 100%;
-  min-height: 34px;
+  height: 34px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -83,8 +91,23 @@
 .v8f-pal-hint {
   flex-shrink: 0;
   color: var(--fy-text-4);
-  font-family: var(--font-mono);
+  font-family: var(--v8f-pal-mono);
   font-size: 10.5px;
+}
+
+.v8f-pal kbd.v8f-pal-hint {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 10px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.v8f-pal {
+  --v8f-pal-mono:
+    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
+    monospace;
 }
 
 .v8f-pal-empty {

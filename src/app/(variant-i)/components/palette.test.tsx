@@ -12,6 +12,7 @@ import type { PaletteEntry } from "@/components/CommandPalette/command-palette";
 const entries: PaletteEntry[] = [
   { id: "transport:toggle-play", label: "Pause", section: "transport", hint: "transport", shortcut: "Space" },
   { id: "sound:1", label: "kick.wav", section: "sound", hint: "WAV · 0:02" },
+  { id: "view:settings", label: "Open settings", section: "view", hint: "view", shortcut: "," },
 ];
 
 beforeAll(() => {
@@ -37,6 +38,7 @@ describe("V8 command palette", () => {
 
     expect(screen.getByText("Pause")).toBeTruthy();
     expect(screen.getByText("Space")).toBeTruthy();
+    expect(screen.getByText("Ctrl+,")).toBeTruthy();
     expect(screen.getByText("WAV · 0:02")).toBeTruthy();
     expect(screen.queryByText("transport")).toBeNull();
     expect(screen.queryByText("sound")).toBeNull();

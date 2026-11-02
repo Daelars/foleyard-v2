@@ -7,6 +7,8 @@
 import type Database from "better-sqlite3";
 import path from "node:path";
 
+import { backupBeforeMigration } from "./backup";
+
 function ensureColumn(
   sqlite: Database.Database,
   tableName: string,
@@ -77,6 +79,61 @@ export type DatabaseVersionInfo = {
 };
 
 /**
+ * Raised before any migration statement runs when the ledger records a schema
+ * newer than this build understands. An older build must not "upgrade" a
+ * database a newer build wrote: it would add nothing and could baseline the
+ * ledger to a version it does not actually implement.
+ */
+export class DatabaseSchemaTooNewError extends Error {
+  readonly appliedVersion: number;
+  readonly supportedVersion: number;
+
+  constructor(appliedVersion: number, supportedVersion: number) {
+    super(
+      `Database schema version ${appliedVersion} is newer than this build supports ` +
+        `(${supportedVersion}). This build refuses to open or migrate it. Install ` +
+        `the Foleyard build that created this database, or point this build at a ` +
+        `copy taken before that upgrade. The database was left untouched.`,
+    );
+    this.name = "DatabaseSchemaTooNewError";
+    this.appliedVersion = appliedVersion;
+    this.supportedVersion = supportedVersion;
+  }
+}
+
+/**
+ * Highest version in the ledger, or `null` for a pre-ledger database. Never
+ * creates the ledger or writes anything.
+ */
+function readAppliedSchemaVersion(sqlite: Database.Database): number | null {
+  const tables = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'",
+    )
+    .all() as Array<{ name: string }>;
+  if (tables.length === 0) return null;
+  const row = sqlite
+    .prepare("SELECT MAX(version) AS version FROM schema_migrations")
+    .get() as { version: number | null } | undefined;
+  return row?.version ?? null;
+}
+
+/**
+ * Read-only check that this build can touch the database. Returns the applied
+ * version (or `null`) and throws `DatabaseSchemaTooNewError` for a newer schema.
+ */
+export function assertDatabaseSchemaSupported(sqlite: Database.Database) {
+  const appliedVersion = readAppliedSchemaVersion(sqlite);
+  if (appliedVersion !== null && appliedVersion > CURRENT_SCHEMA_VERSION) {
+    throw new DatabaseSchemaTooNewError(
+      appliedVersion,
+      CURRENT_SCHEMA_VERSION,
+    );
+  }
+  return appliedVersion;
+}
+
+/**
  * Read-only version probe. Never initializes or migrates; absence of the
  * ledger means unversioned (pre-ledger) rather than version 0.
  */
@@ -91,13 +148,9 @@ export function getDatabaseVersionInfo(sqlite?: Database.Database): DatabaseVers
     }
   }
   try {
-    const tables = sqlite
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
-      .all() as Array<{ name: string }>;
-    if (tables.length === 0) return { state: "ready", migration: "unversioned" };
-    const rows = sqlite.prepare("SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1").all() as Array<{ version: number }>;
-    if (rows.length === 0) return { state: "ready", migration: "unversioned" };
-    return { state: "ready", migration: "versioned", appliedVersion: rows[0].version };
+    const appliedVersion = readAppliedSchemaVersion(sqlite);
+    if (appliedVersion === null) return { state: "ready", migration: "unversioned" };
+    return { state: "ready", migration: "versioned", appliedVersion };
   } catch {
     return { state: "unavailable", migration: "unversioned" };
   }
@@ -114,6 +167,14 @@ function recordSchemaVersion(sqlite: Database.Database, version: number) {
 }
 
 export function initializeDatabaseSchema(sqlite: Database.Database) {
+  // Refuse before touching anything: a newer build owns this file's schema.
+  const appliedVersion = assertDatabaseSchemaSupported(sqlite);
+
+  // Snapshot first, migrate second. No pending migration means nothing to
+  // protect, so ordinary starts copy nothing. A failed copy throws and the
+  // migration does not run.
+  backupBeforeMigration(sqlite, appliedVersion, CURRENT_SCHEMA_VERSION);
+
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,

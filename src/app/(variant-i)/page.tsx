@@ -53,7 +53,7 @@ import { V3DesktopTitleBar } from "./components/title-bar";
 import { V3ExtensionGrid } from "./components/extensions/extension-grid";
 import { V3FolderJanitorDialog } from "./components/ext-flows/folder-janitor";
 import { V3LibraryGathererDialog } from "./components/ext-flows/library-gatherer";
-import { V3OnboardingDialog } from "./components/onboarding";
+import { V3FirstRun } from "./components/onboarding";
 import { V3FileTable } from "./components/file-table/file-table";
 import { V3OrganizeView } from "./components/organize";
 import { V3SettingsDialog } from "./components/settings/settings-dialog";
@@ -792,6 +792,19 @@ function AppV3Content() {
         <main className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-transparent">
           <V3DesktopTitleBar />
 
+          {settingsScan.showOnboarding ? (
+            <V3FirstRun
+              scanStatus={settingsScan.scanStatus}
+              onSaveRoot={settingsScan.saveLibraryRoot}
+              onStartScan={settingsScan.startLibraryScan}
+              onComplete={settingsScan.handleCompleteOnboarding}
+              onDone={() => {
+                settingsScan.setShowOnboarding(false);
+                void reloadAfterScan();
+              }}
+            />
+          ) : (
+            <>
           <header className="shrink-0 px-4 pt-4 md:px-5">
             <div className="flex items-center gap-3">
               <Button
@@ -1091,6 +1104,8 @@ function AppV3Content() {
               </div>
             </>
           )}
+            </>
+          )}
         </main>
       </div>
 
@@ -1172,14 +1187,6 @@ function AppV3Content() {
         onResetShortcuts={handleResetShortcuts}
         removeDefault={settingsScan.removeDefault}
         onRemoveDefaultChange={settingsScan.handleRemoveDefaultChange}
-      />
-
-      <V3OnboardingDialog
-        open={settingsScan.showOnboarding}
-        onOpenChange={settingsScan.setShowOnboarding}
-        onSaveRoot={settingsScan.saveLibraryRoot}
-        onStartScan={settingsScan.startLibraryScan}
-        onComplete={settingsScan.handleCompleteOnboarding}
       />
 
       <V3FolderJanitorDialog

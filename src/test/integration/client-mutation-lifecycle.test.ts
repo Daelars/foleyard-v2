@@ -36,7 +36,6 @@ import {
 } from "@/app/library/use-tags";
 import { consumeFavoritesTotal } from "@/app/library/use-favorites";
 import { toShelfFileIds } from "@/app/library/use-shelf-v2";
-import { resolveBulkRemove } from "@/app/library/use-bulk-actions";
 import {
   applyEnterView,
   applyFilterTag,
@@ -543,8 +542,6 @@ describe("client mutation lifecycle", () => {
       "b",
     ]);
     expect(toShelfFileIds([{ id: "a" }, { id: "b" }])).toEqual(["a", "b"]);
-    expect(resolveBulkRemove({ stage: "confirm", choice: "disk" }, ["a"])).toBe("disk");
-    expect(resolveBulkRemove({ stage: "choose" }, ["a"])).toBeNull();
 
     // View routing: top-level views, tags, directories, collections, rail.
     const composed = {

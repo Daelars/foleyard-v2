@@ -1,67 +1,124 @@
 "use client";
 
-// app-v3 adapter for SelectionBulkBar: same bulk-action contract
-// (save all / queue / shelf / tag / staged library|disk removal / clear,
-// plus the v2 selection-actions slot), I bulk-bar treatment.
+// app-v3 adapter for SelectionBulkBar: same bulk-action contract (save all,
+// queue, shelf, tag, remove, clear, plus extension actions), drawn as V8's
+// bulk pill in the player's slot. Removal asks inline and executes against
+// the Settings → General default target.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Bookmark, ListPlus, Star, Tag, Trash2, X } from "lucide-react";
 
-import { BulkBar, Menu, MenuItem, type RemoveStage } from "@/components/variant-i";
+import { ConfirmInline } from "@/components/variant-i";
 import type { FileTableFileTag } from "@/components/FileTable/types";
 
-export type BulkRemoveStage =
-  | { stage: "choose" }
-  | { stage: "confirm"; choice: "library" | "disk" };
+import "./bulk-bar.css";
+import { V8Menu, V8MenuItem } from "./file-table/menu";
 
-function toRemoveStage(stage: BulkRemoveStage | null): RemoveStage {
-  if (!stage) return null;
-  if (stage.stage === "choose") return "choose";
-  return { confirm: stage.choice };
+export function BulkChip({
+  icon,
+  open = false,
+  disabled = false,
+  onClick,
+  title,
+  children,
+}: {
+  icon: React.ReactNode;
+  open?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="v8b-chip"
+      data-open={open ? "true" : undefined}
+      disabled={disabled}
+      title={title}
+      onClick={onClick}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function BulkIcon({
+  icon,
+  label,
+  tone,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone?: "danger";
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="v8b-icon"
+      data-tone={tone}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {icon}
+    </button>
+  );
+}
+
+export function BulkDivider() {
+  return <span aria-hidden className="v8b-divider" />;
 }
 
 export function V3SelectionBulkBar({
   count,
   tags,
   soundShelfEnabled,
+  removeDefault,
+  asking,
   onSaveAll,
   onAddToQueue,
   onAddToShelf,
   onTag,
-  onRemove,
-  bulkRemove,
-  removeDefault,
-  onChooseRemove,
+  onAskRemove,
   onConfirmRemove,
   onCancelRemove,
   onClear,
-  v2Actions,
+  children,
 }: {
   count: number;
   tags: FileTableFileTag[];
   soundShelfEnabled: boolean;
+  removeDefault: "library" | "disk";
+  asking: boolean;
   onSaveAll: () => void;
   onAddToQueue: () => void;
   onAddToShelf: () => void;
   onTag: (tagId: string) => void;
-  onRemove: () => void;
-  bulkRemove: BulkRemoveStage | null;
-  removeDefault: "library" | "disk";
-  onChooseRemove: (choice: "library" | "disk") => void;
+  onAskRemove: () => void;
   onConfirmRemove: () => void;
   onCancelRemove: () => void;
   onClear: () => void;
-  v2Actions?: React.ReactNode;
+  /** Extra chips (extension selection actions, Make Pack). */
+  children?: React.ReactNode;
 }) {
   const [tagOpen, setTagOpen] = useState(false);
-  const [tagPos, setTagPos] = useState<{ top: number; left: number } | null>(null);
-  const tagTriggerRef = useRef<HTMLButtonElement>(null);
+  const [tagPos, setTagPos] = useState<{ bottom: number; left: number } | null>(
+    null,
+  );
+  const tagTriggerRef = useRef<HTMLSpanElement>(null);
   const tagMenuRef = useRef<HTMLDivElement>(null);
 
   const measure = useCallback(() => {
     const trigger = tagTriggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    setTagPos({ top: rect.bottom + 6, left: Math.max(8, rect.right - 192) });
+    setTagPos({
+      bottom: window.innerHeight - rect.top + 8,
+      left: Math.min(Math.max(8, rect.left), window.innerWidth - 232),
+    });
   }, []);
 
   useEffect(() => {
@@ -69,14 +126,17 @@ export function V3SelectionBulkBar({
     measure();
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!tagTriggerRef.current?.contains(target) && !tagMenuRef.current?.contains(target)) {
+      if (
+        !tagTriggerRef.current?.contains(target) &&
+        !tagMenuRef.current?.contains(target)
+      ) {
         setTagOpen(false);
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setTagOpen(false);
-        tagTriggerRef.current?.focus();
+        tagTriggerRef.current?.querySelector("button")?.focus();
       }
     };
     const onReposition = () => measure();
@@ -94,87 +154,95 @@ export function V3SelectionBulkBar({
 
   const tagMenu = (
     <>
-      <button
-        ref={tagTriggerRef}
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={tagOpen}
-        onClick={() => (tagOpen ? setTagOpen(false) : (measure(), setTagOpen(true)))}
-        className="inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[var(--vi-edge)] bg-[linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.018))] px-3 text-xs font-medium text-zinc-200 shadow-[var(--vi-lift)] outline-none transition-[background-color,border-color,box-shadow,color,transform] duration-150 motion-reduce:transition-none motion-safe:hover:-translate-y-px motion-safe:active:translate-y-px motion-safe:active:scale-[0.97] hover:border-[var(--vi-edge-hi)] hover:text-zinc-50 hover:bg-[linear-gradient(180deg,rgba(255,255,255,0.075),rgba(255,255,255,0.03))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0a0e] [&_svg]:size-3.5 [&_svg]:text-zinc-400"
-      >
-        <TagsGlyph />
-        Tag
-      </button>
+      <span className="v8b-anchor" ref={tagTriggerRef}>
+        <BulkChip
+          icon={<Tag aria-hidden />}
+          open={tagOpen}
+          onClick={() => (tagOpen ? setTagOpen(false) : (measure(), setTagOpen(true)))}
+          title={`Tag ${count} sounds`}
+        >
+          Tag
+        </BulkChip>
+      </span>
       {tagOpen && tagPos ? (
         <div
           ref={tagMenuRef}
-          role="menu"
-          aria-label="Tag selected sounds"
-          style={{ top: tagPos.top, left: tagPos.left }}
-          className="fixed z-[70] w-48 [animation:vi-menu-in_0.14s_ease-out] motion-reduce:[animation:none]"
+          className="fixed z-[70]"
+          style={{ bottom: tagPos.bottom, left: tagPos.left }}
         >
-          <Menu label={`Tag ${count} sounds`}>
+          <V8Menu label={`Tag ${count} sounds`}>
             {tags.length === 0 ? (
-              <MenuItem disabled>No tags yet</MenuItem>
+              <V8MenuItem disabled>No tags yet</V8MenuItem>
             ) : (
               tags.map((tag) => (
-                <MenuItem
+                <V8MenuItem
                   key={tag.id}
+                  icon={
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
+                    />
+                  }
                   onClick={() => {
                     setTagOpen(false);
                     onTag(tag.id);
                   }}
                 >
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: tag.color ?? "var(--accent-fill)" }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                  <Check aria-hidden className="size-3.5 shrink-0 text-transparent" />
-                </MenuItem>
+                  {tag.name}
+                </V8MenuItem>
               ))
             )}
-          </Menu>
+          </V8Menu>
         </div>
       ) : null}
     </>
   );
 
   return (
-    <BulkBar
-      count={count}
-      removeDefault={removeDefault}
-      stage={toRemoveStage(bulkRemove)}
-      onStageChange={(stage) => {
-        if (stage === null) {
-          onCancelRemove();
-          return;
-        }
-        if (stage === "choose") {
-          onRemove();
-          return;
-        }
-        onChooseRemove(stage.confirm);
-      }}
-      onConfirm={onConfirmRemove}
-      onSaveAll={onSaveAll}
-      onAddToQueue={onAddToQueue}
-      onAddToShelf={soundShelfEnabled ? onAddToShelf : undefined}
-      onTag={undefined}
-      onClear={onClear}
-    >
-      {v2Actions}
-      {tagMenu}
-    </BulkBar>
-  );
-}
-
-function TagsGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
-      <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
-    </svg>
+    <div className="v8b-stage">
+      <div
+        role="toolbar"
+        aria-label={`Bulk actions for ${count} selected sounds`}
+        className="v8b-pill"
+      >
+        <span className="v8b-count" aria-live="polite">
+          {count}
+        </span>
+        {tagMenu}
+        <BulkIcon
+          icon={<ListPlus aria-hidden />}
+          label="Add to queue"
+          onClick={onAddToQueue}
+        />
+        <BulkDivider />
+        <BulkIcon icon={<Star aria-hidden />} label="Save all" onClick={onSaveAll} />
+        {soundShelfEnabled ? (
+          <BulkIcon
+            icon={<Bookmark aria-hidden />}
+            label="Add to Shelf"
+            onClick={onAddToShelf}
+          />
+        ) : null}
+        {children}
+        {asking ? (
+          <ConfirmInline
+            verb={
+              removeDefault === "disk" ? `Delete ${count} from disk` : `Remove ${count}`
+            }
+            onConfirm={onConfirmRemove}
+            onCancel={onCancelRemove}
+          />
+        ) : (
+          <BulkIcon
+            icon={<Trash2 aria-hidden />}
+            label="Remove"
+            tone="danger"
+            onClick={onAskRemove}
+          />
+        )}
+        <BulkDivider />
+        <BulkIcon icon={<X aria-hidden />} label="Clear selection" onClick={onClear} />
+      </div>
+    </div>
   );
 }

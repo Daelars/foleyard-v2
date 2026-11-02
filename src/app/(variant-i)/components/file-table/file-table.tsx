@@ -233,7 +233,8 @@ export const V3FileTable = memo(function V3FileTable({
             direction={sortDir}
             onClick={() => onFlipSort("filename")}
           />
-          <span className="hidden sm:block">Wave</span>
+          <span className="hidden md:block">Tags</span>
+          <span>Format</span>
           <SortHead
             label="Length"
             active={sortKey === "duration"}

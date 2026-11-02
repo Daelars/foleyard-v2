@@ -243,7 +243,8 @@
   opacity: 0.45;
 }
 
-.v8t-tile {
+.v8t-tile,
+.v8t-art {
   display: grid;
   width: 40px;
   height: 40px;
@@ -256,12 +257,23 @@
     color 120ms ease;
 }
 
-button.v8t-tile:hover:not(:disabled) {
+/* The file tile is artwork first: a deterministic tone from the file id with
+   the real waveform drawn over it. It stays the audition control. */
+.v8t-art {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--v8t-tone-a, #232326), var(--v8t-tone-b, #17171a));
+  color: var(--fy-text-2);
+}
+
+button.v8t-tile:hover:not(:disabled),
+button.v8t-art:hover:not(:disabled) {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
   color: var(--fy-text-1);
 }
 
-.v8t-row[data-playing="true"] .v8t-tile {
+.v8t-row[data-playing="true"] .v8t-tile,
+.v8t-row[data-playing="true"] .v8t-art {
   box-shadow: 0 0 0 2px var(--fy-accent);
   color: var(--fy-accent);
 }
@@ -269,6 +281,36 @@ button.v8t-tile:hover:not(:disabled) {
 .v8t-tile svg {
   width: 14px;
   height: 14px;
+}
+
+.v8t-art-wave {
+  display: block;
+  width: 32px;
+  overflow: hidden;
+}
+
+.v8t-art-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.v8t-art-glyph svg {
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(9, 9, 11, 0.72);
+  color: var(--fy-text-1);
+}
+
+.v8t-row:hover .v8t-art-glyph,
+.v8t-art:focus-visible .v8t-art-glyph,
+.v8t-row[data-playing="true"] .v8t-art-glyph {
+  opacity: 1;
 }
 
 .v8t-name {
@@ -369,16 +411,74 @@ button.v8t-tile:hover:not(:disabled) {
   height: 16px;
 }
 
+/* --- Tags, format and length ---------------------------------------------- */
+
+.v8t-tags {
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.v8t-tag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.v8t-tag[data-origin="semantic_ai"] {
+  background: rgba(185, 161, 224, 0.12);
+  color: #c9b6ee;
+}
+
+.v8t-tag-hash {
+  color: var(--fy-text-4);
+}
+
+.v8t-tag[data-origin="semantic_ai"] .v8t-tag-hash {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.v8t-tag-more {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.v8t-untagged {
+  color: var(--fy-text-4);
+  font-size: 12.5px;
+}
+
+.v8t-format {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .v8t-duration {
   color: var(--fy-text-2);
   font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.v8t-more-tags {
-  color: var(--fy-text-3);
 }
 
 /* --- Folder rows ---------------------------------------------------------- */

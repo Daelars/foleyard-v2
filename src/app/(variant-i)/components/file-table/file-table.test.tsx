@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FileTableDirectory, FileTableFileRecord } from "@/components/FileTable/types";
 
+import { formatLength, relativeAge } from "./file-row";
 import { V3FileTable } from "./file-table";
 
 // Area: V8 piece 4. The table keeps its virtualized contract; these cover the
@@ -147,6 +148,91 @@ describe("V3FileTable V8 surfaces", () => {
     expect(screen.getByText("Folder")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open folder drums" }));
     expect(onNavigate).toHaveBeenCalledWith(DIR);
+  });
+
+  it("gives each row one cell per column head", () => {
+    const { container } = renderTable({ directories: [DIR] });
+    const head = container.querySelector(".v8t-head");
+    const row = container.querySelector('[data-file-id="a"]');
+    const dir = container.querySelector(".v8t-dir");
+    expect(head).toBeTruthy();
+    expect(row?.children.length).toBe(head?.children.length);
+    expect(dir?.children.length).toBe(head?.children.length);
+  });
+
+  it("heads the tags, format and length columns", () => {
+    const { container } = renderTable();
+    const head = container.querySelector(".v8t-head");
+    expect(head?.textContent).toContain("Tags");
+    expect(head?.textContent).toContain("Format");
+    expect(head?.textContent).toContain("Length");
+    expect(head?.textContent).not.toContain("Wave");
+  });
+
+  it("lists up to two tag chips and counts the rest", () => {
+    renderTable({
+      files: [
+        file({
+          tags: [
+            { id: "t1", name: "door" },
+            { id: "t2", name: "creak", origin: "manual" },
+            { id: "t3", name: "wood", origin: "semantic_ai", confidence: 0.71 },
+          ],
+        }),
+      ],
+    });
+    expect(screen.getByText("door")).toBeTruthy();
+    expect(screen.getByText("creak")).toBeTruthy();
+    expect(screen.queryByText("wood")).toBeNull();
+    expect(screen.getByText("+1")).toBeTruthy();
+  });
+
+  it("says untagged when a file carries no tags", () => {
+    renderTable();
+    expect(screen.getAllByText("untagged")).toHaveLength(2);
+  });
+
+  it("shows the format pill and a zero-padded length", () => {
+    renderTable({
+      files: [file({ format: "flac", duration: 120 })],
+    });
+    expect(screen.getByText("flac", { selector: ".v8t-format" })).toBeTruthy();
+    expect(screen.getByText("02:00")).toBeTruthy();
+  });
+
+  it("derives the provenance age from mtimeMs", () => {
+    const now = Date.now();
+    renderTable({
+      files: [
+        file({
+          directory: "Library/ambience",
+          mtimeMs: now - 2 * 60 * 60 * 1000,
+        }),
+      ],
+    });
+    const row = document.querySelector('[data-file-id="a"]');
+    expect(row?.textContent).toContain("Library/ambience");
+    expect(row?.textContent).toContain("2h ago");
+  });
+
+  it("leaves the age out of a record with no mtime", () => {
+    renderTable({ files: [file({ directory: "drums" })] });
+    const row = document.querySelector('[data-file-id="a"]');
+    expect(row?.textContent).toContain("drums");
+    expect(row?.textContent).not.toMatch(/ago|just now|yesterday/);
+  });
+
+  it("formats relative ages and lengths deterministically", () => {
+    const now = Date.UTC(2026, 10, 2, 12, 0, 0);
+    expect(relativeAge(now - 28 * 60_000, now)).toBe("28m ago");
+    expect(relativeAge(now - 2 * 3_600_000, now)).toBe("2h ago");
+    expect(relativeAge(now - 30 * 3_600_000, now)).toBe("yesterday");
+    expect(relativeAge(now - 10 * 86_400_000, now)).toBe("1w ago");
+    expect(relativeAge(now - 40 * 86_400_000, now)).toBe("1mo ago");
+    expect(relativeAge(null, now)).toBeNull();
+    expect(formatLength(120)).toBe("02:00");
+    expect(formatLength(7)).toBe("00:07");
+    expect(formatLength(null)).toBe("-");
   });
 
   it("offers to clear the search from the empty state", () => {

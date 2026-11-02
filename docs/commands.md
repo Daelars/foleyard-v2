@@ -55,7 +55,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 39 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 41 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -93,6 +93,8 @@ approval; settings namespaces exist only where the port declares settings
 | `folder-janitor-v2.remove-all-findings` | global | — | destructive | — | yes | `commands` |
 | `library-gatherer-v2.preview-gather` | global | — | | yes | yes | `commands` |
 | `library-gatherer-v2.gather` | global | — | | yes | yes | `commands` |
+| `library-gatherer-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `library-gatherer-v2.dismiss-source` | global | — | | yes | yes | `commands` |
 | `make-pack-v2.from-selection` | selection | required | | yes | yes | `commands` |
 | `make-pack-v2.from-shelf` | global | — | | yes | yes | `commands` |
 | `make-pack-v2.from-recent` | global | — | | yes | yes | `commands` |
@@ -104,10 +106,10 @@ approval; settings namespaces exist only where the port declares settings
 
 Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.
-`auto-tag-v2.list-shelf` and `folder-janitor-v2.list-shelf` return a
-`V2ShelfPage` validated by the shelf contract
-(`packages/yard-core/src/extensions-v2/shelf-contract.ts`) rather than a
-command `result` schema.
+Shelf list commands (`*.list-shelf`) return a `V2ShelfPage` validated by the
+shelf contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`)
+rather than a command `result` schema. Each list reads its tool's persisted
+state; it does not start a scan.
 
 ## Runtime behavior
 

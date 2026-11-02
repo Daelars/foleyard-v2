@@ -17,12 +17,20 @@ import {
  * each file into a writable destination grant through the source-copy
  * op (never overwrites) and inserts index records via library
  * mutations, as a job with progress and cancellation.
+ *
+ * The V8 shelf reads the folders recorded by the latest preview/gather
+ * walk (`list-shelf`). Its Gather verb is the real `gather` command (the
+ * last destination grant is reused because a shelf verb cannot open the
+ * desktop picker); Dismiss hides a folder for that scan only.
  */
 
 export const LIBRARY_GATHERER_V2_ID = "library-gatherer-v2";
 
 export const LIBRARY_GATHERER_V2_PREVIEW = "library-gatherer-v2.preview-gather";
 export const LIBRARY_GATHERER_V2_GATHER = "library-gatherer-v2.gather";
+export const LIBRARY_GATHERER_V2_LIST_SHELF = "library-gatherer-v2.list-shelf";
+export const LIBRARY_GATHERER_V2_DISMISS_SOURCE =
+  "library-gatherer-v2.dismiss-source";
 
 function gatherInputSchema(): ExtensionV2ValueSchema {
   return {
@@ -48,6 +56,17 @@ function previewResultSchema(): ExtensionV2ValueSchema {
       truncated: { kind: "boolean" },
     },
     required: ["candidates", "sourcePaths", "outputNames", "sizes", "truncated"],
+  };
+}
+
+function dismissSourceResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      path: { kind: "string" },
+      dismissed: { kind: "boolean" },
+    },
+    required: ["path", "dismissed"],
   };
 }
 
@@ -113,6 +132,36 @@ export function createLibraryGathererV2Definition(): ExtensionV2Definition {
         result: gatherResultSchema(),
         docsId: "commands",
       },
+      {
+        id: LIBRARY_GATHERER_V2_LIST_SHELF,
+        title: "Source folders",
+        description:
+          "List the source folders found by the latest gather preview or gather run as shelf rows.",
+        scope: "global",
+        input: {
+          kind: "object",
+          properties: {
+            limit: { kind: "number", integer: true, min: 1, max: 100 },
+          },
+        },
+        docsId: "commands",
+      },
+      {
+        id: LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+        title: "Dismiss source folder",
+        description:
+          "Hide one scanned source folder from the gather shelf until it is scanned again.",
+        scope: "global",
+        input: {
+          kind: "object",
+          properties: {
+            path: { kind: "string", minLength: 1 },
+          },
+          required: ["path"],
+        },
+        result: dismissSourceResultSchema(),
+        docsId: "commands",
+      },
     ],
     settings: [
       {
@@ -147,6 +196,30 @@ export function createLibraryGathererV2Definition(): ExtensionV2Definition {
         type: "settings",
         commandId: LIBRARY_GATHERER_V2_GATHER,
         title: "Library Gatherer v2",
+      },
+      {
+        id: "library-gatherer-v2.shelf-sources",
+        type: "shelf",
+        commandId: LIBRARY_GATHERER_V2_LIST_SHELF,
+        title: "Sources",
+        order: 10,
+        shelf: {
+          verbs: [
+            {
+              commandId: LIBRARY_GATHERER_V2_GATHER,
+              label: "Gather",
+              icon: "copy",
+              destructive: true,
+            },
+            {
+              commandId: LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+              label: "Dismiss",
+              icon: "close",
+            },
+          ],
+          visibleRows: 3,
+          emptyText: "No source folders scanned",
+        },
       },
     ],
   };

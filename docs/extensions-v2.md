@@ -290,6 +290,14 @@ Library index rows removed, never unlink files. Empty folders and
 duplicates stay in the reviewed report because a shelf verb must return
 an immediate value. Folder Janitor has no ignore store, so it ships no
 Keep verb.
+Library Gatherer v2 contributes
+`library-gatherer-v2.shelf-sources`. Its rows are the source folders
+the latest `preview-gather`/`gather` walk recorded; the Gather verb is
+the real `.gather` command and Dismiss is `.dismiss-source`. The list
+command does not walk the filesystem, so the shelf appears only after
+a real scan and reuses the last destination grant (a shelf verb cannot
+open the desktop picker). Dismiss lasts for that scan; a newer scan
+shows the folder again.
 
 
 ## Contracts
@@ -381,8 +389,9 @@ surface's extension panel rail
 (`src/app/(variant-i)/components/extensions/sidebar-panels.tsx`)
 resolves items through the shared availability evaluator and renders one
 panel per contributing extension. Shipped references: Make Pack v2's
-`make-pack-v2.side-shelf`, Sound Shelf v2's `sound-shelf-v2.side-list`
-and Auto Tag v2's status/candidate entries. Expected: the panel appears
+`make-pack-v2.side-shelf`, Sound Shelf v2's `sound-shelf-v2.side-list`,
+Auto Tag v2's status/candidate entries and Library Gatherer v2's
+`library-gatherer-v2.shelf-sources` shelf. Expected: the panel appears
 when the extension is enabled and approved, and vanishes on disable or
 approval revocation. Provenance: API v2 contribution contracts.
 

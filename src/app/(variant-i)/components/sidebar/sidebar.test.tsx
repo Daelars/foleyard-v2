@@ -229,10 +229,37 @@ describe("V3WorkspaceSidebar places", () => {
     expect(props.onSelectCollection).toHaveBeenCalledWith("c1");
   });
 
+  it("lists regular collections expanded, with their colour and file count", () => {
+    renderSidebar({
+      collections: [
+        { id: "c1", name: "Night Beds", color: "#8fb8e0", fileCount: 6 },
+        { id: "c2", name: "Smart Rain", isSmart: true, fileCount: 0 },
+      ],
+    });
+
+    const row = screen.getByRole("button", { name: "Night Beds, 6" });
+    expect(row).toBeTruthy();
+    // Smart collections are a saved-search extension, not a Collections row.
+    expect(screen.queryByRole("button", { name: /Smart Rain/ })).toBeNull();
+    const icon = row.querySelector(".v8sb-icon");
+    expect(icon?.getAttribute("style")).toContain("color:");
+  });
+
+  it("collapses the Collections rows from the head", () => {
+    renderSidebar({ collections: [{ id: "c1", name: "Night Beds", fileCount: 6 }] });
+    fireEvent.click(screen.getByRole("button", { name: /^Collections/ }));
+    expect(screen.queryByRole("button", { name: "Night Beds, 6" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Collections/ }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
   it("shows the real scan pip in the count's slot while a scan runs", () => {
     renderSidebar({ scanRunning: true, scanPhase: "indexing" });
     expect(screen.getByRole("img", { name: /^Scanning/ })).toBeTruthy();
     expect(screen.queryByText("12")).toBeNull();
+    // No elapsed clock: the column shows the real state it has, not a fake timer.
+    expect(screen.queryByText(/\d\d:\d\d/)).toBeNull();
   });
 
   it("is places only before the first library folder exists", () => {
@@ -253,6 +280,42 @@ describe("V3WorkspaceSidebar places", () => {
     all.focus();
     fireEvent.keyDown(all, { key: "ArrowDown" });
     expect(document.activeElement).toBe(favorites);
+  });
+});
+
+describe("V3WorkspaceSidebar column", () => {
+  it("is 256px wide by default and exposes the resize handle", () => {
+    renderSidebar({ resizable: true });
+    const column = document.querySelector<HTMLElement>(".v8sb");
+    expect(column?.style.width).toBe("256px");
+    const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+    expect(handle.getAttribute("aria-valuenow")).toBe("256");
+    expect(handle.getAttribute("aria-valuemin")).toBe("208");
+    expect(handle.getAttribute("aria-valuemax")).toBe("380");
+  });
+
+  it("steps the width from the keyboard and clamps to the V8 range", () => {
+    renderSidebar({ resizable: true });
+    const column = document.querySelector<HTMLElement>(".v8sb");
+    const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    expect(column?.style.width).toBe("272px");
+
+    for (let step = 0; step < 20; step += 1) {
+      fireEvent.keyDown(handle, { key: "ArrowLeft" });
+    }
+    expect(column?.style.width).toBe("208px");
+
+    for (let step = 0; step < 20; step += 1) {
+      fireEvent.keyDown(handle, { key: "ArrowRight" });
+    }
+    expect(column?.style.width).toBe("380px");
+  });
+
+  it("keeps the resize handle out of the dialog mount", () => {
+    renderSidebar();
+    expect(screen.queryByRole("separator", { name: "Resize sidebar" })).toBeNull();
   });
 });
 

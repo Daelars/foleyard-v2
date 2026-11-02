@@ -2,11 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export function useAudioElement(fileId: string, volume: number, isMuted: boolean, onPlaybackChange?: (isPlaying: boolean) => void, onEnded?: () => void) {
+export function useAudioElement(
+  fileId: string,
+  volume: number,
+  isMuted: boolean,
+  onPlaybackChange?: (isPlaying: boolean) => void,
+  onEnded?: () => void,
+  { playbackRate = 1, loop = false }: { playbackRate?: number; loop?: boolean } = {},
+) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const volumeRef = useRef(0.72);
   const isMutedRef = useRef(false);
   const onEndedRef = useRef(onEnded);
+  const playbackRateRef = useRef(playbackRate);
+  const loopRef = useRef(loop);
 
   useEffect(() => {
     onEndedRef.current = onEnded;
@@ -17,13 +26,17 @@ export function useAudioElement(fileId: string, volume: number, isMuted: boolean
   useEffect(() => {
     volumeRef.current = volume;
     isMutedRef.current = isMuted;
-  }, [isMuted, volume]);
+    playbackRateRef.current = playbackRate;
+    loopRef.current = loop;
+  }, [isMuted, loop, playbackRate, volume]);
 
   useEffect(() => {
     let active = true;
     const audio = new Audio(`/api/audio?id=${encodeURIComponent(fileId)}`);
     audio.preload = "metadata";
     audio.volume = isMutedRef.current ? 0 : volumeRef.current;
+    audio.playbackRate = playbackRateRef.current;
+    audio.loop = loopRef.current;
     audioRef.current = audio;
 
     const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
@@ -71,6 +84,18 @@ export function useAudioElement(fileId: string, volume: number, isMuted: boolean
       audioRef.current.volume = isMuted ? 0 : volume;
     }
   }, [isMuted, volume]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.loop = loop;
+    }
+  }, [loop]);
 
   useEffect(() => {
     onPlaybackChange?.(isPlaying);

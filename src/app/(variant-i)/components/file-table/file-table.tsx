@@ -337,7 +337,14 @@ export const V3FileTable = memo(function V3FileTable({
                 onToggleShelf={rowMenu.closeMenu}
                 allTags={allTags}
                 onToggleFileTag={onToggleFileTag}
-                onRemoveFile={onRemoveFile}
+                onRemoveFile={
+                  onRemoveFile
+                    ? async (file) => {
+                        rowMenu.closeMenu();
+                        await onRemoveFile(file);
+                      }
+                    : undefined
+                }
                 resolveV2FileItems={resolveV2FileItems}
                 onV2Command={
                   onV2Command ? (item) => onV2Command(item, target.file) : undefined

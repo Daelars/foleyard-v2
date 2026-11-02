@@ -3,9 +3,10 @@
 // app-v3 adapter for FileRowMenu: the file-row context menu rendered with
 // the variant I Menu treatment (filename label, icon items, separator,
 // danger item, tag checklist with provenance marks, v2 contributions).
+import { useState } from "react";
 import { Copy, FolderPlus, PackagePlus, Puzzle, Tags, Trash2, X } from "lucide-react";
 
-import { MenuItem, MenuSeparator } from "@/components/variant-i";
+import { ConfirmInline, MenuItem, MenuSeparator } from "@/components/variant-i";
 import { TagOriginMark } from "@/components/FileTable/tag-origin-mark";
 import type {
   FileTableFileRecord,
@@ -43,6 +44,8 @@ export function V3RowMenuItems({
   onV2Command?: (item: V2ResolvedContribution) => void;
 }) {
   const attachmentsByTagId = new Map(file.tags.map((item) => [item.id, item]));
+  const [asking, setAsking] = useState(false);
+
   return (
     <>
       <MenuItem icon={<Copy />} onClick={() => void handleCopyPath(file)}>
@@ -106,10 +109,23 @@ export function V3RowMenuItems({
       {onRemoveFile ? (
         <>
           <MenuSeparator />
-          <MenuItem danger onClick={() => void onRemoveFile(file)}>
-            <Trash2 />
-            Remove from library
-          </MenuItem>
+          {asking ? (
+            <div className="flex h-9 items-center justify-end px-1">
+              <ConfirmInline
+                verb="Remove from library"
+                onCancel={() => setAsking(false)}
+                onConfirm={() => {
+                  setAsking(false);
+                  void onRemoveFile(file);
+                }}
+              />
+            </div>
+          ) : (
+            <MenuItem danger onClick={() => setAsking(true)}>
+              <Trash2 />
+              Remove from library
+            </MenuItem>
+          )}
         </>
       ) : null}
       {v2Items && v2Items.length > 0 && onV2Command ? (

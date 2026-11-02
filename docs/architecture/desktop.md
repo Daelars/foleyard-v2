@@ -70,7 +70,7 @@ renderer.
 
 v2 reuse: the desktop folder picker mints destinations that
 `POST /api/extensions-v2/grants` bridges into per-extension grant
-IDs, and the reveal/open actions back Make Pack v2's
+IDs, and the reveal/open actions back Make Pack's
 capability-aware result button (`desktop:reveal`, `desktop:open`).
 No new IPC channels were added for v2; channel/handler/preload/client
 parity is unchanged.

@@ -796,7 +796,7 @@ export function ToolCard({
           <span className="block truncate text-sm font-semibold text-zinc-50">{name}</span>
           <span className="mt-0.5 block truncate text-xs text-zinc-500">{description}</span>
           <span className="mt-1 block font-mono text-[10px] text-zinc-600">
-            v{version} · {perms.length} permission{perms.length === 1 ? "" : "s"} · v2
+            v{version} · {perms.length} permission{perms.length === 1 ? "" : "s"}
           </span>
         </span>
         {canRun && onRun ? (

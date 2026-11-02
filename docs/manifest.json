@@ -18,7 +18,7 @@
     { "id": "extensions", "path": "docs/extensions.md", "title": "Bundled extensions", "status": "historical", "audience": "developers" },
     { "id": "extensions-v2", "path": "docs/extensions-v2.md", "title": "Extension authoring (v2 API)", "status": "current", "audience": "developers" },
     { "id": "extensions-v2-migration", "path": "docs/extensions-v2-migration.md", "title": "Extension v1 to v2 retirement", "status": "current", "audience": "developers" },
-    { "id": "extensions-v2-make-pack", "path": "docs/extensions-v2-make-pack.md", "title": "Make Pack v2 walkthrough", "status": "current", "audience": "developers" },
+    { "id": "extensions-v2-make-pack", "path": "docs/extensions-v2-make-pack.md", "title": "Make Pack walkthrough", "status": "current", "audience": "developers" },
     { "id": "extensions-v2-troubleshooting", "path": "docs/extensions-v2-troubleshooting.md", "title": "Extension v2 troubleshooting", "status": "current", "audience": "developers" },
     { "id": "commands", "path": "docs/commands.md", "title": "Commands", "status": "current", "audience": "developers" },
     { "id": "events", "path": "docs/events.md", "title": "Events", "status": "current", "audience": "developers" },

@@ -1060,7 +1060,7 @@ function AppV3Content() {
                     onClick={() => openPackV2("shelf", [])}
                   >
                     <PackagePlus className="size-4" aria-hidden />
-                    Pack Shelf v2
+                    Pack Shelf
                   </button>
                 ) : null}
                 {files.length > 0 ? (

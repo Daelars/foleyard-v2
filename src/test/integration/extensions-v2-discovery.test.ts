@@ -117,7 +117,7 @@ describe("v2 runtime discovery", () => {
     }
     const makePack = snapshot.extensionsV2.find((entry) => entry.id === "make-pack-v2");
     expect(makePack).toMatchObject({
-      name: "Make Pack v2",
+      name: "Make Pack",
       registered: true,
       apiVersion: 2,
       standing: "internal",

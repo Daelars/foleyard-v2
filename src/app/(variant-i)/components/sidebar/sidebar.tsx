@@ -53,7 +53,7 @@ import { useV2Shelf } from "@/lib/extensions-v2/shelves";
 import type { V2ResolvedContribution, V2ResolvedShelf } from "@yard-core";
 import { cn } from "@/lib/utils";
 
-import { displayContributionTitle, type SidebarExtension } from "./model";
+import type { SidebarExtension } from "./model";
 import {
   loadPinnedExtensions,
   persistPinnedExtensions,
@@ -308,7 +308,7 @@ function ExtensionRow({
                     title={item.title}
                     onClick={() => onInvoke(item)}
                   >
-                    <span className="v8sb-name">{displayContributionTitle(item.title)}</span>
+                    <span className="v8sb-name">{item.title}</span>
                   </button>
                 </li>
               ))}

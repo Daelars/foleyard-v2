@@ -1,7 +1,7 @@
 # Sound Shelf v2
 
 Port of the Sound Shelf tool onto the v2 extension engine (S2, issue
-#177). Displayed as **Sound Shelf v2**. Bundled internal port, disabled
+#177). Displayed as **Sound Shelf**. Bundled internal port, disabled
 by default, explicit enable/disable, own settings namespace
 (`sound-shelf-v2.*`). The retired v1 Sound Shelf's enablement and
 approvals were adopted once onto this port; its contents moved from
@@ -91,7 +91,7 @@ Explicitly unsupported: shelving more than 2,000 sounds in one shelf.
 
 ## Use it
 
-1. Settings → Extensions → **Sound Shelf v2** → enable.
+1. Settings → Extensions → **Sound Shelf** → enable.
 2. Approve the declared permission (`library:read`).
-3. Pick sounds, then Add to Shelf (v2) from the row menu, bulk bar, or
+3. Pick sounds, then Add to Shelf from the row menu, bulk bar, or
    palette. Open the Shelf from the sidebar; Remove or Clear as needed.

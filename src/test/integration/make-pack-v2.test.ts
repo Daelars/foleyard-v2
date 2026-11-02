@@ -631,7 +631,7 @@ describe("make-pack-v2 application sources", () => {
 describe("make-pack-v2 production registration and routes", () => {
   it("registers as a disabled-by-default bundled example with its own settings", async () => {
     const definition = getV2Registry().get(MAKE_PACK_V2_ID);
-    expect(definition?.name).toBe("Make Pack v2");
+    expect(definition?.name).toBe("Make Pack");
     const wasEnabled = isV2ExtensionEnabled(MAKE_PACK_V2_ID);
     try {
       // Registration never enables: the extension stays opt-in.

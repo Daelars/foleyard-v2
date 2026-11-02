@@ -279,17 +279,17 @@ Rules and limits:
 
 Shipped references:
 
-- Auto Tag v2 contributes `auto-tag-v2.shelf-candidates`. Its rows are
+- Auto Tag contributes `auto-tag-v2.shelf-candidates`. Its rows are
   pending tag candidates; `auto-tag-v2.promote-candidate` is Accept and
   `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
-- Sound Shelf v2 contributes `sound-shelf-v2.shelf`. Its rows are the
+- Sound Shelf contributes `sound-shelf-v2.shelf`. Its rows are the
   shelved Library sounds with duration, folder and format; Play is
   `sound-shelf-v2.play` (it resolves the live sound so the shell can
   audition it through the renderer-owned `playback.preview` capability)
   and Unshelve is `sound-shelf-v2.unshelve`. Clear shelf is the
   destructive tail verb and maps to `sound-shelf-v2.clear`, which asks
   inline before it runs.
-- Folder Janitor v2 contributes `folder-janitor-v2.shelf-findings`: rows
+- Folder Janitor contributes `folder-janitor-v2.shelf-findings`: rows
   are the latest scan's tiny, empty and unusual-format sounds. Remove is
   `folder-janitor-v2.remove-finding` and the tail **Remove all** is
   `folder-janitor-v2.remove-all-findings`; both are destructive and mark
@@ -297,28 +297,28 @@ Shipped references:
   duplicates stay in the reviewed report because a shelf verb must return
   an immediate value. Folder Janitor has no ignore store, so it ships no
   Keep verb.
-- Library Gatherer v2 contributes `library-gatherer-v2.shelf-sources`.
+- Library Gatherer contributes `library-gatherer-v2.shelf-sources`.
   Its rows are the source folders the latest `preview-gather`/`gather`
   walk recorded; the Gather verb is the real `.gather` command and
   Dismiss is `.dismiss-source`. The list command does not walk the
   filesystem, so the shelf appears only after a real scan and reuses the
   last destination grant (a shelf verb cannot open the desktop picker).
   Dismiss lasts for that scan; a newer scan shows the folder again.
-- Make Pack v2 contributes `make-pack-v2.shelf-packs`: its rows are the
+- Make Pack contributes `make-pack-v2.shelf-packs`: its rows are the
   last 20 finished packs (real export facts recorded in extension state),
   `make-pack-v2.forget-pack` is a destructive Forget verb that removes
   the record but never the files, and the **New pack** tail names
   `make-pack-v2.from-selection` — a renderer-owned UI intent the V8
   sidebar routes to the Make Pack dialog instead of executing headless.
   The running pip is the job summary; a live job is never a row.
-- Smart Collections v2 contributes
+- Smart Collections contributes
   `smart-collections-v2.shelf-collections`. Its rows are saved smart
   Collections with their real matching-file counts and the stored
   `{ q }` criteria as an expandable line; Delete is
   `smart-collections-v2.delete-collection` and confirms inline before
   it runs. Deleting a saved search never deletes sounds.
 
-Shipped reference: Drop Rules v2 contributes
+Shipped reference: Drop Rules contributes
 `drop-rules-v2.shelf-drops`. Its rows are the copies the tool's `apply`
 made, newest first, marked Copied or Renamed. The destructive
 `drop-rules-v2.undo-drop` verb ("Delete copy") deletes that copy through
@@ -419,9 +419,9 @@ Declare a `sidebar` contribution pointing at a global command. The
 surface's extension panel rail
 (`src/app/(variant-i)/components/extensions/sidebar-panels.tsx`)
 resolves items through the shared availability evaluator and renders one
-panel per contributing extension. Shipped references: Make Pack v2's
-`make-pack-v2.side-shelf`, Sound Shelf v2's `sound-shelf-v2.side-list`,
-Auto Tag v2's status/candidate entries and Library Gatherer v2's
+panel per contributing extension. Shipped references: Make Pack's
+`make-pack-v2.side-shelf`, Sound Shelf's `sound-shelf-v2.side-list`,
+Auto Tag's status/candidate entries and Library Gatherer's
 `library-gatherer-v2.shelf-sources` shelf. Expected: the panel appears
 when the extension is enabled and approved, and vanishes on disable or
 approval revocation. Provenance: API v2 contribution contracts.
@@ -464,7 +464,7 @@ services.
 
 ### 7. Run a job with progress and cancellation
 
-Prerequisites: dev server, Make Pack v2 enabled and approved (see
+Prerequisites: dev server, Make Pack enabled and approved (see
 `docs/extensions-v2-make-pack.md`).
 
 ```bash
@@ -544,7 +544,7 @@ the row). Expected: the shelf appears only while enabled and approved;
 rows cap at `visibleRows`; destructive verbs confirm inline; a verb
 runs through `/api/extensions-v2/execute`; the badge count is `total`
 and a live job shows the pip from `/api/extensions-v2/jobs/summary`.
-Provenance: API v2 shelf contract, Auto Tag v2 and Folder Janitor v2
+Provenance: API v2 shelf contract, Auto Tag and Folder Janitor
 references.
 
 ## Related documentation

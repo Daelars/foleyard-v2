@@ -125,7 +125,7 @@ export function createFolderJanitorV2Definition(): ExtensionV2Definition {
   const scanResult = scanResultSchema();
   return {
     id: FOLDER_JANITOR_V2_ID,
-    name: "Folder Janitor v2",
+    name: "Folder Janitor",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -233,25 +233,25 @@ export function createFolderJanitorV2Definition(): ExtensionV2Definition {
         id: "folder-janitor-v2.folder-scan",
         type: "folder-context-menu",
         commandId: FOLDER_JANITOR_V2_SCAN_FOLDER,
-        title: "Scan Folder Mess (v2)",
+        title: "Scan Folder Mess",
       },
       {
         id: "folder-janitor-v2.row-remove",
         type: "file-context-menu",
         commandId: FOLDER_JANITOR_V2_REMOVE_FILES,
-        title: "Remove from Index (v2)",
+        title: "Remove from Index",
       },
       {
         id: "folder-janitor-v2.bulk-remove",
         type: "selection-actions",
         commandId: FOLDER_JANITOR_V2_REMOVE_FILES,
-        title: "Remove from Index (v2)",
+        title: "Remove from Index",
       },
       {
         id: "folder-janitor-v2.settings-scan",
         type: "settings",
         commandId: FOLDER_JANITOR_V2_SCAN_LIBRARY,
-        title: "Folder Janitor v2",
+        title: "Folder Janitor",
       },
       {
         id: "folder-janitor-v2.shelf-findings",

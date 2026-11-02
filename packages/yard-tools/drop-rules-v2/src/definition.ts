@@ -131,7 +131,7 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
   const dropInput = dropInputSchema();
   return {
     id: DROP_RULES_V2_ID,
-    name: "Drop Rules v2",
+    name: "Drop Rules",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -290,25 +290,25 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
         id: "drop-rules-v2.drop-preview",
         type: "drop-menu",
         commandId: DROP_RULES_V2_PREVIEW,
-        title: "Preview Drop Rules (v2)",
+        title: "Preview Drop Rules",
       },
       {
         id: "drop-rules-v2.drop-apply",
         type: "drop-menu",
         commandId: DROP_RULES_V2_APPLY,
-        title: "Apply Drop Rules (v2)",
+        title: "Apply Drop Rules",
       },
       {
         id: "drop-rules-v2.drop-prepare-drag",
         type: "drop-menu",
         commandId: DROP_RULES_V2_PREPARE_DRAG,
-        title: "Prepare Drag (v2)",
+        title: "Prepare Drag",
       },
       {
         id: "drop-rules-v2.settings-open",
         type: "settings",
         commandId: DROP_RULES_V2_OPEN_SETTINGS,
-        title: "Drop Rules v2",
+        title: "Drop Rules",
       },
       {
         id: "drop-rules-v2.shelf-drops",

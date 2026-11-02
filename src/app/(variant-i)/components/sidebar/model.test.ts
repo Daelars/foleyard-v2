@@ -8,8 +8,6 @@ import {
 } from "@yard-core";
 
 import {
-  displayContributionTitle,
-  displayExtensionName,
   resolveSidebarExtensions,
 } from "./model";
 
@@ -44,7 +42,7 @@ function definition(input: {
 
 const autoTag = definition({
   id: "auto-tag-v2",
-  name: "Auto Tag v2",
+  name: "Auto Tag",
   contributions: [
     { id: "auto-tag-v2.side-status", title: "Model status", order: 1 },
     { id: "auto-tag-v2.side-candidates", title: "Review candidates", order: 2 },
@@ -52,13 +50,13 @@ const autoTag = definition({
 });
 const soundShelf = definition({
   id: "sound-shelf-v2",
-  name: "Sound Shelf v2",
-  contributions: [{ id: "sound-shelf-v2.side-list", title: "Sound Shelf (v2)" }],
+  name: "Sound Shelf",
+  contributions: [{ id: "sound-shelf-v2.side-list", title: "Sound Shelf" }],
 });
 const makePack = definition({
   id: "make-pack-v2",
-  name: "Make Pack v2",
-  contributions: [{ id: "make-pack-v2.side-shelf", title: "Pack Shelf (v2)" }],
+  name: "Make Pack",
+  contributions: [{ id: "make-pack-v2.side-shelf", title: "Pack Shelf" }],
 });
 
 function catalogWith(grantedFor: (extensionId: string) => string[] = () => ["library:read"]) {
@@ -74,16 +72,6 @@ const allEnabled = {
   capabilities: [],
 };
 
-describe("display names", () => {
-  it("drops the transitional v2 suffix the catalog still carries", () => {
-    expect(displayExtensionName("Sound Shelf v2")).toBe("Sound Shelf");
-    expect(displayExtensionName("Folder Janitor v2")).toBe("Folder Janitor");
-    expect(displayExtensionName("Sound Shelf")).toBe("Sound Shelf");
-    expect(displayContributionTitle("Pack Shelf (v2)")).toBe("Pack Shelf");
-    expect(displayContributionTitle("Model status")).toBe("Model status");
-  });
-});
-
 describe("resolveSidebarExtensions", () => {
   it("groups available sidebar contributions per extension in resolution order", () => {
     const extensions = resolveSidebarExtensions(catalogWith(), allEnabled);
@@ -97,7 +85,7 @@ describe("resolveSidebarExtensions", () => {
       "Model status",
       "Review candidates",
     ]);
-    expect(extensions[2].contributions.map((item) => item.title)).toEqual(["Sound Shelf (v2)"]);
+    expect(extensions[2].contributions.map((item) => item.title)).toEqual(["Sound Shelf"]);
   });
 
   it("keeps only extensions that are enabled", () => {

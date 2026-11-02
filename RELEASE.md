@@ -193,10 +193,10 @@ completed file operations.
 ### Enabling and disabling v2 ports
 
 Every v2 port is disabled by default and changes nothing until both
-steps are done (shown for Make Pack v2; the other six follow the same
+steps are done (shown for Make Pack; the other six follow the same
 routes with their own IDs):
 
-1. Settings, Extensions, enable Make Pack v2 (or
+1. Settings, Extensions, enable Make Pack (or
    `PATCH /api/extensions-v2/extensions/make-pack-v2` with
    `{"enabled":true}`).
 2. Approve its declared permissions via the Approve button (or

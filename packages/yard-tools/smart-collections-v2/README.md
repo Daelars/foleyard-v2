@@ -1,7 +1,7 @@
 # Smart Collections v2
 
 Port of the Smart Collections tool onto the v2 extension engine (C3,
-issue #178). Displayed as **Smart Collections v2**. Bundled internal
+issue #178). Displayed as **Smart Collections**. Bundled internal
 port, disabled by default, explicit enable/disable, own settings
 namespace (`smart-collections-v2.*`). The retired v1 Smart Collections'
 enablement and approvals were adopted once onto this port; saved
@@ -89,9 +89,9 @@ service).
 
 ## Use it
 
-1. Settings → Extensions → **Smart Collections v2** → enable.
+1. Settings → Extensions → **Smart Collections** → enable.
 2. Approve the declared permissions.
-3. Run a search, then Save Search (v2) from the sidebar or palette,
+3. Run a search, then Save Search from the sidebar or palette,
    name it, and confirm. The Collection appears and updates live.
 4. The V8 sidebar's Smart Collections shelf lists saved smart
    Collections with their matching counts. Expand a row to see its

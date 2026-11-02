@@ -19,8 +19,8 @@ There is no embedded-tag writing API.
   and tags are user data stored in SQLite.
 - `music-metadata` is a local parsing dependency, not an external
   provider or network service. Nothing is fetched remotely.
-- The Settings Metadata tab manages Collections and tags; it does not
-  edit embedded file tags.
+- The Settings Metadata tab and the Organize view manage Collections and
+  tags; neither edits embedded file tags.
 
 ## Runtime behavior
 

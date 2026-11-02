@@ -24,6 +24,18 @@ export class SqliteTagRepository implements TagRepository {
     return this.db.select().from(schema.tags).orderBy(asc(schema.tags.name)).all() as Tag[];
   }
 
+  /** Attached-file count per tag, ignoring removed files (#257 shape). */
+  getTagFileCounts(): Record<string, number> {
+    const rows = this.sqlite
+      .prepare(
+        "SELECT ft.tag_id AS tagId, COUNT(*) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY ft.tag_id",
+      )
+      .all() as Array<{ tagId: string; n: number }>;
+    const counts: Record<string, number> = {};
+    for (const row of rows) counts[row.tagId] = row.n;
+    return counts;
+  }
+
   getTagsForFile(fileId: string): Tag[] {
     const rows = this.db
       .select({ tag: schema.tags })
@@ -345,6 +357,15 @@ export class SqliteTagRepository implements TagRepository {
       .run();
   }
 
+  /** Every retired name with the tag it resolves to. */
+  getTagAliases(): Array<{ tagId: string; alias: string }> {
+    return this.db
+      .select({ tagId: schema.tagAliases.tagId, alias: schema.tagAliases.alias })
+      .from(schema.tagAliases)
+      .orderBy(asc(schema.tagAliases.alias))
+      .all();
+  }
+
   resolveTagAlias(alias: string): string | null {
     const row = this.db
       .select({ tagId: schema.tagAliases.tagId })
@@ -418,6 +439,8 @@ function getTagRepo(): SqliteTagRepository {
 }
 
 export const getAllTags = () => getTagRepo().getAllTags();
+export const getTagFileCounts = () => getTagRepo().getTagFileCounts();
+export const getTagAliases = () => getTagRepo().getTagAliases();
 export const coverageAggregate = () => getTagRepo().coverageAggregate();
 export const coverageMemberPage = (
   input: Parameters<SqliteTagRepository["coverageMemberPage"]>[0],

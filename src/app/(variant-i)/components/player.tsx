@@ -370,6 +370,7 @@ const V3AudioPlayerContent = forwardRef<
         ref={cardRef}
         className="v8p"
         data-mode="small"
+        data-fy-player
         onDoubleClick={() => onMode("full")}
       >
         <div className="v8p-pill">
@@ -393,6 +394,7 @@ const V3AudioPlayerContent = forwardRef<
       ref={cardRef}
       className="v8p"
       data-mode="full"
+      data-fy-player
       onDoubleClick={() => onMode("small")}
     >
       <div className="v8p-deck">

@@ -1,33 +1,39 @@
 "use client";
 
-// app-v3 adapter for OrganizeView: same tags/collections workflows
-// (create, rename, color, delete with arm-confirm, filter), I treatment —
-// tag chips/editor/composer from the library, collections as color-tinted
-// disclosure rows in I geometry.
-import { useState } from "react";
-import { ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
-
+// app-v3 Organize in the V8 language (V8 redesign, piece 3).
+//
+// The real library's own labels: one list, two kinds switched in the header.
+//
+//   Tags         rename (the old name stays resolvable as an alias), colour,
+//                merge, delete, new
+//   Collections  rename, colour, delete, new; a smart one also edits its saved
+//                `{ q }` filter. The app orders collections by name, so there
+//                is no reorder.
+//
+// Every row is 40px with one right-hand slot: the count yields to the verbs on
+// hover, and a verb that needs an answer (merge target, colour, confirm) takes
+// the slot in place. Merge, delete and convert confirm inline.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Button,
-  ColorSwatch,
-  NewTagButton,
-  TagComposer,
-  TagEditor,
-} from "@/components/variant-i";
-import { ITEM_COLOR_PRESETS, onColorText, resolveItemColor } from "@/lib/item-colors";
-import { cn } from "@/lib/utils";
+  Folder,
+  GitMerge,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+
+import { ConfirmInline } from "@/components/variant-i";
+import { ITEM_COLOR_PRESETS, resolveItemColor } from "@/lib/item-colors";
+import { extractSmartQuery } from "@/lib/smart-collection-filter";
+
+import "./organize.css";
 
 import type {
-  CollectionsSectionProps,
+  OrganizeCollection,
   OrganizeViewProps,
-  TagsSectionProps,
 } from "@/components/organize/types";
-import {
-  isTagDeleteArmed,
-  switchEditingTag,
-} from "@/components/organize/tag-confirm";
-import { isComposerNameValid } from "@/components/organize/name-color-composer";
-import { resolveCollectionCount } from "@/components/organize/collections-section";
 
 export type {
   OrganizeCollection,
@@ -35,431 +41,518 @@ export type {
   OrganizeViewProps,
 } from "@/components/organize/types";
 
+type OrganizeTab = "tags" | "collections";
+type Mode = "rename" | "merge" | "delete" | "color" | "filter" | "convert";
+type Active = { id: string; mode: Mode } | null;
+
+// --- Parts -----------------------------------------------------------------
+
+function NameInput({
+  value,
+  placeholder,
+  onSave,
+  onCancel,
+}: {
+  value: string;
+  placeholder: string;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <input
+      className="v8o-input"
+      autoFocus
+      value={draft}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={onCancel}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && draft.trim()) onSave(draft.trim());
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    />
+  );
+}
+
+function Swatches({
+  value,
+  onPick,
+  onDone,
+}: {
+  value: string;
+  onPick: (color: string) => void;
+  onDone: () => void;
+}) {
+  return (
+    <span className="v8o-swatches" role="radiogroup" aria-label="Colour">
+      {ITEM_COLOR_PRESETS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          role="radio"
+          aria-checked={value === color}
+          aria-label={color}
+          style={{ background: color }}
+          onClick={() => {
+            onPick(color);
+            onDone();
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function Dot({
+  color,
+  label,
+  onClick,
+}: {
+  color: string;
+  label?: string;
+  onClick?: () => void;
+}) {
+  if (!onClick) {
+    return <span aria-hidden className="v8o-dot" style={{ background: color }} />;
+  }
+  return (
+    <button
+      type="button"
+      className="v8o-dot"
+      style={{ background: color }}
+      aria-label={label}
+      title="Colour"
+      onClick={onClick}
+    />
+  );
+}
+
+function Act({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: typeof Pencil;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="v8o-act"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon aria-hidden />
+    </button>
+  );
+}
+
+function OrgRow({
+  mode,
+  lead,
+  name,
+  meta,
+  count,
+  acts,
+  tail,
+}: {
+  mode: Mode | undefined;
+  lead: ReactNode;
+  name: ReactNode;
+  meta?: ReactNode;
+  count?: number;
+  acts?: ReactNode;
+  tail?: ReactNode;
+}) {
+  return (
+    <li className="v8o-row" data-mode={mode}>
+      {lead}
+      <span className="v8o-name">{name}</span>
+      {meta ? <span className="v8o-meta">{meta}</span> : null}
+      {tail !== undefined ? (
+        <span className="v8o-tail">{tail}</span>
+      ) : (
+        <span className="v8o-slot">
+          <span className="v8o-count mono">{count ?? 0}</span>
+          <span className="v8o-acts">{acts}</span>
+        </span>
+      )}
+    </li>
+  );
+}
+
+// --- View ------------------------------------------------------------------
+
 export function V3OrganizeView({
   collections,
   tags,
-  selectedTagId,
   smartCounts,
   onOpenCollection,
   onRequestSmartCount,
   onCreateCollection,
   onRenameCollection,
+  onUpdateCollectionFilter,
+  onConvertToRegularCollection,
   onDeleteCollection,
   onUpdateCollectionColor,
   onCreateTag,
   onRenameTag,
+  onMergeTag,
   onDeleteTag,
   onUpdateTagColor,
-  onSelectTag,
 }: OrganizeViewProps) {
-  return (
-    <div className="px-4 pb-4 md:px-5">
-      <V3TagsSection
-        tags={tags}
-        selectedTagId={selectedTagId}
-        onCreateTag={onCreateTag}
-        onRenameTag={onRenameTag}
-        onDeleteTag={onDeleteTag}
-        onUpdateTagColor={onUpdateTagColor}
-        onSelectTag={onSelectTag}
-      />
-      <V3CollectionsSection
-        collections={collections}
-        smartCounts={smartCounts}
-        onOpenCollection={onOpenCollection}
-        onRequestSmartCount={onRequestSmartCount}
-        onCreateCollection={onCreateCollection}
-        onRenameCollection={onRenameCollection}
-        onDeleteCollection={onDeleteCollection}
-        onUpdateCollectionColor={onUpdateCollectionColor}
-      />
-    </div>
-  );
-}
+  const [tab, setTab] = useState<OrganizeTab>("tags");
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState<Active>(null);
+  const [mergeInto, setMergeInto] = useState("");
+  const [creating, setCreating] = useState(false);
 
-function V3TagsSection({
-  tags,
-  selectedTagId,
-  onCreateTag,
-  onRenameTag,
-  onDeleteTag,
-  onUpdateTagColor,
-  onSelectTag,
-}: TagsSectionProps) {
-  const [showTagComposer, setShowTagComposer] = useState(false);
-  const [tagName, setTagName] = useState("");
-  const [tagColor, setTagColor] = useState(ITEM_COLOR_PRESETS[4]);
-  const [editingTag, setEditingTag] = useState<string | null>(null);
-  const [tagDraft, setTagDraft] = useState("");
-  const [confirmTagDeleteId, setConfirmTagDeleteId] = useState<string | null>(
-    null,
-  );
+  const modeOf = (id: string) => (active?.id === id ? active.mode : undefined);
+  const set = (id: string, mode: Mode) => setActive({ id, mode });
+  const done = () => setActive(null);
 
-  const createTag = () => {
-    const name = tagName.trim();
-    if (!isComposerNameValid(tagName)) {
-      return;
-    }
-    onCreateTag(name, tagColor).then((id) => {
-      if (id) {
-        onSelectTag(id);
-        setEditingTag(id);
-        setTagDraft(name);
+  // Smart counts are stored lazily; ask once per collection so the row's count
+  // is real, and let the hook's cache answer repeats.
+  const requestedCounts = useRef(new Set<string>());
+  useEffect(() => {
+    for (const collection of collections) {
+      if (!collection.isSmart || requestedCounts.current.has(collection.id)) {
+        continue;
       }
-    });
-    setTagName("");
-    setTagColor(ITEM_COLOR_PRESETS[4]);
-    setShowTagComposer(false);
-    setConfirmTagDeleteId(null);
-  };
-
-  const commitTagRename = () => {
-    if (editingTag && tagDraft.trim()) {
-      void onRenameTag(editingTag, tagDraft.trim());
+      requestedCounts.current.add(collection.id);
+      onRequestSmartCount?.(collection.id);
     }
-  };
+  }, [collections, onRequestSmartCount]);
 
-  return (
-    <div>
-      <div className="flex items-center gap-2">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-          Tags
-        </p>
-        <NewTagButton open={showTagComposer} onClick={() => setShowTagComposer((show) => !show)} />
-      </div>
-      <div className="mt-1.5 flex flex-wrap items-start gap-1.5">
-        {tags.map((tag) => {
-          const active = selectedTagId === tag.id;
-          if (editingTag === tag.id) {
-            return (
-              <TagEditor
-                key={tag.id}
-                name={tagDraft}
-                color={tag.color}
-                armed={isTagDeleteArmed(confirmTagDeleteId, tag.id)}
-                onNameChange={setTagDraft}
-                onColorChange={(next) => onUpdateTagColor(tag.id, next)}
-                onCommit={() => {
-                  commitTagRename();
-                  setEditingTag(null);
-                }}
-                onCancel={() => setEditingTag(null)}
-                onDelete={() => {
-                  onDeleteTag(tag.id);
-                  setEditingTag(null);
-                  setConfirmTagDeleteId(null);
-                }}
-                onArmDelete={() => setConfirmTagDeleteId(tag.id)}
-                onDeleteCancel={() => setConfirmTagDeleteId(null)}
-              />
-            );
-          }
-          return (
-            <button
-              key={tag.id}
-              type="button"
-              onClick={() => onSelectTag(active ? null : tag.id)}
-              onDoubleClick={() => {
-                setEditingTag(tag.id);
-                setTagDraft(tag.name);
-                setConfirmTagDeleteId(switchEditingTag());
-              }}
-              title="Click to filter · double-click to edit"
-              aria-pressed={active}
-              style={active ? { borderColor: `${tag.color}80`, backgroundColor: `${tag.color}14` } : undefined}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold outline-none transition-[background-color,border-color,transform] duration-150 motion-safe:active:scale-95",
-                "focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]",
-                active
-                  ? "text-zinc-100"
-                  : "border-[var(--vi-edge)] bg-white/[0.04] text-zinc-300 hover:bg-white/[0.06]",
-              )}
-            >
-              <span className="size-2 rounded-full" style={{ backgroundColor: tag.color }} />
-              {tag.name}
-            </button>
-          );
-        })}
-      </div>
-
-      {showTagComposer ? (
-        <TagComposer
-          name={tagName}
-          color={tagColor}
-          onNameChange={setTagName}
-          onColorChange={setTagColor}
-          onSubmit={createTag}
-          onCancel={() => setShowTagComposer(false)}
-        />
-      ) : null}
-    </div>
+  const needle = query.trim().toLowerCase();
+  const visibleTags = useMemo(
+    () => tags.filter((tag) => !needle || tag.name.toLowerCase().includes(needle)),
+    [tags, needle],
   );
-}
+  const visibleCollections = useMemo(
+    () =>
+      collections.filter(
+        (item) => !needle || item.name.toLowerCase().includes(needle),
+      ),
+    [collections, needle],
+  );
 
-function V3CollectionsSection({
-  collections,
-  smartCounts,
-  onOpenCollection,
-  onRequestSmartCount,
-  onCreateCollection,
-  onRenameCollection,
-  onDeleteCollection,
-  onUpdateCollectionColor,
-}: CollectionsSectionProps) {
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [showComposer, setShowComposer] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newColor, setNewColor] = useState(ITEM_COLOR_PRESETS[0]);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  const createCollection = () => {
-    const name = newName.trim();
-    if (!isComposerNameValid(newName)) {
-      return;
-    }
-    onCreateCollection(name, newColor).then((id) => {
-      if (id) {
-        setExpanded(id);
-      }
-    });
-    setNewName("");
-    setNewColor(ITEM_COLOR_PRESETS[0]);
-    setShowComposer(false);
+  const switchTab = (next: OrganizeTab) => {
+    setTab(next);
+    setActive(null);
+    setCreating(false);
   };
 
-  const commitRename = () => {
-    if (renamingId && renameDraft.trim()) {
-      void onRenameCollection(renamingId, renameDraft.trim());
-    }
-    setRenamingId(null);
-  };
+  const collectionCount = (item: OrganizeCollection) =>
+    item.isSmart
+      ? (smartCounts?.[item.id] ?? item.fileCount ?? 0)
+      : (item.fileCount ?? 0);
 
   return (
-    <div className="mt-3 space-y-2">
-      {collections.map((collection) => {
-        const color = resolveItemColor(collection.name, collection.color);
-        const open = expanded === collection.id;
-        const renaming = renamingId === collection.id;
-        const confirming = confirmDeleteId === collection.id;
-        return (
-          <div
-            key={collection.id}
-            style={{
-              backgroundColor: `${color}0d`,
-              backgroundImage: `linear-gradient(100deg, ${color}30, transparent 65%)`,
-            }}
-            className="relative overflow-hidden rounded-lg border border-[var(--vi-edge)] transition-colors hover:border-[var(--vi-edge-hi)]"
-          >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-2 -top-6 select-none text-[92px] font-black leading-none tracking-tighter"
-              style={{ color: `${color}26` }}
-            >
-              {collection.name.slice(0, 2).toUpperCase()}
-            </span>
+    <section className="v8o" aria-label="Organize">
+      <header className="v8o-head">
+        <span className="v8o-tabs" role="tablist" aria-label="Organize">
+          {(["tags", "collections"] as const).map((id) => (
             <button
+              key={id}
               type="button"
-              onClick={() => {
-                setExpanded(open ? null : collection.id);
-                setConfirmDeleteId(null);
-                if (!open && collection.isSmart) {
-                  onRequestSmartCount?.(collection.id);
-                }
-              }}
-              aria-expanded={open}
-              className="relative flex w-full items-center gap-3 p-4 text-left outline-none transition-transform motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]"
+              role="tab"
+              aria-selected={tab === id}
+              data-on={tab === id}
+              onClick={() => switchTab(id)}
             >
-              <span className="min-w-0 flex-1">
-                {renaming ? (
-                  <span
-                    className="block"
-                    onClick={(event) => event.stopPropagation()}
-                    onMouseDown={(event) => event.stopPropagation()}
-                  >
-                    <input
-                      autoFocus
-                      value={renameDraft}
-                      onChange={(event) => setRenameDraft(event.target.value)}
-                      onBlur={commitRename}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          commitRename();
-                        }
-                        if (event.key === "Escape") {
-                          setRenamingId(null);
-                        }
-                      }}
-                      aria-label="Rename collection"
-                      className="w-full rounded-md border border-[color-mix(in_oklab,var(--accent-fill)_60%,transparent)] bg-[rgba(0,0,0,0.38)] px-2 py-1 text-base font-bold tracking-tight text-zinc-50 outline-none"
-                    />
-                  </span>
-                ) : (
-                  <>
-                    <span className="block truncate text-base font-bold tracking-tight text-zinc-50">
-                      {collection.name}
-                      {collection.isSmart ? (
-                        <span className="ml-2 rounded border border-[var(--vi-edge)] px-1.5 py-0.5 align-middle font-mono text-[10px] font-normal uppercase tracking-widest text-zinc-500">
-                          Smart
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-widest text-zinc-400">
-                      {resolveCollectionCount(
-                        collection,
-                        smartCounts,
-                        collection.id,
-                      )}{" "}
-                      sounds
-                    </span>
-                  </>
-                )}
+              {id === "tags" ? "Tags" : "Collections"}
+              <span className="mono">
+                {id === "tags" ? tags.length : collections.length}
               </span>
-              <ChevronDown
-                aria-hidden
-                className={cn(
-                  "size-4 shrink-0 text-zinc-500 transition-transform duration-200 motion-reduce:transition-none",
-                  open && "rotate-180 text-accent-text",
-                )}
-              />
             </button>
-            <div
-              className={cn(
-                "relative grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
-                open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-              )}
-            >
-              <div className="overflow-hidden">
-                <div className="px-4 pb-3">
-                  <div className="flex items-center gap-1.5 rounded-md border border-[var(--vi-edge)] bg-black/40 px-2 py-2">
-                    <span className="flex items-center gap-1.5 px-1">
-                      {ITEM_COLOR_PRESETS.map((preset) => (
-                        <ColorSwatch
-                          key={preset}
-                          color={preset}
-                          selected={color === preset}
-                          onPick={() => onUpdateCollectionColor(collection.id, preset)}
-                        />
-                      ))}
-                    </span>
-                    <span className="flex-1" />
-                    {confirming ? (
-                      <span className="flex shrink-0 items-center gap-1">
-                        <Button
-                          tone="danger"
-                          size="sm"
-                          className="h-6 px-2 text-[11px]"
-                          onClick={() => onDeleteCollection(collection.id)}
-                        >
-                          Sure?
-                        </Button>
-                        <Button
-                          tone="ghost"
-                          size="icon"
-                          className="size-6 [&_svg]:size-3"
-                          aria-label="Cancel delete"
-                          onClick={() => setConfirmDeleteId(null)}
-                        >
-                          <X />
-                        </Button>
-                      </span>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingId(collection.id);
-                            setRenameDraft(collection.name);
-                          }}
-                          aria-label={`Rename ${collection.name}`}
-                          className="grid size-8 place-items-center rounded-md text-zinc-500 outline-none transition-all hover:bg-white/[0.05] hover:text-zinc-100 motion-safe:active:scale-90 focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]"
-                        >
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(collection.id)}
-                          aria-label={`Delete ${collection.name}`}
-                          className="grid size-8 place-items-center rounded-md text-zinc-500 outline-none transition-all hover:bg-[color-mix(in_oklab,var(--accent-fill)_10%,transparent)] hover:text-accent-text motion-safe:active:scale-90 focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onOpenCollection(collection.id)}
-                      className="shrink-0 rounded-md px-3.5 py-2 text-xs font-semibold outline-none transition-transform motion-safe:active:scale-95 focus-visible:ring-2 focus-visible:ring-white"
-                      style={{ backgroundColor: color, color: onColorText(color) }}
-                    >
-                      Open
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-
-      {showComposer ? (
-        <div className="mt-2 rounded-lg border border-dashed border-[var(--vi-edge-hi)] p-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-zinc-500">
-            New collection
-          </p>
-          <div className="mt-2 flex items-center gap-3">
-            <input
-              autoFocus
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && newName.trim()) createCollection();
-                if (event.key === "Escape") setShowComposer(false);
-              }}
-              placeholder="Collection name…"
-              aria-label="New collection name"
-              className="min-w-0 flex-1 rounded-md border border-[var(--vi-edge)] bg-[rgba(0,0,0,0.38)] px-2.5 py-1.5 text-[13px] font-semibold text-zinc-100 outline-none placeholder:font-normal placeholder:text-zinc-600 focus:border-[color-mix(in_oklab,var(--accent-fill)_60%,transparent)]"
-            />
-            <span className="flex shrink-0 items-center gap-1.5">
-              {ITEM_COLOR_PRESETS.map((preset) => (
-                <ColorSwatch
-                  key={preset}
-                  color={preset}
-                  selected={newColor === preset}
-                  onPick={() => setNewColor(preset)}
-                />
-              ))}
-            </span>
-          </div>
-          <div className="mt-2.5 flex justify-end gap-2">
-            <Button tone="ghost" size="sm" onClick={() => setShowComposer(false)}>
-              Cancel
-            </Button>
-            <button
-              type="button"
-              disabled={!newName.trim()}
-              onClick={createCollection}
-              style={{ backgroundColor: newColor, color: onColorText(newColor) }}
-              className="rounded-md px-3.5 py-1.5 text-xs font-semibold outline-none transition-[transform,opacity,filter] duration-150 hover:brightness-110 motion-safe:active:scale-95 focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none"
-            >
-              Create collection
-            </button>
-          </div>
-        </div>
-      ) : (
+          ))}
+        </span>
+        <label className="v8o-filter">
+          <Search aria-hidden />
+          <input
+            type="search"
+            value={query}
+            placeholder="Filter"
+            aria-label={`Filter ${tab}`}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
         <button
           type="button"
+          className="v8o-btn"
           onClick={() => {
-            setNewName("");
-            setNewColor(ITEM_COLOR_PRESETS[0]);
-            setShowComposer(true);
+            setCreating(true);
+            setActive(null);
           }}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--vi-edge-hi)] py-3 text-xs font-semibold text-zinc-500 outline-none transition-colors hover:border-[color-mix(in_oklab,var(--accent-fill)_50%,transparent)] hover:text-accent-text motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--vi-focus)]"
         >
-          <Plus className="size-3.5" /> New collection
+          <Plus aria-hidden />
+          New
         </button>
-      )}
-    </div>
+      </header>
+
+      <ul className="v8o-list">
+        {creating ? (
+          <li className="v8o-row" data-mode="rename">
+            <span aria-hidden className="v8o-dot" data-empty="true" />
+            <span className="v8o-name">
+              <NameInput
+                value=""
+                placeholder={tab === "tags" ? "Tag name" : "Collection name"}
+                onCancel={() => setCreating(false)}
+                onSave={(name) => {
+                  if (tab === "tags") void onCreateTag(name);
+                  else void onCreateCollection(name);
+                  setCreating(false);
+                }}
+              />
+            </span>
+          </li>
+        ) : null}
+
+        {tab === "tags"
+          ? visibleTags.map((tag) => {
+              const mode = modeOf(tag.id);
+              const others = tags.filter((other) => other.id !== tag.id);
+              return (
+                <OrgRow
+                  key={tag.id}
+                  mode={mode}
+                  lead={
+                    <Dot
+                      color={tag.color}
+                      label={`Colour of ${tag.name}`}
+                      onClick={() => set(tag.id, "color")}
+                    />
+                  }
+                  name={
+                    mode === "rename" ? (
+                      <NameInput
+                        value={tag.name}
+                        placeholder="Tag name"
+                        onCancel={done}
+                        onSave={(name) => {
+                          void onRenameTag(tag.id, name);
+                          done();
+                        }}
+                      />
+                    ) : (
+                      `#${tag.name}`
+                    )
+                  }
+                  meta={
+                    tag.aliases && tag.aliases.length > 0
+                      ? `also ${tag.aliases.map((alias) => `#${alias}`).join(", ")}`
+                      : undefined
+                  }
+                  count={tag.fileCount ?? 0}
+                  acts={
+                    <>
+                      <Act
+                        icon={Pencil}
+                        label={`Rename ${tag.name}`}
+                        onClick={() => set(tag.id, "rename")}
+                      />
+                      {others.length > 0 && onMergeTag ? (
+                        <Act
+                          icon={GitMerge}
+                          label={`Merge ${tag.name}`}
+                          onClick={() => {
+                            setMergeInto(others[0].id);
+                            set(tag.id, "merge");
+                          }}
+                        />
+                      ) : null}
+                      <Act
+                        icon={Trash2}
+                        label={`Delete ${tag.name}`}
+                        onClick={() => set(tag.id, "delete")}
+                      />
+                    </>
+                  }
+                  tail={
+                    mode === "color" ? (
+                      <Swatches
+                        value={tag.color}
+                        onPick={(color) => onUpdateTagColor(tag.id, color)}
+                        onDone={done}
+                      />
+                    ) : mode === "merge" ? (
+                      <span className="v8o-merge">
+                        <select
+                          className="v8o-select"
+                          value={mergeInto}
+                          aria-label={`Merge ${tag.name} into`}
+                          onChange={(event) => setMergeInto(event.target.value)}
+                        >
+                          {others.map((other) => (
+                            <option key={other.id} value={other.id}>
+                              into #{other.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ConfirmInline
+                          verb="Merge"
+                          onCancel={done}
+                          onConfirm={() => {
+                            if (mergeInto) onMergeTag?.(tag.id, mergeInto);
+                            done();
+                          }}
+                        />
+                      </span>
+                    ) : mode === "delete" ? (
+                      <ConfirmInline
+                        verb={
+                          tag.fileCount ? `Delete from ${tag.fileCount}` : "Delete"
+                        }
+                        onCancel={done}
+                        onConfirm={() => {
+                          onDeleteTag(tag.id);
+                          done();
+                        }}
+                      />
+                    ) : mode === "rename" ? null : undefined
+                  }
+                />
+              );
+            })
+          : visibleCollections.map((item) => {
+              const mode = modeOf(item.id);
+              const Icon = item.isSmart ? Sparkles : Folder;
+              const smartQuery = item.isSmart
+                ? extractSmartQuery(item.filter)
+                : null;
+              return (
+                <OrgRow
+                  key={item.id}
+                  mode={mode}
+                  lead={
+                    <Dot
+                      color={resolveItemColor(item.name, item.color)}
+                      label={`Colour of ${item.name}`}
+                      onClick={() => set(item.id, "color")}
+                    />
+                  }
+                  name={
+                    mode === "rename" ? (
+                      <NameInput
+                        value={item.name}
+                        placeholder="Collection name"
+                        onCancel={done}
+                        onSave={(name) => {
+                          void onRenameCollection(item.id, name);
+                          done();
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="v8o-open"
+                        onClick={() => onOpenCollection(item.id)}
+                      >
+                        <Icon aria-hidden />
+                        {item.name}
+                      </button>
+                    )
+                  }
+                  meta={
+                    item.isSmart ? (
+                      mode === "filter" ? (
+                        <NameInput
+                          value={smartQuery ?? ""}
+                          placeholder="Name contains"
+                          onCancel={done}
+                          onSave={(next) => {
+                            onUpdateCollectionFilter?.(
+                              item.id,
+                              JSON.stringify({ q: next }),
+                            );
+                            done();
+                          }}
+                        />
+                      ) : onUpdateCollectionFilter ? (
+                        <button
+                          type="button"
+                          className="v8o-filter-value mono"
+                          aria-label={`Edit filter for ${item.name}`}
+                          title="Edit filter"
+                          onClick={() => set(item.id, "filter")}
+                        >
+                          {smartQuery
+                            ? `name contains “${smartQuery}”`
+                            : "Filter"}
+                        </button>
+                      ) : smartQuery ? (
+                        `name contains “${smartQuery}”`
+                      ) : undefined
+                    ) : undefined
+                  }
+                  count={collectionCount(item)}
+                  acts={
+                    <>
+                      <Act
+                        icon={Pencil}
+                        label={`Rename ${item.name}`}
+                        onClick={() => set(item.id, "rename")}
+                      />
+                      {item.isSmart && onConvertToRegularCollection ? (
+                        <Act
+                          icon={Folder}
+                          label={`Convert ${item.name} to a regular collection`}
+                          onClick={() => set(item.id, "convert")}
+                        />
+                      ) : null}
+                      <Act
+                        icon={Trash2}
+                        label={`Delete ${item.name}`}
+                        onClick={() => set(item.id, "delete")}
+                      />
+                    </>
+                  }
+                  tail={
+                    mode === "color" ? (
+                      <Swatches
+                        value={resolveItemColor(item.name, item.color)}
+                        onPick={(color) => onUpdateCollectionColor(item.id, color)}
+                        onDone={done}
+                      />
+                    ) : mode === "delete" ? (
+                      <ConfirmInline
+                        verb="Delete"
+                        onCancel={done}
+                        onConfirm={() => {
+                          onDeleteCollection(item.id);
+                          done();
+                        }}
+                      />
+                    ) : mode === "convert" ? (
+                      <ConfirmInline
+                        verb="Make regular"
+                        destructive={false}
+                        onCancel={done}
+                        onConfirm={() => {
+                          onConvertToRegularCollection?.(item.id);
+                          done();
+                        }}
+                      />
+                    ) : mode === "rename" || mode === "filter" ? null : undefined
+                  }
+                />
+              );
+            })}
+      </ul>
+
+      {(tab === "tags" ? visibleTags : visibleCollections).length === 0 &&
+      !creating ? (
+        <p className="v8o-empty">{needle ? "Nothing matches." : "Nothing here yet."}</p>
+      ) : null}
+    </section>
   );
 }

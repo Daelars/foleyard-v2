@@ -28,6 +28,10 @@ export interface TagRecord {
   id: string;
   name: string;
   color: string;
+  /** Attached sounds, ignoring removed files. */
+  fileCount?: number;
+  /** Retired names that still resolve to this tag. */
+  aliases?: string[];
 }
 
 export const CURRENT_ONBOARDING_VERSION = 1;

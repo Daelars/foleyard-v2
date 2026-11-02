@@ -159,7 +159,6 @@ function AppV3Content() {
     showAutoTag,
     autoTagPage,
     setAutoTagPage,
-    handleFilterTag,
     handleFilterTagOrigin,
     navigateDirectory,
   } = view;
@@ -290,6 +289,14 @@ function AppV3Content() {
       view.showCollection(collectionId, org.collections, org.loadSmartCount);
     },
     [view, org.collections, org.loadSmartCount],
+  );
+
+  const requestSmartCount = org.loadSmartCount;
+  const handleRequestSmartCount = useCallback(
+    (id: string) => {
+      void requestSmartCount(id);
+    },
+    [requestSmartCount],
   );
 
   const handleShowExtensions = useCallback(() => {
@@ -1025,19 +1032,22 @@ function AppV3Content() {
               <V3OrganizeView
                 collections={org.collections}
                 tags={org.tags}
-                selectedTagId={selectedTagId}
                 smartCounts={org.smartCounts}
                 onOpenCollection={handleOpenCollection}
-                onRequestSmartCount={(id) => void org.loadSmartCount(id)}
+                onRequestSmartCount={handleRequestSmartCount}
                 onCreateCollection={org.createCollection}
                 onRenameCollection={org.renameCollection}
+                onUpdateCollectionFilter={(id, filter) =>
+                  void org.updateCollectionFilter(id, filter)
+                }
+                onConvertToRegularCollection={org.convertToRegularCollection}
                 onDeleteCollection={org.deleteCollection}
                 onUpdateCollectionColor={org.updateCollectionColor}
                 onCreateTag={org.createTag}
                 onRenameTag={org.renameTag}
+                onMergeTag={(id, intoId) => void org.mergeTags(id, intoId)}
                 onDeleteTag={org.deleteTag}
                 onUpdateTagColor={org.updateTagColor}
-                onSelectTag={handleFilterTag}
               />
             </div>
           ) : showAutoTagView ? (

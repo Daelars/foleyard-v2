@@ -67,6 +67,8 @@ export {
   detachAttachmentsByOrigin,
   detachTagFromFile,
   getAllTags,
+  getTagAliases,
+  getTagFileCounts,
   getAttachmentsForFiles,
   getAttachmentsWithTagsForFiles,
   getTagsForFile,

@@ -8,6 +8,7 @@ vi.mock("@/lib/dossier/client", () => ({
 }));
 
 import { fetchFileAnalysis, postFileAnalysis } from "@/lib/dossier/client";
+import { FILE_ANALYSIS_CHANGED_EVENT } from "@/lib/dossier/analysis-events";
 import type { FileAnalysis } from "@yard-core";
 
 import { useFileAnalysis } from "./use-file-analysis";
@@ -80,8 +81,25 @@ describe("useFileAnalysis", () => {
     await waitFor(() => expect(postMock).toHaveBeenCalledWith("file-a", { force: true }));
   });
 
-  it("drops the old file's readout when the selection changes", async () => {
+  it("refetches when the analyze command reports a change for the same file", async () => {
     fetchMock.mockResolvedValue({ status: "ready", analysis });
+    const { result } = renderHook(() => useFileAnalysis("file-a"));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const callsBefore = fetchMock.mock.calls.length;
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(FILE_ANALYSIS_CHANGED_EVENT, {
+          detail: { fileId: "file-a" },
+        }),
+      );
+    });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBefore),
+    );
+  });
+
+  it("drops the old file's readout when the selection changes", async () => {    fetchMock.mockResolvedValue({ status: "ready", analysis });
     const { result, rerender } = renderHook(
       ({ fileId }: { fileId: string }) =>
         useFileAnalysis(fileId, { pollIntervalMs: 5 }),

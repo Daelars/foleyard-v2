@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import type { FileAnalysis } from "@yard-core";
 
 import { fetchFileAnalysis, postFileAnalysis } from "@/lib/dossier/client";
+import {
+  FILE_ANALYSIS_CHANGED_EVENT,
+  dispatchFileAnalysisChanged,
+  type FileAnalysisChangedDetail,
+} from "@/lib/dossier/analysis-events";
 
 /** Poll cadence while a background measurement is running. */
 export const ANALYSIS_POLL_INTERVAL_MS = 800;
@@ -61,6 +66,7 @@ export function useFileAnalysis(
   options: { pollIntervalMs?: number } = {},
 ) {
   const pollIntervalMs = options.pollIntervalMs ?? ANALYSIS_POLL_INTERVAL_MS;
+  const sourceId = useId();
   const [internal, setInternal] = useState<Internal>({
     fileId: null,
     view: IDLE,
@@ -76,6 +82,9 @@ export function useFileAnalysis(
         let next = request.force
           ? await postFileAnalysis(fileId, { force: true })
           : await fetchFileAnalysis(fileId);
+        if (request.force) {
+          dispatchFileAnalysisChanged(fileId, sourceId);
+        }
         for (;;) {
           if (cancelled) return;
           if (next.status === "ready") {
@@ -117,7 +126,7 @@ export function useFileAnalysis(
     return () => {
       cancelled = true;
     };
-  }, [fileId, pollIntervalMs, request]);
+  }, [fileId, pollIntervalMs, request, sourceId]);
 
   const current = internal.fileId === (fileId ?? null);
   const view = current ? internal.view : fileId ? LOADING : IDLE;
@@ -130,6 +139,20 @@ export function useFileAnalysis(
     () => setRequest((previous) => ({ token: previous.token + 1, force: true })),
     [],
   );
+
+  useEffect(() => {
+    if (!fileId) return;
+    const onChanged = (event: Event) => {
+      const detail = (event as CustomEvent<FileAnalysisChangedDetail>).detail;
+      if (detail?.fileId === fileId && detail.sourceId !== sourceId) {
+        refresh();
+      }
+    };
+    window.addEventListener(FILE_ANALYSIS_CHANGED_EVENT, onChanged);
+    return () => {
+      window.removeEventListener(FILE_ANALYSIS_CHANGED_EVENT, onChanged);
+    };
+  }, [fileId, refresh, sourceId]);
 
   return { ...view, refresh, analyze };
 }

@@ -105,8 +105,9 @@ before `phase === "revealed"`; that is the blind part.
 
 `useFileRegions` also emits the renderer-local `file-regions:changed`
 event after a successful mutation, so another mounted hook for the same
-file refetches. The event carries `{ fileId, sourceId? }` and is not
-cross-process.
+file refetches. `useFileAnalysis.analyze()` and the `file:analyze`
+command emit `file-analysis:changed` for the same reason. Both events
+carry `{ fileId, sourceId? }` and are not cross-process.
 
 ## Contracts
 
@@ -116,7 +117,8 @@ cross-process.
 - Renderer: `useFileAnalysis`, `useFileRegions`, `useBlindCompare`.
 - Command: built-in palette id `file:analyze` requests a fresh
   measurement for the current file.
-- Event: `file-regions:changed` (renderer-local, internal).
+- Event: `file-regions:changed` and `file-analysis:changed`
+  (renderer-local, internal).
 
 ## Failure behavior and limitations
 
@@ -143,6 +145,7 @@ cross-process.
 - `src/app/api/analysis/route.ts`, `src/app/api/regions/route.ts` — HTTP
 - `src/lib/dossier/client.ts`, `blind-compare.ts`, `regions.ts` — renderer helpers
 - `src/lib/region-events.ts` — renderer-local regions event
+- `src/lib/dossier/analysis-events.ts` — renderer-local analysis event
 - `src/app/library/use-file-analysis.ts`, `use-file-regions.ts`,
   `use-blind-compare.ts` — hooks
 - `packages/yard-core/src/domain/analysis.ts` — shared domain types

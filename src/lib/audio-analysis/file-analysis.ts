@@ -3,7 +3,6 @@ import fs from "node:fs";
 import type { FileAnalysis, FileAnalysisState } from "@yard-core";
 
 import {
-  deleteFileAnalysisRecord,
   getFileAnalysisRecord,
   isStoredAnalysisFresh,
   upsertFileAnalysisRecord,
@@ -144,12 +143,4 @@ export function requestFileAnalysis(options: {
     });
 
   return { status: "pending", analysis: null };
-}
-
-/** Drop a cached measurement (and any failure marker) for one file. */
-export function invalidateFileAnalysis(fileId: string): void {
-  deleteFileAnalysisRecord(fileId);
-  for (const key of failures.keys()) {
-    if (key.startsWith(`${fileId}:`)) failures.delete(key);
-  }
 }

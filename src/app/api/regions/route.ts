@@ -62,7 +62,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const fileId = searchParams.get("fileId");
   if (!fileId) return errorResponse("No file id provided", 400);
-  if (!getFileById(fileId)) return errorResponse("File not found", 404);
+  const file = getFileById(fileId);
+  if (!file || file.removedAt) return errorResponse("File not found", 404);
   return NextResponse.json({ regions: listFileRegions(fileId) });
 }
 

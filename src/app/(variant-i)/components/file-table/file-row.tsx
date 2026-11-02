@@ -140,9 +140,6 @@ export const V3FileRow = memo(function V3FileRow({
   if (file.directory) {
     metaParts.push(<span key="directory">{file.directory}</span>);
   }
-  if (file.format) {
-    metaParts.push(<span key="format">{file.format}</span>);
-  }
   const age = relativeAge(file.mtimeMs);
   if (age) {
     metaParts.push(<span key="age">{age}</span>);

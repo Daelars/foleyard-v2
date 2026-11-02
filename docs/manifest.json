@@ -8,6 +8,7 @@
     { "id": "scanning", "path": "docs/scanning.md", "title": "Scanning", "status": "current", "audience": "developers" },
     { "id": "metadata", "path": "docs/metadata.md", "title": "Metadata", "status": "current", "audience": "developers" },
     { "id": "playback", "path": "docs/playback.md", "title": "Playback and waveforms", "status": "current", "audience": "users+developers" },
+    { "id": "dossier", "path": "docs/dossier.md", "title": "Dossier", "status": "current", "audience": "users+developers" },
     { "id": "search", "path": "docs/search.md", "title": "Search", "status": "current", "audience": "developers" },
     { "id": "collections", "path": "docs/collections.md", "title": "Collections", "status": "current", "audience": "users+developers" },
     { "id": "filesystem", "path": "docs/filesystem.md", "title": "Filesystem", "status": "current", "audience": "developers" },

@@ -14,6 +14,7 @@ export {
   detachFileFromCollection,
   getAllCollections,
   getCollectionById,
+  getCollectionsForFiles,
   getSmartCollectionCount,
   renameCollection,
   updateCollectionColor,

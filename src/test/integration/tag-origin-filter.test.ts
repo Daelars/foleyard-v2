@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
   getFileCount: (options?: Record<string, unknown>) => state.files!.getFileCount(options),
   getTagsForFiles: (ids: string[]) => state.tags!.getTagsForFiles(ids),
   getAttachmentsForFiles: (ids: string[]) => state.tags!.getAttachmentsForFiles(ids),
+  getCollectionsForFiles: () => new Map(),
   attachTagToFile: (fileId: string, tagId: string) =>
     state.tags!.attachTagToFile(fileId, tagId),
   detachTagFromFile: (fileId: string, tagId: string) =>

@@ -1,5 +1,10 @@
 import type { TagOrigin } from "@yard-core";
 
+export interface FileCollectionRecord {
+  id: string;
+  name: string;
+}
+
 export interface FileRecord {
   id: string;
   filename: string;
@@ -7,12 +12,17 @@ export interface FileRecord {
   directory: string | null;
   format: string | null;
   duration: number | null;
+  sampleRate?: number | null;
+  bitDepth?: number | null;
+  channels?: number | null;
   fileSize: number | null;
   mtimeMs?: number | null;
   isFavorite: boolean;
   /** Set when the last scan no longer found the file on disk (soft removal). */
   removedAt?: string | null;
   tags: { id: string; name: string; origin?: TagOrigin; confidence?: number | null }[];
+  /** Regular-collection membership, returned by `/api/files`. */
+  collections?: FileCollectionRecord[];
 }
 
 export interface CollectionRecord {

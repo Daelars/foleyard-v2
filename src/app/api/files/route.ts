@@ -5,7 +5,7 @@ import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, parsePageInteger } from "@/lib/api/pa
 import { encodeFileCursor } from "@/lib/database/file-cursor";
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteFiles } from '@/lib/files/delete-files';
-import { attachTagToFile, detachTagFromFile, getAttachmentsForFiles, getFileCount, getFiles, getFilesByIds, getTagsForFiles, setFavorites, setFileTagBatch, toggleFavorite } from '@/lib/db';
+import { attachTagToFile, detachTagFromFile, getAttachmentsForFiles, getCollectionsForFiles, getFileCount, getFiles, getFilesByIds, getTagsForFiles, setFavorites, setFileTagBatch, toggleFavorite } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -103,6 +103,8 @@ function withTags<T extends { id: string }>(files: T[]) {
   const fileIds = files.map((f) => f.id);
   const tagsByFile = getTagsForFiles(fileIds);
   const attachmentsByFile = getAttachmentsForFiles(fileIds);
+  // The detail pane shows placement without a second request per row.
+  const collectionsByFile = getCollectionsForFiles(fileIds);
 
   return files.map((file) => {
     const origins = new Map(
@@ -116,6 +118,7 @@ function withTags<T extends { id: string }>(files: T[]) {
           ? { ...tag, origin: attachment.origin, confidence: attachment.confidence }
           : tag;
       }),
+      collections: collectionsByFile.get(file.id) ?? [],
     };
   });
 }

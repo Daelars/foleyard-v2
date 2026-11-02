@@ -56,6 +56,7 @@ import { V3LibraryGathererDialog } from "./components/ext-flows/library-gatherer
 import { V3DropRulesV2PreviewDialog } from "./components/ext-flows/drop-rules-v2";
 import { V3FirstRun } from "./components/onboarding";
 import { V3FileTable } from "./components/file-table/file-table";
+import { V3DossierPane } from "./components/dossier/dossier-pane";
 import { V3OrganizeView } from "./components/organize";
 import { V3SettingsDialog } from "./components/settings/settings-dialog";
 import { V3IconRail } from "./components/rail";
@@ -298,6 +299,30 @@ function AppV3Content() {
       void requestSmartCount(id);
     },
     [requestSmartCount],
+  );
+
+  // Similar-list rows open the other file's dossier without starting playback;
+  // a match outside the current page is hydrated through the ids endpoint.
+  const handleOpenDossierFile = useCallback(
+    async (fileId: string) => {
+      const visible = orderedFiles.find((file) => file.id === fileId);
+      if (visible) {
+        selection.focusFile(visible);
+        return;
+      }
+      try {
+        const response = await fetch(
+          `/api/files?ids=${encodeURIComponent(fileId)}`,
+        );
+        if (!response.ok) return;
+        const data = (await response.json()) as { files?: FileRecord[] };
+        const file = data.files?.[0];
+        if (file) selection.focusFile(file);
+      } catch {
+        // The pane keeps the current file; a stale match is not an error state.
+      }
+    },
+    [orderedFiles, selection],
   );
 
   const handleShowExtensions = useCallback(() => {
@@ -1133,6 +1158,29 @@ function AppV3Content() {
                     />
                   </div>
                 </V3LibraryDropZone>
+                {selectedFile ? (
+                  <div className="hidden lg:flex">
+                    <V3DossierPane
+                      key={selectedFile.id}
+                      file={selectedFile}
+                      allTags={org.tags}
+                      isPlaying={transport.isPlayerPlaying}
+                      onTogglePlayback={() =>
+                        audioPlayerRef.current?.togglePlayback()
+                      }
+                      onClose={() => selection.setSelectedFile(null)}
+                      onToggleFavorite={handleToggleFavorite}
+                      onToggleTag={handleToggleFileTag}
+                      onOpenFile={handleOpenDossierFile}
+                      onRemoveFile={handleRemoveFileFromLibrary}
+                      v2Items={resolveV2FileItems(selectedFile.id)}
+                      onV2Command={(item) =>
+                        handleV2RowCommand(item, selectedFile)
+                      }
+                      similarEnabled={autoTagEnabled}
+                    />
+                  </div>
+                ) : null}
                 <V3ExtensionSidebarPanels
                   catalog={v2Catalog.catalog}
                   uiState={v2UiState}

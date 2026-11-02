@@ -1,0 +1,378 @@
+/*
+ * Dossier pane — the V8 redesign's v4 "variant C (Mixed)" sleeve layout.
+ *
+ * Scoped under `.fy-dossier`, which only mounts inside the variant I app, so
+ * the `--fy-*` tokens are always in scope. Colour is either a token, a
+ * translucent white step, or the sleeve's own content tone.
+ */
+
+.fy-dossier {
+  display: flex;
+  width: 352px;
+  flex: 0 0 352px;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--fy-line);
+  background: var(--fy-shell);
+  color: var(--fy-text-2);
+}
+
+.ds-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 14px 24px;
+  overflow-y: auto;
+}
+
+/* --- Sleeve ---------------------------------------------------------------- */
+
+.ds-sleeve {
+  padding: 16px 16px 0;
+  border-radius: 14px;
+  background: var(--ds-tone-bg);
+}
+
+.ds-sleeve-name {
+  color: #fff;
+  font-size: clamp(21px, 1.45vw, 26px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.14;
+  word-break: break-word;
+}
+
+.ds-ext {
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 400;
+}
+
+.ds-sleeve-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ds-sleeve-path {
+  min-width: 0;
+  flex: 1;
+  color: var(--ds-tone-ink);
+  font-size: 11.5px;
+  opacity: 0.82;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-play {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 50%;
+  background: var(--fy-accent);
+  color: #1a0805;
+  transition: background-color 120ms ease;
+}
+
+.ds-play:hover {
+  background: var(--fy-accent-hover);
+}
+
+.ds-play svg {
+  width: 15px;
+  height: 15px;
+  margin-left: 1px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.ds-play[aria-pressed="true"] svg {
+  margin-left: 0;
+}
+
+.ds-icon,
+.ds-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-sleeve .ds-icon,
+.ds-sleeve .ds-close {
+  background: rgba(9, 9, 11, 0.34);
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.ds-icon:hover,
+.ds-close:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.ds-sleeve .ds-icon:hover,
+.ds-sleeve .ds-close:hover {
+  background: rgba(9, 9, 11, 0.6);
+  color: #fff;
+}
+
+.ds-icon svg,
+.ds-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ds-band {
+  margin-top: 12px;
+}
+
+.ds-sleeve-spec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 12px;
+  padding: 10px 0 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 11.5px;
+}
+
+/* --- Panels ---------------------------------------------------------------- */
+
+.ds-sec {
+  margin-top: 10px;
+  padding: 14px 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--fy-text-1) 3.5%, transparent);
+  box-shadow: inset 0 0 0 1px var(--fy-line);
+}
+
+.ds-sec h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: var(--fy-text-1);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.ds-sec h2 .mono {
+  color: var(--fy-text-4);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.ds-empty {
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-slot {
+  margin-top: 10px;
+}
+
+/* --- Tags ------------------------------------------------------------------ */
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ds-chip {
+  display: inline-flex;
+  height: 28px;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--fy-text-1);
+  font-size: 12.5px;
+}
+
+.ds-chip[data-origin="deterministic"] {
+  background: color-mix(in oklab, #9fc3d6 14%, transparent);
+  color: #d6e8f2;
+}
+
+.ds-chip[data-origin="semantic_ai"] {
+  background: color-mix(in oklab, #c9b6ee 14%, transparent);
+  color: #e7dbf7;
+}
+
+.ds-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-chip-origin {
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+
+.ds-chip-x {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 50%;
+  color: var(--fy-text-4);
+}
+
+.ds-chip-x:hover {
+  background: color-mix(in oklab, var(--fy-danger) 16%, transparent);
+  color: var(--fy-danger);
+}
+
+.ds-chip-x svg {
+  width: 11px;
+  height: 11px;
+}
+
+.ds-tagadd {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-4);
+}
+
+.ds-tagadd:focus-within {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fy-accent) 55%, transparent);
+  color: var(--fy-text-1);
+}
+
+.ds-tagadd svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+.ds-tagadd input {
+  width: 62px;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--fy-text-2);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+}
+
+.ds-tagadd input:focus {
+  width: 96px;
+}
+
+.ds-tagadd input::placeholder {
+  color: var(--fy-text-4);
+}
+
+/* --- Collections ----------------------------------------------------------- */
+
+.ds-filed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds-filed-chip {
+  display: inline-flex;
+  height: 26px;
+  max-width: 100%;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-2);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Similar --------------------------------------------------------------- */
+
+.ds-sims {
+  display: flex;
+  flex-direction: column;
+}
+
+.ds-sim {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+  text-align: left;
+}
+
+.ds-sim:hover .ds-sim-name {
+  color: var(--fy-text-1);
+}
+
+.ds-sim-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+
+.ds-sim-score {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-size: 11px;
+}
+
+/* --- Actions popup --------------------------------------------------------- */
+
+.ds-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.ds-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 248px;
+}
+
+.ds-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 36px;
+  padding: 0 6px;
+}
+
+/* --- Narrow ---------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .fy-dossier {
+    width: 312px;
+    flex-basis: 312px;
+  }
+}

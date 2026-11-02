@@ -34,10 +34,13 @@ filtered by query, favorites, Collection, tag, directory, and library
 root, with pagination. The All files view lists every indexed file across
 the roots; its table-head folder toggle instead lists the library root
 (and, per folder, its subfolders) through `/api/directories`, which
-derives folders from the files' paths. Removal is soft by default
-(`removedAt` set); permanent delete unlinks the file (see
-`docs/filesystem.md`) and marks it removed. The `use-library-files.ts`
-hook loads and coordinates the file list on the client.
+derives folders from the files' paths. A file page also carries each
+file's tag attachments and regular-collection membership (`collections`)
+so the Dossier can render the selected row without extra requests.
+Removal is soft by default (`removedAt` set); permanent delete unlinks the
+file (see `docs/filesystem.md`) and marks it removed. The
+`use-library-files.ts` hook loads and coordinates the file list on the
+client.
 
 ## Contracts
 
@@ -76,6 +79,7 @@ hook loads and coordinates the file list on the client.
 - `src/app/(variant-i)/components/file-table/*` — library table, breadcrumb,
   rows, folder rows, row menu and their V8 styles
 - `src/app/(variant-i)/components/bulk-bar.tsx` — bulk actions pill
+- `src/app/(variant-i)/components/dossier/dossier-pane.tsx` — selected-file detail pane
 
 ## Examples
 

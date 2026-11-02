@@ -254,8 +254,14 @@ export function useV2Shelf(
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shelfRef = useRef(shelf);
-  shelfRef.current = shelf;
   const key = shelf?.key ?? null;
+  const onChanged = options?.onChanged;
+  const pollJobs = options?.pollJobs ?? true;
+  const jobIntervalMs = options?.jobIntervalMs;
+
+  useEffect(() => {
+    shelfRef.current = shelf;
+  }, [shelf]);
 
   const refresh = useCallback(async () => {
     const current = shelfRef.current;
@@ -277,11 +283,7 @@ export function useV2Shelf(
   }, []);
 
   useEffect(() => {
-    if (!key) {
-      setPage(null);
-      setError(null);
-      return;
-    }
+    if (!key) return;
     void refresh();
   }, [key, refresh]);
 
@@ -303,11 +305,9 @@ export function useV2Shelf(
     );
   }, [key, refresh]);
 
-  const jobs = useV2ExtensionJobs(key ? shelf?.extensionId ?? null : null, {
-    enabled: options?.pollJobs ?? true,
-    ...(options?.jobIntervalMs !== undefined
-      ? { intervalMs: options.jobIntervalMs }
-      : {}),
+  const jobs = useV2ExtensionJobs(shelf?.extensionId ?? null, {
+    enabled: pollJobs,
+    ...(jobIntervalMs !== undefined ? { intervalMs: jobIntervalMs } : {}),
   });
 
   const invokeVerb = useCallback(
@@ -316,12 +316,14 @@ export function useV2Shelf(
       if (!current) return { ok: false, message: "This shelf is unavailable." };
       const result = await invokeV2ShelfVerb(current, verb);
       if (result.ok) {
-        options?.onChanged?.();
+        onChanged?.();
         await refresh();
+      } else {
+        setError(result.message);
       }
       return result;
     },
-    [refresh, options?.onChanged],
+    [refresh, onChanged],
   );
 
   const invokeTail = useCallback(async (): Promise<V2ShelfVerbInvocation> => {
@@ -333,17 +335,20 @@ export function useV2Shelf(
       commandId: current.tail.commandId,
     });
     if (result.ok) {
-      options?.onChanged?.();
+      onChanged?.();
       await refresh();
+    } else {
+      setError(result.message);
     }
     return result;
-  }, [refresh, options?.onChanged]);
+  }, [refresh, onChanged]);
 
+  const activePage = key ? page : null;
   return {
-    page,
-    count: page ? v2ShelfPageCount(page) : 0,
+    page: activePage,
+    count: activePage ? v2ShelfPageCount(activePage) : 0,
     loading,
-    error,
+    error: key ? error : null,
     jobs,
     refresh,
     invokeVerb,

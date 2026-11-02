@@ -27,10 +27,19 @@ let bus: V2EventBus | null = null;
  */
 const BUS_KEY = "__foleyardV2EventBus" as const;
 
+function isEventBus(value: unknown): value is V2EventBus {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { subscribe?: unknown }).subscribe === "function" &&
+    typeof (value as { emit?: unknown }).emit === "function"
+  );
+}
+
 export function getV2Events(): V2EventBus {
   const scope = globalThis as Record<string, unknown>;
   const existing = scope[BUS_KEY];
-  if (existing instanceof V2EventBus) return existing;
+  if (isEventBus(existing)) return existing;
   if (!bus) bus = new V2EventBus();
   scope[BUS_KEY] = bus;
   return bus;

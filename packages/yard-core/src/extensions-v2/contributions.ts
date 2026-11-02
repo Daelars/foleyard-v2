@@ -21,7 +21,7 @@ import { shelfVisibleRows } from "./shelf-contract";
 /**
  * Generic UI contribution resolution (Yard Core context, R6).
  *
- * The eight R6 contribution points are data-driven: every renderer
+ * The declared contribution types are data-driven: every renderer
  * adapter below consumes `V2ResolvedContribution` records (data only —
  * never HTML, React, or executable renderer code) produced from the
  * serializable catalog plus the shared availability evaluator. The

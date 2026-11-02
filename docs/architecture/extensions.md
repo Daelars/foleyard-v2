@@ -86,6 +86,11 @@ commandId, selection, input }`:
    `GET /api/extensions-v2/jobs/summary`
    (`V2JobManager.listJobsByExtension`) over the bounded job history.
 
+Shipped shelves are Auto Tag's tag candidates and Smart Collections'
+saved searches. Smart Collections rows carry the repository-resolved
+matching-file count and stored `{ q }` criteria; Delete reuses the
+destructive-verb inline confirm and the normal command preflight.
+
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →

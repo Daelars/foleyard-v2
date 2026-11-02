@@ -277,10 +277,17 @@ Rules and limits:
   pip comes from `GET /api/extensions-v2/jobs/summary`
   (`V2JobManager.listJobsByExtension`), not from the shelf command.
 
-Shipped reference: Auto Tag v2 contributes
-`auto-tag-v2.shelf-candidates`. Its rows are pending tag candidates;
-`auto-tag-v2.promote-candidate` is Accept and
-`auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
+Shipped references:
+
+- Auto Tag v2 contributes `auto-tag-v2.shelf-candidates`. Its rows are
+  pending tag candidates; `auto-tag-v2.promote-candidate` is Accept and
+  `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
+- Smart Collections v2 contributes
+  `smart-collections-v2.shelf-collections`. Its rows are saved smart
+  Collections with their real matching-file counts and the stored
+  `{ q }` criteria as an expandable line; Delete is
+  `smart-collections-v2.delete-collection` and confirms inline before
+  it runs. Deleting a saved search never deletes sounds.
 
 
 ## Contracts

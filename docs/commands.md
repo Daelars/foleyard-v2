@@ -54,7 +54,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 36 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 38 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -93,6 +93,8 @@ approval; settings namespaces exist only where the port declares settings
 | `make-pack-v2.from-shelf` | global | — | | yes | yes | `commands` |
 | `make-pack-v2.from-recent` | global | — | | yes | yes | `commands` |
 | `smart-collections-v2.save-search` | global | — | | yes | yes | `commands` |
+| `smart-collections-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `smart-collections-v2.delete-collection` | global | — | destructive | yes | yes | `commands` |
 | `sound-shelf-v2.add-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.remove-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.clear` | global | — | | — | yes | `commands` |
@@ -100,9 +102,10 @@ approval; settings namespaces exist only where the port declares settings
 
 Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.
-`auto-tag-v2.list-shelf` returns a `V2ShelfPage` validated by the shelf
-contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`) rather
-than a command `result` schema.
+`auto-tag-v2.list-shelf` and `smart-collections-v2.list-shelf` return a
+`V2ShelfPage` validated by the shelf contract
+(`packages/yard-core/src/extensions-v2/shelf-contract.ts`) rather than a
+command `result` schema.
 
 ## Runtime behavior
 

@@ -1,16 +1,15 @@
 "use client";
 
-// app-v3 adapter for FileTableBreadcrumbBar: same navigation contract,
-// I breadcrumb treatment (mono crumbs with chevrons, back button).
-import { ChevronLeft, ListMusic } from "lucide-react";
+// app-v3 adapter for FileTableBreadcrumbBar: same navigation contract, V8
+// breadcrumb (36px line, round back button, mono crumbs, the current folder
+// in full-strength text).
+import { ChevronLeft, ChevronRight, ListMusic } from "lucide-react";
 
-import { Button } from "@/components/variant-i";
 import {
   basename,
   navigateToRoot,
   navigateToSegment,
 } from "@/lib/directory-navigation";
-import { cn } from "@/lib/utils";
 import type { FileTableDirectory } from "@/components/FileTable/types";
 
 export function V3BreadcrumbBar({
@@ -26,88 +25,74 @@ export function V3BreadcrumbBar({
   onNavigate: (dir: FileTableDirectory | null) => void;
   onNavigateLibrary: () => void;
 }) {
+  const atLibrary = !currentDirectory && !currentCollectionName;
+  const segments = currentDirectory?.directory
+    ? currentDirectory.directory.split(/[\\/]/)
+    : [];
+
   return (
-    <div className="flex items-center gap-2 border-b border-[var(--vi-edge)] px-6 py-2">
-      <Button
-        tone="ghost"
-        size="icon"
-        className="size-7 rounded-full"
+    <div className="v8t-crumbs">
+      <button
+        type="button"
+        className="v8t-back"
         aria-label="Go back"
+        disabled={atLibrary}
         onClick={onBack}
       >
-        <ChevronLeft className="size-4" />
-      </Button>
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-1 overflow-hidden font-mono text-[11px] text-zinc-400"
-      >
-        <span
-          className="cursor-pointer rounded px-1 py-0.5 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]"
-          onClick={onNavigateLibrary}
-        >
-          Library
+        <ChevronLeft aria-hidden />
+      </button>
+      <nav aria-label="Breadcrumb">
+        <span className="v8t-crumb">
+          <button
+            type="button"
+            aria-current={atLibrary ? "location" : undefined}
+            onClick={onNavigateLibrary}
+          >
+            Library
+          </button>
         </span>
         {currentDirectory?.showRoot ? (
-          <span className="flex items-center gap-1">
-            <ChevronRightIcon />
-            <span
-              className={cn(
-                "max-w-[150px] cursor-pointer truncate rounded px-1 py-0.5 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]",
-                currentDirectory.directory === null && "font-bold text-zinc-100",
-              )}
+          <span className="v8t-crumb">
+            <ChevronRight aria-hidden />
+            <button
+              type="button"
+              aria-current={
+                currentDirectory.directory === null ? "location" : undefined
+              }
               onClick={() => onNavigate(navigateToRoot(currentDirectory))}
             >
               {basename(currentDirectory.libraryRoot)}
+            </button>
+          </span>
+        ) : null}
+        {segments.map((part, index) => (
+          <span key={`${part}-${index}`} className="v8t-crumb">
+            <ChevronRight aria-hidden />
+            <button
+              type="button"
+              aria-current={
+                index === segments.length - 1 ? "location" : undefined
+              }
+              onClick={() => {
+                if (currentDirectory) {
+                  onNavigate(navigateToSegment(currentDirectory, segments, index));
+                }
+              }}
+            >
+              {part}
+            </button>
+          </span>
+        ))}
+        {currentCollectionName ? (
+          <span className="v8t-crumb">
+            <ChevronRight aria-hidden />
+            <span className="v8t-crumb-collection">
+              <ListMusic aria-hidden />
+              {currentCollectionName}
             </span>
           </span>
         ) : null}
-        {currentDirectory?.directory
-          ? currentDirectory.directory.split(/[\\/]/).map((part, index, allParts) => (
-              <span key={index} className="flex items-center gap-1">
-                <ChevronRightIcon />
-                <span
-                  className={cn(
-                    "max-w-[150px] cursor-pointer truncate rounded px-1 py-0.5 outline-none transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:ring-2 focus-visible:ring-[var(--vi-focus)]",
-                    index === allParts.length - 1 && "font-bold text-zinc-100",
-                  )}
-                  onClick={() => {
-                    onNavigate(
-                      navigateToSegment(currentDirectory, allParts, index),
-                    );
-                  }}
-                >
-                  {part}
-                </span>
-              </span>
-            ))
-          : null}
-        {currentCollectionName ? (
-          <>
-            <ChevronRightIcon />
-            <span className="flex max-w-[220px] items-center gap-1 truncate font-bold text-zinc-100">
-              <ListMusic className="size-3" />
-              {currentCollectionName}
-            </span>
-          </>
-        ) : null}
       </nav>
     </div>
-  );
-}
-
-function ChevronRightIcon() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      aria-hidden
-      className="size-3 shrink-0 text-zinc-700"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6 4l4 4-4 4" />
-    </svg>
   );
 }

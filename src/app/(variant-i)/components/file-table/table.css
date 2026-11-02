@@ -1,0 +1,418 @@
+/*
+ * Library table in the V8 visual language (V8 redesign, piece 4).
+ *
+ * Restyle only over the existing virtualized grid: same rows, selection,
+ * keyboard, folder and menu behaviour. Typography, hairlines, row height,
+ * the picked-row edge and the dimmed missing state read from the `--fy-*`
+ * tokens in the variant I scope.
+ */
+
+.v8t {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* --- Breadcrumb ----------------------------------------------------------- */
+
+.v8t-crumbs {
+  display: flex;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 0 14px;
+}
+
+.v8t-back {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-back:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+}
+
+.v8t-back:disabled {
+  opacity: 0.35;
+}
+
+.v8t-back svg {
+  width: 14px;
+  height: 14px;
+}
+
+.v8t-crumbs nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-crumb {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-crumb svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: var(--fy-text-4);
+}
+
+.v8t-crumb button {
+  max-width: 160px;
+  overflow: hidden;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-crumb button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.v8t-crumb button[aria-current] {
+  color: var(--fy-text-1);
+  font-weight: 600;
+}
+
+.v8t-crumb-collection {
+  display: inline-flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8t-crumb-collection svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+/* --- Column head ---------------------------------------------------------- */
+
+.v8t-head {
+  display: grid;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--fy-line);
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.v8t-browse {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fy-text-4);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-browse:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+}
+
+.v8t-browse[data-on="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.v8t-browse svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.7;
+}
+
+.v8t-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.v8t-sort:hover,
+.v8t-sort[data-on="true"] {
+  color: var(--fy-text-2);
+}
+
+.v8t-sort svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+
+.v8t-sort-end {
+  justify-content: flex-end;
+}
+
+/* --- Body ----------------------------------------------------------------- */
+
+.v8t-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  /* Keep the last rows reachable above the fixed player or bulk pill. */
+  padding-bottom: 172px;
+}
+
+.v8t-body {
+  position: relative;
+  width: 100%;
+}
+
+.v8t-row {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  width: 100%;
+  height: 60px;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--fy-line);
+  outline: none;
+  transition: background-color 120ms ease;
+}
+
+.v8t-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.v8t-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--fy-focus);
+}
+
+.v8t-row[data-selected="true"] {
+  background: var(--fy-panel);
+}
+
+/* A picked row carries an accent rule at its edge, not a second selection
+   fill; it wins over the selected fill when both apply. */
+.v8t-row[data-picked="true"] {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 2px 0 0 var(--fy-accent);
+}
+
+.v8t-row[data-missing="true"] {
+  opacity: 0.45;
+}
+
+.v8t-tile {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-3);
+  transition:
+    box-shadow 120ms ease,
+    color 120ms ease;
+}
+
+button.v8t-tile:hover:not(:disabled) {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+  color: var(--fy-text-1);
+}
+
+.v8t-row[data-playing="true"] .v8t-tile {
+  box-shadow: 0 0 0 2px var(--fy-accent);
+  color: var(--fy-accent);
+}
+
+.v8t-tile svg {
+  width: 14px;
+  height: 14px;
+}
+
+.v8t-name {
+  min-width: 0;
+}
+
+.v8t-title {
+  display: block;
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8t-row[data-selected="true"] .v8t-title {
+  font-weight: 600;
+}
+
+.v8t-meta {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8t-missing {
+  margin-right: 6px;
+  color: var(--fy-danger);
+}
+
+.v8t-dot {
+  margin: 0 6px;
+  color: var(--fy-text-4);
+}
+
+.v8t-fav {
+  display: grid;
+  place-items: center;
+  outline: none;
+}
+
+.v8t-fav svg {
+  width: 16px;
+  height: 16px;
+  color: var(--fy-text-4);
+  transition:
+    color 120ms ease,
+    fill 120ms ease;
+}
+
+.v8t-fav:hover svg {
+  color: var(--fy-text-2);
+}
+
+.v8t-fav[aria-pressed="true"] svg {
+  fill: var(--fy-accent);
+  color: var(--fy-accent);
+}
+
+.v8t-grip {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--fy-text-4);
+  cursor: grab;
+  opacity: 0;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.v8t-row:hover .v8t-grip,
+.v8t-grip:focus-visible,
+.v8t-grip[data-dragging="true"] {
+  opacity: 1;
+}
+
+.v8t-grip:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-2);
+}
+
+.v8t-grip[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.v8t-grip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.v8t-duration {
+  color: var(--fy-text-2);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.v8t-more-tags {
+  color: var(--fy-text-3);
+}
+
+/* --- Folder rows ---------------------------------------------------------- */
+
+.v8t-dir .v8t-chev-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.v8t-dir .v8t-chev {
+  width: 14px;
+  height: 14px;
+  color: var(--fy-text-4);
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.v8t-dir:hover .v8t-chev {
+  color: var(--fy-text-2);
+  transform: translateX(2px);
+}
+
+/* --- Empty state ---------------------------------------------------------- */
+
+.v8t-empty {
+  padding: 44px 12px;
+  color: var(--fy-text-3);
+  font-size: 14px;
+}
+
+.v8t-empty button {
+  margin-left: 8px;
+  color: var(--fy-text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -31,10 +31,13 @@ Validation (`src/lib/scanner/validation.ts`) normalizes the candidate,
 checks readability, and samples audio files before a root is saved.
 Browsing reads through `src/lib/database/files/reads.ts` (Drizzle),
 filtered by query, favorites, Collection, tag, directory, and library
-root, with pagination. Removal is soft by default (`removedAt` set);
-permanent delete unlinks the file (see `docs/filesystem.md`) and marks it
-removed. The `use-library-files.ts` hook loads and coordinates the file
-list on the client.
+root, with pagination. The All files view lists every indexed file across
+the roots; its table-head folder toggle instead lists the library root
+(and, per folder, its subfolders) through `/api/directories`, which
+derives folders from the files' paths. Removal is soft by default
+(`removedAt` set); permanent delete unlinks the file (see
+`docs/filesystem.md`) and marks it removed. The `use-library-files.ts`
+hook loads and coordinates the file list on the client.
 
 ## Contracts
 
@@ -70,6 +73,9 @@ list on the client.
 - `src/lib/db.ts` — wires SQLite implementations to `yard-core` contracts
 - `src/lib/schema.ts` — Drizzle schema
 - `src/app/library/use-library-files.ts` — client file-list hook
+- `src/app/(variant-i)/components/file-table/*` — library table, breadcrumb,
+  rows, folder rows, row menu and their V8 styles
+- `src/app/(variant-i)/components/bulk-bar.tsx` — bulk actions pill
 
 ## Examples
 

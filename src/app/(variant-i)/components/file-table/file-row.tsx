@@ -1,8 +1,10 @@
 "use client";
 
 // app-v3 adapter for FileTableFileRow: same selection/drag/toggle contract,
-// I row treatment (hairline border, dark well, red play glyph, heart,
-// waveform column, drag handle).
+// V8 row treatment (60px line, 40px play tile, 15px title over a dim mono
+// location line, real waveform, right-aligned mono duration, heart and drag
+// handle). A picked row carries an accent edge; a file removed at the last
+// scan reads dim and marked.
 import { memo } from "react";
 import { GripVertical, Heart, Pause, Play } from "lucide-react";
 
@@ -56,38 +58,41 @@ export const V3FileRow = memo(function V3FileRow({
   virtualIndex: number;
   start: number;
 }) {
+  const missing = Boolean(file.removedAt);
   const metaParts: React.ReactNode[] = [];
+  if (file.directory) {
+    metaParts.push(<span key="directory">{file.directory}</span>);
+  }
   if (file.format) {
     metaParts.push(<span key="format">{file.format}</span>);
   }
-  for (const tag of file.tags) {
+  for (const tag of file.tags.slice(0, 2)) {
     metaParts.push(
       <span key={tag.id}>
         {tag.name} <TagOriginMark origin={tag.origin} confidence={tag.confidence} />
       </span>,
     );
   }
+  if (file.tags.length > 2) {
+    metaParts.push(
+      <span key="more-tags" className="v8t-more-tags">
+        +{file.tags.length - 2}
+      </span>,
+    );
+  }
 
   return (
     <div
-      className={cn(
-        "group absolute left-0 top-0 grid w-full cursor-pointer items-center gap-3 border-b border-[var(--vi-edge)] px-3 outline-none transition-[background-color,color] last:border-0",
-        fileTableGridClass(desktop),
-        isSelected
-          ? "bg-[color-mix(in_oklab,var(--accent-fill)_10%,transparent)]"
-          : isMultiSelected
-            ? "bg-[color-mix(in_oklab,var(--accent-fill)_5%,transparent)]"
-            : "hover:bg-white/[0.04]",
-        isDragging && "opacity-60",
-      )}
-      style={{
-        height: "64px",
-        transform: `translateY(${start}px)`,
-      }}
+      className={cn("v8t-row group", fileTableGridClass(desktop))}
+      style={{ transform: `translateY(${start}px)` }}
       tabIndex={0}
       role="row"
       aria-selected={isSelected || isMultiSelected}
       data-file-id={file.id}
+      data-selected={isSelected ? "true" : undefined}
+      data-picked={isMultiSelected && !isSelected ? "true" : undefined}
+      data-playing={isSelected && isSelectedFilePlaying ? "true" : undefined}
+      data-missing={missing ? "true" : undefined}
       onClick={(event) =>
         onSelect(file, virtualIndex, {
           shiftKey: event.shiftKey,
@@ -97,40 +102,36 @@ export const V3FileRow = memo(function V3FileRow({
       }
       onContextMenu={(event) => onContextMenu(event, file)}
     >
-      {isSelected && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent-fill shadow-[0_0_12px_color-mix(in_oklab,var(--accent-fill)_40%,transparent)]"
-        />
-      )}
-      <span
-        className={cn(
-          "flex justify-center",
+      <button
+        type="button"
+        className="v8t-tile"
+        disabled={missing}
+        aria-label={
           isSelected && isSelectedFilePlaying
-            ? "text-accent-text"
-            : "text-zinc-500",
-        )}
+            ? `Pause ${file.filename}`
+            : `Play ${file.filename}`
+        }
+        onClick={(event) => {
+          event.stopPropagation();
+          onSelect(file, virtualIndex);
+        }}
       >
         {isSelected && isSelectedFilePlaying ? (
-          <Pause className="size-4" />
+          <Pause aria-hidden />
         ) : (
-          <Play className="size-4" />
+          <Play aria-hidden />
         )}
-      </span>
-      <span className="min-w-0">
-        <span
-          className={cn(
-            "block truncate text-[15px] font-medium",
-            isSelected ? "font-semibold text-zinc-50" : "text-zinc-100",
-          )}
-        >
+      </button>
+      <span className="v8t-name">
+        <span className="v8t-title" title={file.filename}>
           {highlightMatch(file.filename, searchQuery)}
         </span>
-        {metaParts.length > 0 ? (
-          <span className="mt-0.5 block truncate font-mono text-[11px] text-zinc-400">
+        {missing || metaParts.length > 0 ? (
+          <span className="v8t-meta">
+            {missing ? <span className="v8t-missing">Missing</span> : null}
             {metaParts.map((part, index) => (
-              <span key={index === 0 ? "first" : `sep-${index}`}>
-                {index > 0 ? <span className="text-zinc-600"> · </span> : null}
+              <span key={index}>
+                {index > 0 || missing ? <span className="v8t-dot">·</span> : null}
                 {part}
               </span>
             ))}
@@ -145,66 +146,41 @@ export const V3FileRow = memo(function V3FileRow({
           sizeBytes={file.fileSize}
         />
       </span>
-      <span className="text-right font-mono text-xs font-medium tabular-nums text-zinc-300">
-        {formatDuration(file.duration)}
-      </span>
-      <span className="flex justify-center">
-        <button
-          type="button"
-          aria-label={
-            file.isFavorite
-              ? `Unsave ${file.filename}`
-              : `Save ${file.filename}`
-          }
-          onClick={(event) => {
-            event.stopPropagation();
-            void onToggleFavorite(file.id);
-          }}
-          aria-pressed={file.isFavorite}
-          className="flex justify-center outline-none"
-        >
-          <Heart
-            className={cn(
-              "size-4 transition-colors",
-              file.isFavorite
-                ? "fill-accent-fill text-accent-fill"
-                : isMultiSelected
-                  ? "text-accent-text/70"
-                  : "text-zinc-600 hover:text-accent-text",
-            )}
-          />
-        </button>
-      </span>
+      <span className="v8t-duration">{formatDuration(file.duration)}</span>
+      <button
+        type="button"
+        aria-label={file.isFavorite ? `Unsave ${file.filename}` : `Save ${file.filename}`}
+        aria-pressed={file.isFavorite}
+        onClick={(event) => {
+          event.stopPropagation();
+          void onToggleFavorite(file.id);
+        }}
+        className="v8t-fav"
+      >
+        <Heart aria-hidden />
+      </button>
       {desktop ? (
-        <span className="flex justify-center">
-          <div
-            role="button"
-            tabIndex={0}
-            draggable
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full text-zinc-500 opacity-0 transition-all group-hover:opacity-100",
-              showDesktopActions && "opacity-100",
-              isDragging && "cursor-grabbing",
-              !isDragging &&
-                "cursor-grab hover:bg-white/[0.05] hover:text-zinc-200",
-            )}
-            onClick={(event) => event.stopPropagation()}
-            onMouseDown={(event) => {
-              event.stopPropagation();
-              if (event.button === 0 && !isMultiSelected) {
-                onSelect(file, virtualIndex);
-              }
-            }}
-            onDragStart={(event) =>
-              handleNativeDragStart(event, file, virtualIndex)
+        <div
+          role="button"
+          tabIndex={0}
+          draggable
+          className="v8t-grip"
+          data-dragging={isDragging ? "true" : undefined}
+          onClick={(event) => event.stopPropagation()}
+          onMouseDown={(event) => {
+            event.stopPropagation();
+            if (event.button === 0 && !isMultiSelected) {
+              onSelect(file, virtualIndex);
             }
-            onDragEnd={handleDragEnd}
-            aria-label={`Drag ${file.filename} into another app`}
-            title="Drag into another app"
-          >
-            <GripVertical className="size-4" />
-          </div>
-        </span>
+          }}
+          onDragStart={(event) => handleNativeDragStart(event, file, virtualIndex)}
+          onDragEnd={handleDragEnd}
+          aria-label={`Drag ${file.filename} into another app`}
+          title="Drag into another app"
+          style={showDesktopActions || isDragging ? { opacity: 1 } : undefined}
+        >
+          <GripVertical aria-hidden />
+        </div>
       ) : null}
     </div>
   );

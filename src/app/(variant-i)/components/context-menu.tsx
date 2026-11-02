@@ -1,12 +1,12 @@
 "use client";
 
 // Shared right-click popup menu for app-v3 rows. One state per table: the
-// table opens it with (file, cursor position), the popup positions a
-// variant I Menu at the cursor, clamps to the viewport, closes on outside
+// table opens it with (file, cursor position), the popup positions the V8
+// menu surface at the cursor, clamps to the viewport, closes on outside
 // click / Escape / scroll / resize, and restores focus to the trigger row.
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Menu } from "@/components/variant-i";
+import { V8Menu } from "./menu";
 
 export type RowMenuState<T> = { item: T; x: number; y: number } | null;
 
@@ -76,12 +76,10 @@ export function RowContextMenu<T>({
     <div
       ref={menuRef}
       data-v3-context-menu
-      role="menu"
-      aria-label="Row actions"
-      className="fixed z-[70] w-60 [animation:vi-menu-in_0.14s_ease-out] motion-reduce:[animation:none]"
+      className="fixed z-[70]"
       style={{ left: state.x, top: state.y }}
     >
-      <Menu label={label}>{children}</Menu>
+      <V8Menu label={label}>{children}</V8Menu>
     </div>
   );
 }

@@ -38,6 +38,7 @@
      these; the accent stays on the global accent contract. */
   --fy-canvas: #09090b;
   --fy-shell: #0c0c0f;
+  --fy-panel: #15151a;
   --fy-line: rgba(255, 255, 255, 0.06);
   --fy-line-strong: rgba(255, 255, 255, 0.12);
   --fy-text-1: #f5f4f2;

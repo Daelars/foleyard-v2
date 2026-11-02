@@ -13,7 +13,7 @@ import { toast } from "sonner";
 
 import { V3AudioPlayer, type AudioPlayerRef } from "./components/player";
 import { V3CommandPalette } from "./components/palette";
-import { V3SelectionBulkBar } from "./components/bulk-bar";
+import { BulkIcon, V3SelectionBulkBar } from "./components/bulk-bar";
 import { V3LibraryDropZone } from "./components/extensions/drop-zone";
 import { V3SelectionActions } from "./components/extensions/selection-actions";
 import { V3ExtensionsSection } from "./components/extensions/settings-section";
@@ -191,6 +191,7 @@ function AppV3Content() {
     tagId: selectedTagId,
     tagOrigin,
     directory: selectedDirectory,
+    browseFolders: view.browseFolders,
     getTags: () => org.tags,
     getSelectedFile: () => selectionApiRef.current.get(),
     syncSelectedFile: (updater) => selectionApiRef.current.sync(updater),
@@ -352,7 +353,8 @@ function AppV3Content() {
   });
   const {
     confirmBulkRemove,
-    setConfirmBulkRemove,
+    requestBulkRemove,
+    cancelBulkRemove,
     handleBulkSaveAll,
     handleBulkAddToQueue,
     handleBulkAddToShelf,
@@ -733,14 +735,10 @@ function AppV3Content() {
                   : "Library";
 
   const {
-    folderJanitorEnabled,
     smartCollectionsEnabled,
     viewingSmartCollection,
     activeSmartCollectionId,
   } = useMemo(() => {
-    const janitor =
-      v2Catalog.extensions.find((e) => e.id === FOLDER_JANITOR_V2_ID)
-        ?.enabled ?? false;
     const smart =
       v2Catalog.extensions.find((e) => e.id === "smart-collections-v2")
         ?.enabled ?? false;
@@ -750,7 +748,6 @@ function AppV3Content() {
         ) ?? null)
       : null;
     return {
-      folderJanitorEnabled: janitor,
       smartCollectionsEnabled: smart,
       viewingSmartCollection: activeSmart !== null,
       activeSmartCollectionId: activeSmart?.id ?? null,
@@ -1054,53 +1051,6 @@ function AppV3Content() {
             </div>
           ) : (
             <>
-              {selectedIds.length > 1 ? (
-                <div className="px-4 pt-3 md:px-5">
-                  <V3SelectionBulkBar
-                    count={selectedIds.length}
-                    tags={org.tags}
-                    soundShelfEnabled={soundShelfEnabled}
-                    onSaveAll={() => void handleBulkSaveAll()}
-                    onAddToQueue={handleBulkAddToQueue}
-                    onAddToShelf={() => void handleBulkAddToShelf()}
-                    onTag={(tagId) => void handleBulkTag(tagId)}
-                    onRemove={() => setConfirmBulkRemove({ stage: "choose" })}
-                    bulkRemove={confirmBulkRemove}
-                    removeDefault={settingsScan.removeDefault}
-                    onChooseRemove={(choice) =>
-                      setConfirmBulkRemove({ stage: "confirm", choice })
-                    }
-                    onConfirmRemove={() => void executeBulkRemove()}
-                    onCancelRemove={() => setConfirmBulkRemove(null)}
-                    onClear={handleClearSelection}
-                    v2Actions={
-                      <>
-                        {bulkV2Items.length > 0 ? (
-                          <V3SelectionActions
-                            items={bulkV2Items}
-                            selectionCount={selectedIds.length}
-                            onInvoke={(item) =>
-                              invokeV2RowCommand(item, selectedIds)
-                            }
-                          />
-                        ) : null}
-                        {makePackV2Enabled ? (
-                          <Button
-                            type="button"
-                            tone="secondary"
-                            size="sm"
-                            className="gap-1.5"
-                            onClick={() => openPackV2("selection", selectedIds)}
-                          >
-                            <PackagePlus className="size-3.5" />
-                            Pack v2…
-                          </Button>
-                        ) : null}
-                      </>
-                    }
-                  />
-                </div>
-              ) : null}
               <div className="flex min-h-0 flex-1">
                 <V3LibraryDropZone
                   catalog={v2Catalog.catalog}
@@ -1112,6 +1062,14 @@ function AppV3Content() {
                       directories={directories}
                       currentDirectory={selectedDirectory}
                       currentCollectionName={selectedCollectionName}
+                      browse={
+                        currentView === "all" || currentView === "directory"
+                          ? {
+                              on: view.browseFolders,
+                              onToggle: view.toggleBrowseFolders,
+                            }
+                          : undefined
+                      }
                       onNavigate={navigateDirectory}
                       onNavigateLibrary={showLibrary}
                       selectedFileId={selectedFile?.id ?? null}
@@ -1123,13 +1081,12 @@ function AppV3Content() {
                       isLoading={isLoadingFiles}
                       hasMore={hasMoreFiles}
                       onLoadMore={handleLoadMoreFiles}
-                      showContainerBorder={currentView !== "favorites"}
+                      onClearSearch={() => setSearchQuery("")}
                       soundShelfEnabled={soundShelfEnabled}
                       shelfFileIds={shelf.soundShelfFileIds}
                       resolveV2FileItems={resolveV2FileItems}
                       onV2Command={handleV2RowCommand}
                       onRemoveFile={handleRemoveFileFromLibrary}
-                      folderJanitorEnabled={folderJanitorEnabled}
                       onScanFolder={extUi.handleScanFolder}
                       allTags={org.tags}
                       onToggleFileTag={handleToggleFileTag}
@@ -1150,45 +1107,80 @@ function AppV3Content() {
         </main>
       </div>
 
-      <V3AudioPlayer
-        ref={audioPlayerRef}
-        selectedFile={selectedFile}
-        onClose={() =>
-          transport.closePlayer({
-            clearSelectedFile: () => selection.setSelectedFile(null),
-            setPlaying: transport.setIsPlayerPlaying,
-          })
-        }
-        onPlaybackChange={transport.setIsPlayerPlaying}
-        onEnded={() =>
-          transport.trackEnded({
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        onNext={() =>
-          transport.stepTo("next", {
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        onPrev={() =>
-          transport.stepTo("prev", {
-            orderedFiles,
-            files,
-            focusFile: selection.focusFile,
-          })
-        }
-        autoplay={transport.autoplay}
-        onToggleAutoplay={transport.setAutoplay}
-        nextTitle={nextTitle}
-        onToggleFavorite={handleToggleFavorite}
-        collections={org.collections}
-        onAddToCollection={extUi.handleAddToCollection}
-        onCreateCollection={settingsScan.openSettings}
-      />
+      {selectedIds.length > 1 ? (
+        <V3SelectionBulkBar
+          count={selectedIds.length}
+          tags={org.tags}
+          soundShelfEnabled={soundShelfEnabled}
+          removeDefault={settingsScan.removeDefault}
+          asking={confirmBulkRemove}
+          onSaveAll={() => void handleBulkSaveAll()}
+          onAddToQueue={handleBulkAddToQueue}
+          onAddToShelf={() => void handleBulkAddToShelf()}
+          onTag={(tagId) => void handleBulkTag(tagId)}
+          onAskRemove={requestBulkRemove}
+          onConfirmRemove={() => void executeBulkRemove(settingsScan.removeDefault)}
+          onCancelRemove={cancelBulkRemove}
+          onClear={handleClearSelection}
+        >
+          {bulkV2Items.length > 0 ? (
+            <V3SelectionActions
+              items={bulkV2Items}
+              selectionCount={selectedIds.length}
+              onInvoke={(item) => invokeV2RowCommand(item, selectedIds)}
+            />
+          ) : null}
+          {makePackV2Enabled ? (
+            <BulkIcon
+              icon={<PackagePlus aria-hidden />}
+              label="Make a pack"
+              onClick={() => openPackV2("selection", selectedIds)}
+            />
+          ) : null}
+        </V3SelectionBulkBar>
+      ) : null}
+
+      <div className={selectedIds.length > 1 ? "hidden" : undefined}>
+        <V3AudioPlayer
+          ref={audioPlayerRef}
+          selectedFile={selectedFile}
+          onClose={() =>
+            transport.closePlayer({
+              clearSelectedFile: () => selection.setSelectedFile(null),
+              setPlaying: transport.setIsPlayerPlaying,
+            })
+          }
+          onPlaybackChange={transport.setIsPlayerPlaying}
+          onEnded={() =>
+            transport.trackEnded({
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          onNext={() =>
+            transport.stepTo("next", {
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          onPrev={() =>
+            transport.stepTo("prev", {
+              orderedFiles,
+              files,
+              focusFile: selection.focusFile,
+            })
+          }
+          autoplay={transport.autoplay}
+          onToggleAutoplay={transport.setAutoplay}
+          nextTitle={nextTitle}
+          onToggleFavorite={handleToggleFavorite}
+          collections={org.collections}
+          onAddToCollection={extUi.handleAddToCollection}
+          onCreateCollection={settingsScan.openSettings}
+        />
+      </div>
 
       <V3CommandPalette
         open={paletteOpen}

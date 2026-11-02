@@ -16,8 +16,22 @@ import { V2EventBus } from "@yard-core";
 
 let bus: V2EventBus | null = null;
 
-/** Process-wide bus; renderers subscribe and dispose on unmount/disable. */
+/**
+ * Process-wide bus; renderers subscribe and dispose on unmount/disable.
+ *
+ * Stored on `globalThis` for the same reason enablement, approvals and
+ * the job manager are: Next compiles each route into its own bundle, so
+ * module-level state can fork per route subtree. An SSE route that
+ * subscribed to one copy while execute emitted on another would deliver
+ * nothing. One realm means one bus.
+ */
+const BUS_KEY = "__foleyardV2EventBus" as const;
+
 export function getV2Events(): V2EventBus {
+  const scope = globalThis as Record<string, unknown>;
+  const existing = scope[BUS_KEY];
+  if (existing instanceof V2EventBus) return existing;
   if (!bus) bus = new V2EventBus();
+  scope[BUS_KEY] = bus;
   return bus;
 }

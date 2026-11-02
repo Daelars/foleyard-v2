@@ -86,6 +86,13 @@ commandId, selection, input }`:
    `GET /api/extensions-v2/jobs/summary`
    (`V2JobManager.listJobsByExtension`) over the bounded job history.
 
+Shipped shelves use only real tool data: Auto Tag lists pending
+candidates, and Make Pack lists its bounded finished-pack history
+(`make-pack-v2/src/history.ts`) with a destructive Forget verb that
+removes the record, never files. New-pack-style dialog intents stay
+renderer-owned: the tail names an existing command and the sidebar
+routes it to the dialog instead of executing it headless.
+
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →

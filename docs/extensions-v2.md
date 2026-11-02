@@ -282,6 +282,14 @@ Shipped reference: Auto Tag v2 contributes
 `auto-tag-v2.promote-candidate` is Accept and
 `auto-tag-v2.dismiss-candidate` is Reject. There is no snooze.
 
+Make Pack v2 contributes `make-pack-v2.shelf-packs`: its rows are the
+last 20 finished packs (real export facts recorded in extension state),
+`make-pack-v2.forget-pack` is a destructive Forget verb that removes
+the record but never the files, and the **New pack** tail names
+`make-pack-v2.from-selection` — a renderer-owned UI intent the V8
+sidebar routes to the Make Pack dialog instead of executing headless.
+The running pip is the job summary; a live job is never a row.
+
 
 ## Contracts
 

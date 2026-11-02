@@ -18,6 +18,7 @@ export {
 export type { ButtonProps, ButtonTone, ButtonSize } from "./components/button";
 export { Field, Kbd, Select, PageButton } from "./components/field";
 export { Switch, Checkbox, Radio } from "./components/controls";
+export { ConfirmInline } from "./components/confirm";
 export {
   StatusBadge,
   Tag as TagChip,

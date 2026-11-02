@@ -15,6 +15,7 @@ src/components/variant-i/
     button.tsx      Button, IconButton, PlayButton
     field.tsx       Field, Kbd, Select (floating viewport-fixed popup)
     controls.tsx    Switch, Checkbox, Radio
+    confirm.tsx     ConfirmInline (V8 verb ✓ ✗ confirm)
     feedback.tsx    StatusBadge, TagChip, AIScore, Alert, Progress, Toast, DotMatrixStatus
     containers.tsx  Surface, Card, Tabs, TabPanel, Rail, Accordion
     overlays.tsx    Dialog, Menu, MenuItem, MenuSeparator, CommandPanel/Rows,
@@ -52,6 +53,8 @@ import { VariantIProvider, Button, Field } from "@/components/variant-i";
   `color-mix`, exactly like the specimen. Local material tokens are
   `--vi-well`, `--vi-edge`, `--vi-edge-hi`, `--vi-lift`, `--vi-sink`,
   `--vi-panel`, `--vi-menu`, `--vi-tooltip`, `--vi-canvas`, `--vi-focus`.
+  Surfaces converted to the V8 redesign read the `--fy-*` tokens defined
+  in the same scope (`--fy-accent*` resolve to the global accent contract).
 
 ## Portals
 

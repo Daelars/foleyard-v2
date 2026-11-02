@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { V3SettingsLibraryTab } from "./library-tab";
 import { V3SettingsMetadataTab } from "./metadata-tab";
+import { V3SettingsDialog } from "./settings-dialog";
+import type { SettingsDialogProps } from "@/components/settings/types";
 
 // Area: settings dialog (V8 restyle). Destructive rows arm the inline
 // confirm in place of the old "Sure?" button: the trash icon asks, the
@@ -19,8 +21,7 @@ const scanStatus = {
   removed: 0,
 } as Parameters<typeof V3SettingsLibraryTab>[0]["scanStatus"];
 
-describe("settings inline confirms", () => {
-  it("removes a library folder only after the check", () => {
+describe("settings inline confirms", () => {  it("removes a library folder only after the check", () => {
     const onRemoveRoot = vi.fn(async () => {});
     render(
       <V3SettingsLibraryTab
@@ -59,5 +60,50 @@ describe("settings inline confirms", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete tag whoosh" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
     expect(onDeleteTag).toHaveBeenCalledWith("t1");
+  });
+});
+
+// The V8 sidebar's "Manage extensions" opens Settings on the Extensions tab;
+// every other entry point keeps the default Library tab.
+function renderDialog(initialTab?: SettingsDialogProps["initialTab"]) {
+  return render(
+    <V3SettingsDialog
+      open
+      onOpenChange={() => {}}
+      {...(initialTab ? { initialTab } : {})}
+      settings={{
+        libraryRoot: null,
+        libraryRoots: [],
+        stats: { activeFiles: 0, removedFiles: 0 },
+      }}
+      onSaveRoot={vi.fn(async () => {})}
+      onRemoveRoot={vi.fn(async () => {})}
+      scanStatus={scanStatus}
+      onStartScan={vi.fn(async () => {})}
+      collections={[]}
+      tags={[]}
+      onCreateCollection={vi.fn(async () => {})}
+      onDeleteCollection={vi.fn(async () => {})}
+      onCreateTag={vi.fn(async () => {})}
+      onDeleteTag={vi.fn(async () => {})}
+      v2Settings={<p>Extension controls</p>}
+    />,
+  );
+}
+
+describe("settings initial tab", () => {
+  it("opens on Library by default", () => {
+    renderDialog();
+    expect(
+      screen.getByRole("tab", { name: /Library/ }).getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("opens on the requested tab", () => {
+    renderDialog("extensions");
+    expect(
+      screen.getByRole("tab", { name: /Extensions/ }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByText("Extension controls")).toBeTruthy();
   });
 });

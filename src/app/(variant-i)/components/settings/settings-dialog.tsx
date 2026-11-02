@@ -4,6 +4,7 @@
 // the V8 visual language (settings.css): head with version and status, top
 // tab bar, then the active tab.
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Database, FolderOpen, Info, Layers, ListMusic, Monitor, SlidersHorizontal } from "lucide-react";
 
 import { Dialog, TabPanel } from "@/components/variant-i";
@@ -12,7 +13,11 @@ import { cn } from "@/lib/utils";
 
 import "./settings.css";
 
-import type { SettingsDialogBodyProps, SettingsDialogProps } from "@/components/settings/types";
+import type {
+  SettingsDialogBodyProps,
+  SettingsDialogProps,
+  SettingsTab,
+} from "@/components/settings/types";
 
 import { V3SettingsLibraryTab } from "./library-tab";
 import { V3SettingsMetadataTab } from "./metadata-tab";
@@ -30,12 +35,10 @@ const SETTINGS_TABS = [
   { value: "appearance", label: "Appearance", icon: <Monitor aria-hidden /> },
   { value: "customisation", label: "Customisation", icon: <SlidersHorizontal aria-hidden /> },
   { value: "about", label: "About", icon: <Info aria-hidden /> },
-] as const;
-
-type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];
+] as const satisfies ReadonlyArray<{ value: SettingsTab; label: string; icon: ReactNode }>;
 
 export function V3SettingsDialog({ open, onOpenChange, ...props }: SettingsDialogProps) {
-  const resetKey = `${open ? "open" : "closed"}:${props.settings.libraryRoot ?? ""}`;
+  const resetKey = `${open ? "open" : "closed"}:${props.initialTab ?? "library"}:${props.settings.libraryRoot ?? ""}`;
 
   return (
     <Dialog
@@ -52,6 +55,7 @@ export function V3SettingsDialog({ open, onOpenChange, ...props }: SettingsDialo
 }
 
 function V3SettingsDialogBody({
+  initialTab = "library",
   settings,
   onSaveRoot,
   onRemoveRoot,
@@ -74,7 +78,7 @@ function V3SettingsDialogBody({
   removeDefault,
   onRemoveDefaultChange,
 }: SettingsDialogBodyProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTab>("library");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
   return (
     <div className="v8s">

@@ -10,6 +10,8 @@ import type { CollectionRecord } from "./types";
 
 export type { LibraryView };
 export type AutoTagPage = "coverage" | "origins";
+/** Organize's two lists; the sidebar's Tags row and Collections head name one. */
+export type OrganizeTab = "tags" | "collections";
 
 export interface LibraryViewState {
   currentView: LibraryView;
@@ -24,6 +26,8 @@ export interface LibraryViewState {
   browseFolders: boolean;
   searchQuery: string;
   autoTagPage: AutoTagPage;
+  /** Which Organize list opens; the pane owns the switch after mount. */
+  organizeTab: OrganizeTab;
 }
 
 export const initialLibraryViewState: LibraryViewState = {
@@ -35,6 +39,7 @@ export const initialLibraryViewState: LibraryViewState = {
   browseFolders: false,
   searchQuery: "",
   autoTagPage: "coverage",
+  organizeTab: "tags",
 };
 
 function clearedSelection(state: LibraryViewState): LibraryViewState {
@@ -72,8 +77,15 @@ export function applyShowShelf(state: LibraryViewState): LibraryViewState {
   return { ...clearedSelection(state), currentView: "shelf" };
 }
 
-export function applyShowOrganize(state: LibraryViewState): LibraryViewState {
-  return { ...clearedSelection(state), currentView: "organize" };
+export function applyShowOrganize(
+  state: LibraryViewState,
+  tab: OrganizeTab = "tags",
+): LibraryViewState {
+  return {
+    ...clearedSelection(state),
+    currentView: "organize",
+    organizeTab: tab,
+  };
 }
 
 export function applyShowAutoTag(state: LibraryViewState): LibraryViewState {
@@ -265,8 +277,8 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     notifyNavigated();
   }, [notifyNavigated, shelfAvailable]);
 
-  const showOrganize = useCallback(() => {
-    setViewState((prev) => applyShowOrganize(prev));
+  const showOrganize = useCallback((tab: OrganizeTab = "tags") => {
+    setViewState((prev) => applyShowOrganize(prev, tab));
     notifyNavigated();
   }, [notifyNavigated]);
 
@@ -277,6 +289,11 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
 
   const setAutoTagPage = useCallback((page: AutoTagPage) => {
     setViewState((prev) => ({ ...prev, autoTagPage: page }));
+  }, []);
+
+  /** The Organize pane's own tab switch feeds back into the stored list. */
+  const setOrganizeTab = useCallback((tab: OrganizeTab) => {
+    setViewState((prev) => ({ ...prev, organizeTab: tab }));
   }, []);
 
   const handleFilterTag = useCallback((id: string | null) => {
@@ -352,6 +369,8 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     showAutoTag,
     autoTagPage,
     setAutoTagPage,
+    organizeTab: viewState.organizeTab,
+    setOrganizeTab,
     handleFilterTag,
     handleFilterTagOrigin,
     showCollection,

@@ -6,10 +6,9 @@
 //   - Places are All files (with the real scan pip), Favorites, Tags, and the
 //     Collections list. Library folders stay in Settings; All files already
 //     is every folder.
-//   - Tags and the Collections head's manage button open Organize. The real
-//     Organize surface is one page (tags above collections), so both entries
-//     route to `view:organize`; V8's per-section tabs come with the Organize
-//     restyle.
+//   - Tags and the Collections head's manage button open Organize on their
+//     own list (`openOrganize("tags" | "collections")`); the Tags row is
+//     current only while the Tags list is showing.
 //   - Extensions is built over today's `sidebar` contributions: one 36px
 //     accordion row per extension that is enabled and approved, one open at a
 //     time. The badge is the whole status — a pip while a v2 job runs, plus a
@@ -382,6 +381,7 @@ function GroupRow({
 
 export function V3WorkspaceSidebar({
   currentView,
+  organizeTab = "tags",
   selectedCollection,
   libraryCount,
   favoritesCount,
@@ -405,6 +405,8 @@ export function V3WorkspaceSidebar({
   className,
 }: {
   currentView: LibraryView;
+  /** Which Organize list is open; the Tags row is active only on its own. */
+  organizeTab?: "tags" | "collections";
   selectedCollection: string | null;
   /** Active files in the index; undefined until settings are loaded. */
   libraryCount?: number;
@@ -576,7 +578,7 @@ export function V3WorkspaceSidebar({
               label="Tags"
               icon={Tag}
               count={tagsCount}
-              active={currentView === "organize"}
+              active={currentView === "organize" && organizeTab === "tags"}
               tabIndex={tabIndexFor("tags")}
               onSelect={select(onSelectOrganize)}
             />

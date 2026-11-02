@@ -168,6 +168,8 @@ function AppV3Content() {
     showAutoTag,
     autoTagPage,
     setAutoTagPage,
+    organizeTab,
+    setOrganizeTab,
     handleFilterTagOrigin,
     navigateDirectory,
   } = view;
@@ -224,6 +226,7 @@ function AppV3Content() {
   });
   const {
     files,
+    totalFiles,
     orderedFiles,
     sortKey,
     sortDir,
@@ -782,6 +785,7 @@ function AppV3Content() {
   );
   const sidebarProps = {
     currentView,
+    organizeTab,
     selectedCollection,
     libraryCount: settingsScan.settings.stats.activeFiles,
     favoritesCount,
@@ -794,9 +798,11 @@ function AppV3Content() {
     extensionCounts: sidebarExtensionCounts,
     onSelectAll: showLibrary,
     onSelectFavorites: showFavorites,
-    onSelectOrganize: showOrganize,
+    // The sidebar's Tags row and Collections manage button open Organize on
+    // their own list, as the prototype's `openOrganize(tab)` does.
+    onSelectOrganize: () => showOrganize("tags"),
     onSelectCollection: handleOpenCollection,
-    onManageCollections: showOrganize,
+    onManageCollections: () => showOrganize("collections"),
     onInvokeContribution: invokeSidebarContribution,
     onManageExtensions: () => settingsScan.openSettingsTab("extensions"),
     onOpenSettings: settingsScan.openSettings,
@@ -850,7 +856,8 @@ function AppV3Content() {
 
   const libraryHeader: LibraryHeaderConfig = {
     title: viewHeading,
-    count: files.length,
+    // The scope's real population from `/api/files`, not the loaded page.
+    count: totalFiles ?? files.length,
     query: searchQuery,
     onSearchCommit: setSearchQuery,
     density,
@@ -902,7 +909,7 @@ function AppV3Content() {
             onSelectShelf={showShelf}
             showShelf={soundShelfEnabled}
             onSelectExtensions={handleShowExtensions}
-            onSelectOrganize={showOrganize}
+            onSelectOrganize={() => showOrganize("tags")}
             showAutoTag={autoTagEnabled}
             onSelectAutoTag={showAutoTag}
             onOpenSettings={settingsScan.openSettings}
@@ -949,7 +956,7 @@ function AppV3Content() {
                   view.closeMobileSidebar();
                 }}
                 onSelectOrganize={() => {
-                  showOrganize();
+                  showOrganize("tags");
                   view.closeMobileSidebar();
                 }}
                 showAutoTag={autoTagEnabled}
@@ -997,7 +1004,10 @@ function AppV3Content() {
             </div>
           </header>
 
-          {!showLibraryView ? (
+          {/* Organize has its own head inside the pane (the prototype starts
+              the pane at the top of the column); every other non-library
+              view keeps the legacy page head. */}
+          {!showLibraryView && !showOrganizeView ? (
             <div className="mt-4 mb-4 px-4 pt-4 md:px-5">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                 <h1 className="text-5xl font-extrabold tracking-tighter text-zinc-50">
@@ -1089,6 +1099,8 @@ function AppV3Content() {
           ) : showOrganizeView ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <V3OrganizeView
+                tab={organizeTab}
+                onTabChange={setOrganizeTab}
                 collections={org.collections}
                 tags={org.tags}
                 smartCounts={org.smartCounts}

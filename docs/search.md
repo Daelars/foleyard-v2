@@ -48,7 +48,9 @@ trigram index is usable, otherwise `filenameLike` from
 Collection-branch queries join
 `fileCollections` (`buildCollectionFilters`); the file-list branch uses
 `buildFileFilters`. Sorting and limit/offset apply after filtering; the
-route also returns the matching count (`getFileCount`) for pagination UI.
+route also returns `total`, the scope's whole population under the same
+filters (`getFileCount`), so the library header can show the real count
+instead of the loaded page length, plus `favoritesTotal` for the sidebar.
 
 ### Cursor pagination
 

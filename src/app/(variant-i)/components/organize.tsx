@@ -214,8 +214,15 @@ export function V3OrganizeView({
   onMergeTag,
   onDeleteTag,
   onUpdateTagColor,
-}: OrganizeViewProps) {
-  const [tab, setTab] = useState<OrganizeTab>("tags");
+  tab: controlledTab,
+  onTabChange,
+}: OrganizeViewProps & {
+  /** Controlled list; omit to let the pane own the switch. */
+  tab?: OrganizeTab;
+  onTabChange?: (tab: OrganizeTab) => void;
+}) {
+  const [ownTab, setOwnTab] = useState<OrganizeTab>("tags");
+  const tab = controlledTab ?? ownTab;
   const [query, setQuery] = useState("");
   const [active, setActive] = useState<Active>(null);
   const [mergeInto, setMergeInto] = useState("");
@@ -252,7 +259,8 @@ export function V3OrganizeView({
   );
 
   const switchTab = (next: OrganizeTab) => {
-    setTab(next);
+    setOwnTab(next);
+    onTabChange?.(next);
     setActive(null);
     setCreating(false);
   };

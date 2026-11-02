@@ -13,8 +13,8 @@ Settings have three owners, and every value is local-first:
   `definition.ts` and stored in the SQLite `settings` table, namespaced
   per extension. The v2 settings routes read and write them.
 - **Renderer preferences** (shortcut bindings, remove-default, volume,
-  zoom) live in `localStorage` and are owned by their hooks; the server
-  never reads them.
+  zoom, sidebar pins) live in `localStorage` and are owned by their hooks;
+  the server never reads them.
 - **Library settings** (`libraryRoots`, onboarding version) live in the
   SQLite settings repository behind `/api/settings`.
 
@@ -66,6 +66,7 @@ Renderer preferences:
 | Remove default | `src/components/Shortcuts/shortcuts.ts` | `foleyard-remove-default` | `library` \| `disk` |
 | Volume | `src/components/AudioPlayer/use-volume-preferences.ts` | `foleyard-volume` | clamped 0–1, default 0.72 |
 | Zoom | `src/hooks/use-zoom.ts` | `foleyard-zoom` | 50–200, desktop applies `setZoomFactor` |
+| Sidebar pinned tools | `src/app/(variant-i)/components/sidebar/pins.ts` | `foleyard-sidebar-pins` | JSON array of extension IDs, defaults Auto Tag and Sound Shelf |
 
 Library settings are read and written through `GET`/`POST /api/settings`
 actions (`validate`, `save`, `remove`, `onboarding_complete`); the scanner
@@ -114,6 +115,7 @@ apart from authored settings.
 - `src/components/Shortcuts/shortcuts.ts` — shortcut/remove-default storage
 - `src/components/AudioPlayer/use-volume-preferences.ts` — volume storage
 - `src/hooks/use-zoom.ts` — zoom storage
+- `src/app/(variant-i)/components/sidebar/pins.ts` — sidebar pinned-tools storage
 
 ## Examples
 

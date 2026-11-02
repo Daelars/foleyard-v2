@@ -43,6 +43,16 @@ through explicit callbacks; scan polling (`use-scan-polling`, 2 s) drives
 refetch slices (`refetch-map.ts`); shelf changes propagate via the
 renderer-local `sound-shelf:changed` event.
 
+Navigation chrome is the icon rail by default. A build with
+`NEXT_PUBLIC_FOLEYARD_V8_SIDEBAR=1` mounts V8's workspace column instead
+(`src/app/(variant-i)/components/sidebar/`, flag read by
+`src/lib/v8-flags.ts`): places over the same view state, and an Extensions
+section built from today's `sidebar` contributions (`model.ts` through the
+shared availability evaluator) with a live pip from the v2 job snapshot
+(`use-v2-running-jobs.ts`). Pinned tools are a per-device renderer
+preference. The flag is off in the shipped app, so `V3IconRail` is still
+the mounted chrome; it is removed only when the column defaults on.
+
 HTTP routes — all internal, read/write over the local index (13 rows,
 desktop helpers grouped):
 
@@ -88,6 +98,8 @@ open/close state. No global store; no EventBus.
   feature guides). No versioned public API.
 - Internal hook contracts: each `use-*` hook returns its slice state +
   actions; `refetch-map.ts` maps scan settle events to refetch slices.
+- Internal build flags: `src/lib/v8-flags.ts` reads `NEXT_PUBLIC_*`
+  values inlined at build time (server and client agree; unset is off).
 
 ## Failure behavior and limitations
 
@@ -104,6 +116,9 @@ open/close state. No global store; no EventBus.
 
 - `src/app/(variant-i)/page.tsx` — root composition shell
 - `src/app/(variant-i)/components/**` — route-local Variant I adapters
+- `src/app/(variant-i)/components/sidebar/` — V8 column (flagged), extension rows, pin storage
+- `src/app/library/use-v2-running-jobs.ts` — v2 job snapshot reduced to running extension IDs
+- `src/lib/v8-flags.ts` — build-time V8 rollout flags
 - `src/components/variant-i/**` — canonical component library + styles
 - `src/app/library/{use-library-files,use-library-view,use-library-organization,use-collections,use-tags,use-favorites,use-selection,use-bulk-actions,use-shelf-v2,use-transport,use-palette,use-extension-ui,use-settings-scan,smart-collection-counts,file-query,refetch-map,types}.ts(x)`
 - `src/app/api/**/route.ts` — HTTP surface

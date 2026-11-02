@@ -59,7 +59,10 @@ commandId, selection, input }`:
    route-local adapters render dialogs, progress and results (there is
    no generic form/preview/result renderer). Per-item availability comes
    from the same evaluator as preflight. Disable removes contributions
-   and listeners.
+   and listeners. The `sidebar` point mounts as the right-hand panels and,
+   in a build with `NEXT_PUBLIC_FOLEYARD_V8_SIDEBAR=1`, as the V8
+   column's extension rows over the same resolved items — no new
+   contribution type and no change to the executor.
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →

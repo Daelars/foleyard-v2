@@ -3,6 +3,7 @@ import { readMutationBody } from "@/lib/api/body";
 import { mutationError } from "@/lib/api/errors";
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, parsePageInteger } from "@/lib/api/pagination";
 import { encodeFileCursor } from "@/lib/database/file-cursor";
+import type { TagOrigin } from "@yard-core";
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteFiles } from '@/lib/files/delete-files';
 import { attachTagToFile, detachTagFromFile, getAttachmentsForFiles, getCollectionsForFiles, getFileCount, getFiles, getFilesByIds, getTagsForFiles, setFavorites, setFileTagBatch, toggleFavorite } from '@/lib/db';
@@ -52,18 +53,23 @@ export async function GET(request: NextRequest) {
 
   // Fetch one extra row so `hasMore` is exact at page boundaries, then page
   // via keyset cursor when one is supplied and offset otherwise (#256).
+  // The scope filters are shared with the count so the header's total is the
+  // scope's whole population, not the length of this page.
+  const scopeFilters = {
+    query: query ?? undefined,
+    favorites: favorites === 'true',
+    collectionId,
+    directory,
+    libraryRoot,
+    atLibraryRoot,
+    tagId,
+    tagOrigin: origin as TagOrigin | null,
+    showRemoved,
+  };
   let probe;
   try {
     probe = getFiles({
-      query: query ?? undefined,
-      favorites: favorites === 'true',
-      collectionId,
-      directory,
-      libraryRoot,
-      atLibraryRoot,
-      tagId,
-      tagOrigin: origin,
-      showRemoved,
+      ...scopeFilters,
       limit: limit + 1,
       offset: cursor ? 0 : offset,
       ...(cursor ? { cursor } : {}),
@@ -94,6 +100,9 @@ export async function GET(request: NextRequest) {
     limit,
     offset,
     nextCursor,
+    // The scope's real population (every filter applied), for the library
+    // header's "N files" line; `files.length` is only this page.
+    total: getFileCount(scopeFilters),
     favoritesTotal: getFileCount({ favorites: true }),
     hasMore,
   });

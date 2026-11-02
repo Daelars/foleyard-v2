@@ -52,6 +52,8 @@ export interface LibraryFilesInput extends LibraryFilesCallbacks {
 
 interface FilesPage {
   files?: FileRecord[];
+  /** Scope population with every filter applied, independent of paging. */
+  total?: number;
   favoritesTotal?: number;
   hasMore?: boolean;
   /** Opaque keyset cursor for the next page (#256). */
@@ -69,6 +71,12 @@ export function useLibraryFiles(input: LibraryFilesInput) {
   const [directories, setDirectories] = useState<FileTableDirectory[]>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(false);
   const [hasMoreFiles, setHasMoreFiles] = useState(false);
+  /**
+   * The current scope's whole population, from `/api/files` `total`. The
+   * library header shows this instead of the loaded page length; null until
+   * the first list response arrives.
+   */
+  const [totalFiles, setTotalFiles] = useState<number | null>(null);
   const {
     favoritesCount,
     loadFavoritesCount,
@@ -163,6 +171,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         if (filesRequestIdRef.current === requestId) {
           const items = (data.files ?? []) as FileRecord[];
           setFiles(items);
+          setTotalFiles(items.length);
           callbacksRef.current.onShelfItemsLoaded(items);
         }
       } catch {
@@ -190,6 +199,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
     });
     if (described.kind !== "list") {
       setFiles([]);
+      setTotalFiles(0);
       setIsLoadingFiles(false);
       return;
     }
@@ -209,6 +219,9 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       filesNextCursorRef.current =
         typeof data.nextCursor === "string" ? data.nextCursor : null;
       setFiles(pageFiles);
+      setTotalFiles(
+        typeof data.total === "number" ? data.total : pageFiles.length,
+      );
       setHasMoreFiles(data.hasMore === true && pageFiles.length > 0);
       noteFavoritesTotal(data.favoritesTotal);    } catch {
       if (filesRequestIdRef.current === requestId) {
@@ -507,6 +520,9 @@ export function useLibraryFiles(input: LibraryFilesInput) {
           ...prev,
           ...snapshot.filter((file) => targets.has(file.id) && !removedIds.has(file.id)),
         ]);
+        setTotalFiles((total) =>
+          total === null ? total : Math.max(0, total - removedIds.size),
+        );
         callbacksRef.current.onFilesRemoved(removedIds, mode);
         void loadFavoritesCount();
         return { removedIds, failed: data.failed ?? [] };
@@ -557,6 +573,8 @@ export function useLibraryFiles(input: LibraryFilesInput) {
 
   return {
     files,
+    /** Scope population from the list API; falls back to the loaded rows. */
+    totalFiles,
     orderedFiles,
     sortKey: sort.key,
     sortDir: sort.dir,

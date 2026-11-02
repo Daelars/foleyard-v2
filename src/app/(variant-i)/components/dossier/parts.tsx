@@ -111,7 +111,7 @@ export function BarsWave({
   );
 }
 
-type Region = { startSeconds: number; endSeconds: number };
+type WaveRange = { startSeconds: number; endSeconds: number };
 type Edge = "in" | "out";
 
 /** Mirrored diff: this file above the centre line, the neighbour below. */
@@ -171,7 +171,7 @@ export function WaveBand({
   diff?: { peaks: number[]; other: number[] } | null;
   editable: boolean;
   height: number;
-  onRegion?: (next: Region) => void;
+  onRegion?: (next: WaveRange) => void;
 }) {
   const band = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ edge: Edge; other: number } | null>(null);

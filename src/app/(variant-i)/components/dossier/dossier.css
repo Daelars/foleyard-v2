@@ -186,10 +186,6 @@
   margin-top: 1px;
 }
 
-.ds-diff-col i[data-on="true"] {
-  background: var(--fy-accent);
-}
-
 .ds-diff-col i.ds-diff-other {
   background: rgba(159, 195, 214, 0.72);
 }
@@ -658,6 +654,12 @@
   color: inherit;
   font-family: var(--font-sans);
   font-size: 13.5px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ds-tagadd input::-webkit-calendar-picker-indicator {
+  display: none;
 }
 
 .ds-tagadd input:focus {

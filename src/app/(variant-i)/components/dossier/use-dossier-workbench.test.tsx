@@ -14,6 +14,9 @@ vi.mock("@/lib/dossier/client", () => ({
   updateFileRegionRequest: vi.fn(),
   deleteFileRegionRequest: vi.fn(),
 }));
+vi.mock("@/lib/client-waveform", () => ({
+  computeAndCachePeaks: vi.fn(async () => []),
+}));
 vi.mock("./similar", () => ({
   findSimilarSounds: vi.fn(),
   SIMILAR_IDLE: { status: "idle" },
@@ -139,6 +142,25 @@ describe("useDossierWorkbench", () => {
       await result.current.saveRegion();
     });
     expect(result.current.regionError).toBe("range is invalid");
+  });
+
+  it("clamps a range set from the sleeve handles to the file", async () => {
+    const { result } = renderHook(() => useDossierWorkbench(file));
+    await waitFor(() => expect(result.current.analysisStatus).toBe("ready"));
+
+    act(() =>
+      result.current.setSelection({ startSeconds: -1, endSeconds: 9 }),
+    );
+    expect(result.current.selection).toEqual({
+      startSeconds: 0,
+      endSeconds: 2,
+    });
+
+    act(() =>
+      result.current.setSelection({ startSeconds: 1.5, endSeconds: 0.5 }),
+    );
+    expect(result.current.selection.startSeconds).toBeCloseTo(0.4, 5);
+    expect(result.current.selection.endSeconds).toBeCloseTo(0.5, 5);
   });
 
   it("exposes the first similar match as the blind candidate", async () => {

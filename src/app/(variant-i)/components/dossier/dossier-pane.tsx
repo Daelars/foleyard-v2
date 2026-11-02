@@ -6,40 +6,22 @@
 // the existing similar-sounds command, and the existing context-menu
 // contributions.
 //
-// This is the V8 redesign's v4 "dossier, variant C (Mixed)" layout: the tone
-// sleeve with the filename inside, then full-width panels. The analysis
-// workbench (peak/LUFS, regions, gain, blind A/B) is not implemented here;
-// `slots` is the empty-safe seam the analysis branch plugs into.
+// This is the V8 prototype's v4 "dossier, variant C (Mixed)" sleeve: the tone
+// sleeve with the filename, wave band and spec line, the analysis card, then
+// the Tags, Similar and Used in panels. The workbench state is passed in, so
+// the band's in/out handles and the analysis card share one selection.
 
 import {
   useEffect,
   useId,
-  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import {
-  Ellipsis,
-  Heart,
-  Pause,
-  Play,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Pause, Play, Plus, X } from "lucide-react";
 
-import { TagOriginMark } from "@/components/FileTable/tag-origin-mark";
-import {
-  ConfirmInline,
-  Menu,
-  MenuItem,
-  MenuSeparator,
-} from "@/components/variant-i";
-import { Waveform } from "@/components/ui/waveform";
 import { useWaveformPeaks } from "@/components/AudioPlayer/use-waveform-peaks";
-import { formatDuration } from "@/lib/format";
-import type { V2ResolvedContribution } from "@yard-core";
+import type { TagOrigin } from "@yard-core";
 
 import type {
   FileCollectionRecord,
@@ -47,10 +29,22 @@ import type {
   TagRecord,
 } from "@/app/library/types";
 import {
+  BarsWave,
+  ORIGIN_LABEL,
+  WaveBand,
+  clock,
+  toneStyle,
+} from "./parts";
+import {
   findSimilarSounds,
   SIMILAR_IDLE,
+  type SimilarMatch,
   type SimilarSoundsState,
 } from "./similar";
+import {
+  useFilePeaks,
+  type DossierWorkbench,
+} from "./use-dossier-workbench";
 
 import "./dossier.css";
 
@@ -59,9 +53,9 @@ import "./dossier.css";
  * Every slot is optional and renders nothing when omitted.
  */
 export type DossierSlots = {
-  /** Peak + LUFS readout, under the sleeve. */
+  /** Level readout and its action row, inside the analysis card. */
   levels?: ReactNode;
-  /** Saved regions list, under the level readout. */
+  /** Saved regions, under the level action row. */
   regions?: ReactNode;
   /** Compare / blind A-B section, above the similar list. */
   compare?: ReactNode;
@@ -73,39 +67,36 @@ export type DossierPaneProps = {
   isPlaying?: boolean;
   onTogglePlayback?: () => void;
   onClose: () => void;
-  onToggleFavorite: (id: string) => Promise<void>;
   onToggleTag: (fileId: string, tagId: string) => Promise<unknown> | unknown;
   /** Open another file's dossier (similar list). */
   onOpenFile: (fileId: string) => void;
-  onRemoveFile: (file: FileRecord) => Promise<void>;
-  /** Resolved `file-context-menu` contributions for this file. */
-  v2Items?: V2ResolvedContribution[];
-  onV2Command?: (item: V2ResolvedContribution) => void;
   /** Auto Tag is enabled and its similarity command is available. */
   similarEnabled?: boolean;
   slots?: DossierSlots;
+  /** The shared range, levels and blind candidate for this file. */
+  workbench?: DossierWorkbench;
 };
 
 const TONES = [
-  { bg: "hsl(14 52% 22%)", ink: "hsl(14 62% 84%)" },
-  { bg: "hsl(202 42% 20%)", ink: "hsl(198 58% 84%)" },
-  { bg: "hsl(263 34% 23%)", ink: "hsl(265 58% 86%)" },
-  { bg: "hsl(96 28% 19%)", ink: "hsl(96 42% 82%)" },
-  { bg: "hsl(34 40% 21%)", ink: "hsl(36 58% 84%)" },
+  { bg: "#1e3a38", ink: "#8fd6c9" },
+  { bg: "#3a2a22", ink: "#e2a882" },
+  { bg: "#282b42", ink: "#a9b0ef" },
+  { bg: "#3a3220", ink: "#dcc07a" },
+  { bg: "#2a3325", ink: "#a9c795" },
+  { bg: "#332639", ink: "#cba6d6" },
+  { bg: "#22303a", ink: "#9fc3d6" },
+  { bg: "#3a2428", ink: "#e2a1a9" },
 ];
 
 /** Stable folder tone for the sleeve; content, not chrome. */
-function toneStyle(file: FileRecord): CSSProperties {
+function toneForFile(file: FileRecord): CSSProperties {
   let hash = 0;
   const source = file.directory ?? file.path;
   for (let index = 0; index < source.length; index += 1) {
-    hash = (hash * 31 + source.charCodeAt(index)) | 0;
+    hash = (hash * 31 + source.charCodeAt(index)) >>> 0;
   }
-  const tone = TONES[Math.abs(hash) % TONES.length];
-  return {
-    "--ds-tone-bg": tone.bg,
-    "--ds-tone-ink": tone.ink,
-  } as CSSProperties;
+  const tone = TONES[hash % TONES.length];
+  return toneStyle(tone.bg, tone.ink);
 }
 
 function formatFileSize(bytes: number | null | undefined): string | null {
@@ -130,7 +121,14 @@ function formatChannels(channels: number | null | undefined): string | null {
   if (typeof channels !== "number" || !Number.isFinite(channels) || channels <= 0) {
     return null;
   }
+  if (channels === 1) return "Mono";
+  if (channels === 2) return "Stereo";
   return `${channels} ch`;
+}
+
+function formatFormat(format: string | null | undefined): string | null {
+  if (!format) return null;
+  return format.replace(/^\./, "").toUpperCase();
 }
 
 function splitFilename(filename: string): { stem: string; ext: string } {
@@ -139,170 +137,40 @@ function splitFilename(filename: string): { stem: string; ext: string } {
   return { stem: filename.slice(0, dot), ext: filename.slice(dot) };
 }
 
-function SimilarPanel({
-  state,
-  onOpenFile,
-}: {
-  state: SimilarSoundsState;
-  onOpenFile: (fileId: string) => void;
-}) {
-  const count = state.status === "ready" ? state.matches.length : null;
-  return (
-    <section className="ds-sec">
-      <h2>
-        Similar
-        {count !== null ? <span className="mono">{count}</span> : null}
-      </h2>
-
-      {state.status === "loading" || state.status === "idle" ? (
-        <p className="ds-empty">Finding…</p>
-      ) : null}
-      {state.status === "unavailable" ? (
-        <p className="ds-empty">{state.reason}</p>
-      ) : null}
-      {state.status === "empty" ? (
-        <p className="ds-empty">Nothing close</p>
-      ) : null}
-      {state.status === "ready" ? (
-        <ul className="ds-sims">
-          {state.matches.map((match) => (
-            <li key={match.fileId}>
-              <button
-                type="button"
-                className="ds-sim"
-                onClick={() => onOpenFile(match.fileId)}
-                title={match.filename}
-              >
-                <span className="ds-sim-name">{match.filename}</span>
-                <span className="ds-sim-score mono">
-                  {Math.round(match.score * 100)}%
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
-  );
+function originText(tag: FileRecord["tags"][number]): string | null {
+  if (!tag.origin) return null;
+  const label = ORIGIN_LABEL[tag.origin as TagOrigin];
+  return typeof tag.confidence === "number"
+    ? `${label} ${tag.confidence.toFixed(2)}`
+    : label;
 }
 
-function DossierActions({
-  file,
-  items,
-  onToggleFavorite,
-  onRemoveFile,
-  onV2Command,
+function SimilarRow({
+  match,
+  onOpenFile,
 }: {
-  file: FileRecord;
-  items: V2ResolvedContribution[];
-  onToggleFavorite: (id: string) => Promise<void>;
-  onRemoveFile: (file: FileRecord) => Promise<void>;
-  onV2Command?: (item: V2ResolvedContribution) => void;
+  match: SimilarMatch;
+  onOpenFile: (fileId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (wrapRef.current && !wrapRef.current.contains(target)) {
-        setOpen(false);
-        setConfirmingRemove(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setConfirmingRemove(false);
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const peaks = useFilePeaks(match.fileId);
 
   return (
-    <div className="ds-more" ref={wrapRef}>
+    <li>
       <button
         type="button"
-        className="ds-icon"
-        aria-label="File actions"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        className="ds-sim"
+        onClick={() => onOpenFile(match.fileId)}
+        title={match.filename}
       >
-        <Ellipsis aria-hidden />
+        <span className="ds-sim-wave">
+          <BarsWave peaks={peaks} bars={14} />
+        </span>
+        <span className="ds-sim-body">
+          <span className="ds-sim-name">{match.filename}</span>
+        </span>
+        <span className="ds-sim-score mono">{match.score.toFixed(2)}</span>
       </button>
-
-      {open ? (
-        <div className="ds-pop" role="presentation">
-          <Menu label={file.filename}>
-            <MenuItem
-              icon={<Heart />}
-              checked={file.isFavorite}
-              onClick={() => {
-                setOpen(false);
-                void onToggleFavorite(file.id);
-              }}
-            >
-              {file.isFavorite ? "Unsave" : "Save to favorites"}
-            </MenuItem>
-
-            {items.length > 0 ? <MenuSeparator /> : null}
-            {items.map((item) => {
-              const availability = item.availability;
-              const disabled = !availability.available;
-              return (
-                <MenuItem
-                  key={item.key}
-                  disabled={disabled}
-                  title={
-                    availability.available
-                      ? `${item.title} · ${item.extensionName}`
-                      : availability.reason
-                  }
-                  onClick={() => {
-                    if (disabled) return;
-                    setOpen(false);
-                    onV2Command?.(item);
-                  }}
-                >
-                  {item.title}
-                </MenuItem>
-              );
-            })}
-
-            <MenuSeparator />
-            {confirmingRemove ? (
-              <div className="ds-confirm">
-                <ConfirmInline
-                  verb="Remove"
-                  onCancel={() => setConfirmingRemove(false)}
-                  onConfirm={() => {
-                    setConfirmingRemove(false);
-                    setOpen(false);
-                    void onRemoveFile(file);
-                  }}
-                />
-              </div>
-            ) : (
-              <MenuItem
-                danger
-                icon={<Trash2 />}
-                onClick={() => setConfirmingRemove(true)}
-              >
-                Remove from library
-              </MenuItem>
-            )}
-          </Menu>
-        </div>
-      ) : null}
-    </div>
+    </li>
   );
 }
 
@@ -312,14 +180,11 @@ export function V3DossierPane({
   isPlaying = false,
   onTogglePlayback,
   onClose,
-  onToggleFavorite,
   onToggleTag,
   onOpenFile,
-  onRemoveFile,
-  v2Items = [],
-  onV2Command,
   similarEnabled = false,
   slots,
+  workbench,
 }: DossierPaneProps) {
   const peaks = useWaveformPeaks(file);
   const tagListId = `dossier-tags-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -349,9 +214,12 @@ export function V3DossierPane({
   }, [file.id, similarEnabled]);
 
   const { stem, ext } = splitFilename(file.filename);
+  const duration = workbench?.duration ?? file.duration ?? 0;
+  const inPoint = workbench?.selection.startSeconds ?? 0;
+  const outPoint = workbench?.selection.endSeconds ?? duration;
   const spec = [
-    formatDuration(file.duration),
-    file.format,
+    duration > 0 ? clock(duration) : "—",
+    formatFormat(file.format),
     formatSampleRate(file.sampleRate),
     formatChannels(file.channels),
     formatFileSize(file.fileSize),
@@ -360,6 +228,15 @@ export function V3DossierPane({
   const availableTags = allTags.filter(
     (tag) => !file.tags.some((attached) => attached.id === tag.id),
   );
+  const similarCount = similar.status === "ready" ? similar.matches.length : null;
+  const showSimilar = similarEnabled || Boolean(slots?.compare);
+  const diff =
+    workbench?.diff && workbench.candidate
+      ? {
+          peaks: workbench.currentPeaks,
+          other: workbench.candidatePeaks,
+        }
+      : null;
 
   const submitTag = () => {
     const name = draftTag.trim();
@@ -376,11 +253,11 @@ export function V3DossierPane({
   return (
     <aside className="fy-dossier" aria-label={`Dossier for ${file.filename}`}>
       <div className="ds-scroll">
-        <div className="ds-sleeve" style={toneStyle(file)}>
-          <h2 className="ds-sleeve-name">
+        <div className="ds-sleeve" style={toneForFile(file)}>
+          <h1 className="ds-sleeve-name">
             {stem}
             <span className="ds-ext">{ext}</span>
-          </h2>
+          </h1>
 
           <div className="ds-sleeve-top">
             <button
@@ -395,14 +272,6 @@ export function V3DossierPane({
             <p className="ds-sleeve-path mono" title={file.path}>
               {file.directory ?? file.path}
             </p>
-            <DossierActions
-              key={file.id}
-              file={file}
-              items={v2Items}
-              onToggleFavorite={onToggleFavorite}
-              onRemoveFile={onRemoveFile}
-              onV2Command={onV2Command}
-            />
             <button
               type="button"
               className="ds-close"
@@ -414,18 +283,17 @@ export function V3DossierPane({
             </button>
           </div>
 
-          <div className="ds-band">
-            <Waveform
-              data={peaks}
-              height={104}
-              barWidth={3}
-              barGap={2}
-              barRadius={2}
-              barColor="rgba(255,255,255,0.72)"
-              fadeEdges={false}
-              aria-hidden="true"
-            />
-          </div>
+          <WaveBand
+            peaks={peaks}
+            duration={duration}
+            inPoint={inPoint}
+            outPoint={outPoint}
+            loop={workbench?.loop ?? false}
+            diff={diff}
+            editable={Boolean(workbench)}
+            height={118}
+            onRegion={workbench?.setSelection}
+          />
 
           <div className="ds-sleeve-spec mono">
             {spec.map((value, index) => (
@@ -434,18 +302,18 @@ export function V3DossierPane({
           </div>
         </div>
 
-        {slots?.levels ? (
-          <div className="ds-slot" data-dossier-slot="levels">
-            {slots.levels}
-          </div>
-        ) : null}
-        {slots?.regions ? (
-          <div className="ds-slot" data-dossier-slot="regions">
-            {slots.regions}
+        {slots?.levels || slots?.regions ? (
+          <div className="ds-controls">
+            {slots?.levels ? (
+              <div data-dossier-slot="levels">{slots.levels}</div>
+            ) : null}
+            {slots?.regions ? (
+              <div data-dossier-slot="regions">{slots.regions}</div>
+            ) : null}
           </div>
         ) : null}
 
-        <section className="ds-sec">
+        <section className="ds-sec ds-sec--tags">
           <h2>
             Tags <span className="mono">{file.tags.length}</span>
           </h2>
@@ -456,12 +324,11 @@ export function V3DossierPane({
                 className="ds-chip"
                 data-origin={tag.origin ?? "manual"}
               >
+                <span className="ds-chip-dot" aria-hidden />
                 <span className="ds-chip-name">{tag.name}</span>
-                <TagOriginMark
-                  origin={tag.origin}
-                  confidence={tag.confidence}
-                  className="ds-chip-origin"
-                />
+                {originText(tag) ? (
+                  <span className="ds-chip-origin">{originText(tag)}</span>
+                ) : null}
                 <button
                   type="button"
                   className="ds-chip-x"
@@ -475,7 +342,7 @@ export function V3DossierPane({
             ))}
 
             <form
-              className="ds-tagadd"
+              className="ds-chip ds-chip--suggest ds-tagadd"
               onSubmit={(event) => {
                 event.preventDefault();
                 submitTag();
@@ -498,32 +365,54 @@ export function V3DossierPane({
           </div>
         </section>
 
-        <section className="ds-sec">
-          <h2>
-            Collections <span className="mono">{collections.length}</span>
-          </h2>
-          {collections.length > 0 ? (
-            <div className="ds-filed">
-              {collections.map((collection) => (
-                <span key={collection.id} className="ds-filed-chip">
-                  {collection.name}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="ds-empty">Not in a collection</p>
-          )}
+        {showSimilar ? (
+          <section className="ds-sec ds-sec--similar">
+            <h2>
+              Similar
+              {similarCount !== null ? (
+                <span className="mono">{similarCount}</span>
+              ) : null}
+            </h2>
+
+            {slots?.compare}
+
+            {similar.status === "loading" || similar.status === "idle" ? (
+              <p className="ds-empty">Finding…</p>
+            ) : null}
+            {similar.status === "unavailable" ? (
+              <p className="ds-empty">{similar.reason}</p>
+            ) : null}
+            {similar.status === "empty" ? (
+              <p className="ds-empty">Nothing close yet</p>
+            ) : null}
+            {similar.status === "ready" ? (
+              <ul className="ds-sims">
+                {similar.matches.map((match) => (
+                  <SimilarRow
+                    key={match.fileId}
+                    match={match}
+                    onOpenFile={onOpenFile}
+                  />
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section className="ds-sec ds-sec--used">
+          <h2>Used in</h2>
+          <ul className="ds-use">
+            {collections.map((collection) => (
+              <li key={collection.id}>
+                <span className="ds-use-name">{collection.name}</span>
+                <span className="ds-use-kind mono">collection</span>
+              </li>
+            ))}
+            {collections.length === 0 ? (
+              <li className="ds-empty">Not filed anywhere yet</li>
+            ) : null}
+          </ul>
         </section>
-
-        {slots?.compare ? (
-          <div className="ds-slot" data-dossier-slot="compare">
-            {slots.compare}
-          </div>
-        ) : null}
-
-        {similarEnabled ? (
-          <SimilarPanel state={similar} onOpenFile={onOpenFile} />
-        ) : null}
       </div>
     </aside>
   );

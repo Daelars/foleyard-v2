@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FileRecord } from "@/app/library/types";
-import type { V2ResolvedContribution } from "@yard-core";
 
 const invoke = vi.hoisted(() => vi.fn());
 
@@ -13,8 +12,8 @@ vi.mock("@/lib/extensions-v2/contributions", () => ({
 vi.mock("@/components/AudioPlayer/use-waveform-peaks", () => ({
   useWaveformPeaks: () => [0.2, 0.6, 0.4],
 }));
-vi.mock("@/components/ui/waveform", () => ({
-  Waveform: () => <div data-testid="waveform" />,
+vi.mock("@/lib/client-waveform", () => ({
+  computeAndCachePeaks: vi.fn(async () => []),
 }));
 
 import { V3DossierPane } from "./dossier-pane";
@@ -50,10 +49,8 @@ function props(overrides: Record<string, unknown> = {}) {
     file,
     allTags,
     onClose: vi.fn(),
-    onToggleFavorite: vi.fn(async () => {}),
     onToggleTag: vi.fn(async () => {}),
     onOpenFile: vi.fn(),
-    onRemoveFile: vi.fn(async () => {}),
     ...overrides,
   };
 }
@@ -70,13 +67,13 @@ describe("dossier pane", () => {
       screen.getByRole("heading", { name: "rain-hit.wav" }).textContent,
     ).toBe("rain-hit.wav");
     expect(screen.getByText("/library")).toBeTruthy();
-    expect(screen.getByText("0:01")).toBeTruthy();
+    expect(screen.getByText("0:02")).toBeTruthy();
     expect(container.querySelector(".ds-ext")?.textContent).toBe(".wav");
     expect(screen.getByText("48 kHz")).toBeTruthy();
-    expect(screen.getByText("2 ch")).toBeTruthy();
+    expect(screen.getByText("Stereo")).toBeTruthy();
     expect(screen.getByText("234 KB")).toBeTruthy();
     expect(screen.getByText("Session")).toBeTruthy();
-    expect(screen.getByTestId("waveform")).toBeTruthy();
+    expect(container.querySelectorAll(".ds-sleeve .ds-wave i").length).toBe(3);
   });
 
   it("removes an attached tag and attaches one picked from the tag list", () => {
@@ -94,44 +91,6 @@ describe("dossier pane", () => {
     expect(form).toBeTruthy();
     fireEvent.submit(form!);
     expect(onToggleTag).toHaveBeenCalledWith("f1", "t2");
-  });
-
-  it("arms the inline confirm before removing the file from the library", () => {
-    const onRemoveFile = vi.fn(async () => {});
-    render(<V3DossierPane {...props({ onRemoveFile })} />);
-
-    fireEvent.click(screen.getByRole("button", { name: "File actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Remove from library" }));
-    expect(onRemoveFile).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Confirm remove" }));
-    expect(onRemoveFile).toHaveBeenCalledWith(file);
-  });
-
-  it("lists resolved context-menu contributions and invokes them", () => {
-    const onV2Command = vi.fn();
-    const item: V2ResolvedContribution = {
-      key: "sound-shelf-v2.row-add",
-      extensionId: "sound-shelf-v2",
-      extensionName: "Sound Shelf",
-      commandId: "sound-shelf-v2.add",
-      title: "Add to Shelf (v2)",
-      contributionId: "sound-shelf-v2.row-add",
-      contributionType: "file-context-menu",
-      point: "context-menu",
-      order: 1,
-      availability: { available: true },
-    };
-
-    render(
-      <V3DossierPane
-        {...props({ onV2Command, v2Items: [item] })}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "File actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Add to Shelf (v2)" }));
-    expect(onV2Command).toHaveBeenCalledWith(item);
   });
 
   it("renders nothing for analysis slots until content is provided", () => {
@@ -190,7 +149,7 @@ describe("dossier pane", () => {
     );
     fireEvent.click(await screen.findByText("thunder-close.wav"));
     expect(onOpenFile).toHaveBeenCalledWith("f2");
-    expect(screen.getByText("92%")).toBeTruthy();
+    expect(screen.getByText("0.92")).toBeTruthy();
   });
 
   it("hides the similar panel when Auto Tag is not enabled", () => {

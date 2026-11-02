@@ -112,7 +112,9 @@ beforeEach(() => {
 });
 
 /** Render, then let the waveform fetch settle so React updates stay inside act. */
-async function renderPlayer(props: ReturnType<typeof baseProps> = baseProps()) {
+async function renderPlayer(
+  props: React.ComponentProps<typeof V3AudioPlayer> = baseProps(),
+) {
   const result = render(<V3AudioPlayer {...props} />);
   await act(async () => {});
   return result;
@@ -287,5 +289,59 @@ describe("V3AudioPlayer (V8 deck)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close player" }));
 
     expect(props.onClose).toHaveBeenCalled();
+  });
+});
+
+describe("V3AudioPlayer (nothing loaded)", () => {
+  // The prototype always renders the transport outside first run; with no
+  // sound it reads "No sound selected" over a dash, a zero clock and the
+  // chips that need a file disabled rather than faking one.
+  function emptyProps() {
+    return { ...baseProps(), selectedFile: null };
+  }
+
+  it("renders the deck's empty state instead of nothing", async () => {
+    const { container } = await renderPlayer(emptyProps());
+
+    expect(screen.getByText("No sound selected")).toBeTruthy();
+    expect(container.querySelector(".v8p-sub")?.textContent).toBe("—");
+    expect(container.querySelector(".v8p-clock")?.textContent).toBe(
+      "00:00/00:00",
+    );
+    // No sound means no audio element and no peak bars.
+    expect(FakeAudio.instances).toHaveLength(0);
+    expect(container.querySelectorAll(".v8p-wave-bars i")).toHaveLength(0);
+  });
+
+  it("disables the verbs that need a loaded sound", async () => {
+    await renderPlayer(emptyProps());
+
+    expect(
+      screen.getByRole("button", { name: "Add to" }).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Tag" }).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Favourite" }).hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Play audio" }).hasAttribute("disabled"),
+    ).toBe(true);
+    // Loop is a setting, not a file verb, so it stays live.
+    expect(
+      screen.getByRole("button", { name: "Loop" }).hasAttribute("disabled"),
+    ).toBe(false);
+  });
+
+  it("collapses the empty deck to the pill and back", async () => {
+    await renderPlayer(emptyProps());
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse player" }));
+    expect(screen.getByText("No sound selected")).toBeTruthy();
+    expect(screen.queryByRole("slider", { name: "Scrub the deck" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand player" }));
+    expect(screen.getByRole("slider", { name: "Scrub the deck" })).toBeTruthy();
   });
 });

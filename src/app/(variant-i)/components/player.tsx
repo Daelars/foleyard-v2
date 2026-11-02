@@ -172,20 +172,31 @@ function usePlayerLayer(cardRef: React.RefObject<HTMLDivElement | null>) {
 
 export const V3AudioPlayer = forwardRef<AudioPlayerRef, AudioPlayerProps>(
   function V3AudioPlayer(props, ref) {
-    const { selectedFile } = props;
+    const { selectedFile, ...rest } = props;
     const [mode, setMode] = useState<Mode>("full");
     const [rate, setRate] = useState(1);
     const [loop, setLoop] = useState(false);
 
     if (!selectedFile) {
-      return null;
+      return (
+        <V3AudioPlayerEmpty
+          ref={ref}
+          {...rest}
+          mode={mode}
+          onMode={setMode}
+          rate={rate}
+          onRate={setRate}
+          loop={loop}
+          onLoop={setLoop}
+        />
+      );
     }
 
     return (
       <V3AudioPlayerContent
         ref={ref}
         key={selectedFile.id}
-        {...props}
+        {...rest}
         selectedFile={selectedFile}
         mode={mode}
         onMode={setMode}
@@ -383,15 +394,7 @@ const V3AudioPlayerContent = forwardRef<
   );
 
   const play = (
-    <button
-      type="button"
-      className="v8p-round"
-      aria-label={playback.isPlaying ? "Pause audio" : "Play audio"}
-      title={playback.isPlaying ? "Pause" : "Play"}
-      onClick={playback.togglePlayback}
-    >
-      {playback.isPlaying ? <Pause aria-hidden /> : <Play aria-hidden />}
-    </button>
+    <RoundPlay playing={playback.isPlaying} onClick={playback.togglePlayback} />
   );
 
   const moreAnchor = (withLoop: boolean, align: "start" | "end") => (
@@ -622,24 +625,7 @@ const V3AudioPlayerContent = forwardRef<
               className={selectedFile.isFavorite ? "v8p-star-on" : undefined}
             />
           </button>
-          <span
-            className="v8p-ring"
-            role="img"
-            aria-label={`${Math.round(progress * 100)}% through the sound`}
-            title={`${Math.round(progress * 100)}%`}
-          >
-            <svg viewBox="0 0 18 18" aria-hidden>
-              <circle cx="9" cy="9" r="6.6" className="v8p-ring-track" />
-              <circle
-                cx="9"
-                cy="9"
-                r="6.6"
-                className="v8p-ring-arc"
-                strokeDasharray={`${2 * Math.PI * 6.6 * progress} ${2 * Math.PI * 6.6}`}
-                transform="rotate(-90 9 9)"
-              />
-            </svg>
-          </span>
+          <ProgressRing progress={progress} />
           {play}
         </div>
       </div>
@@ -648,6 +634,269 @@ const V3AudioPlayerContent = forwardRef<
 });
 
 // --- Controls ---------------------------------------------------------------
+
+/**
+ * The prototype's deck with nothing loaded (`transport.tsx`'s `PillTransport`
+ * with `asset: null`): "No sound selected" over a dash meta line, an empty
+ * wave, the zero clock, the collection/tag chips disabled and the round play
+ * still in place. Settings that stand on their own (loop, speed, autoplay)
+ * stay real; every verb that needs a sound is disabled instead of faking one.
+ */
+const V3AudioPlayerEmpty = forwardRef<
+  AudioPlayerRef,
+  Omit<AudioPlayerProps, "selectedFile"> & {
+    mode: Mode;
+    onMode: (next: Mode) => void;
+    rate: number;
+    onRate: (value: number) => void;
+    loop: boolean;
+    onLoop: (value: boolean) => void;
+  }
+>(function V3AudioPlayerEmpty(
+  { autoplay, onToggleAutoplay, mode, onMode, rate, onRate, loop, onLoop },
+  ref,
+) {
+  useImperativeHandle(ref, () => ({ togglePlayback: () => {} }));
+
+  const cardRef = useRef<HTMLDivElement>(null);
+  const layer = usePlayerLayer(cardRef);
+  const [expanded, setExpanded] = useState<"speed" | null>(null);
+  const rateLabel = RATES.find((entry) => entry.value === rate)?.label ?? "1.00×";
+
+  const loopAnchor = (
+    <span className="v8p-anchor">
+      <Chip
+        icon={Repeat}
+        label={loop ? "Looping" : "Loop"}
+        pressed={loop}
+        open={layer.open === "loop"}
+        onClick={() => layer.toggle("loop")}
+      />
+      {layer.open === "loop" ? (
+        <Layer label="Loop" width={232}>
+          <div className="v8p-menu">
+            <div className="v8p-section">Loop</div>
+            <Row
+              name="Off"
+              meta="play once"
+              selected={!loop}
+              onSelect={() => {
+                onLoop(false);
+                layer.close();
+              }}
+            />
+            <Row
+              name="Loop file"
+              meta="restart at the end"
+              selected={loop}
+              onSelect={() => {
+                onLoop(true);
+                layer.close();
+              }}
+            />
+          </div>
+        </Layer>
+      ) : null}
+    </span>
+  );
+
+  const moreAnchor = (
+    <span className="v8p-anchor">
+      <Chip
+        icon={Ellipsis}
+        label=""
+        compact
+        title="More controls"
+        open={layer.open === "more"}
+        onClick={() => layer.toggle("more")}
+      />
+      {layer.open === "more" ? (
+        <Layer
+          label="More controls"
+          width={252}
+          align={mode === "small" ? "end" : "start"}
+        >
+          <div className="v8p-menu">
+            <button
+              type="button"
+              className="v8p-row"
+              data-sub="true"
+              aria-expanded={expanded === "speed"}
+              onClick={() =>
+                setExpanded((current) => (current === "speed" ? null : "speed"))
+              }
+            >
+              <span className="v8p-row-main">
+                <span className="v8p-row-name">Speed</span>
+                <span className="v8p-row-meta">{rateLabel}</span>
+              </span>
+              <ChevronRight
+                aria-hidden
+                className="v8p-row-chevron"
+                data-open={expanded === "speed" ? "true" : undefined}
+              />
+            </button>
+            {expanded === "speed"
+              ? RATES.map((entry) => (
+                  <Row
+                    key={entry.value}
+                    name={entry.label}
+                    selected={rate === entry.value}
+                    onSelect={() => onRate(entry.value)}
+                  />
+                ))
+              : null}
+
+            <div className="v8p-divider" role="separator" />
+            <Row
+              name="Autoplay"
+              meta="next sound when one ends"
+              selected={autoplay}
+              onSelect={() => onToggleAutoplay(!autoplay)}
+            />
+          </div>
+        </Layer>
+      ) : null}
+    </span>
+  );
+
+  const play = <RoundPlay playing={false} disabled onClick={() => {}} />;
+
+  if (mode === "small") {
+    return (
+      <div
+        ref={cardRef}
+        className="v8p"
+        data-mode="small"
+        data-fy-player
+        onDoubleClick={() => onMode("full")}
+      >
+        <div className="v8p-pill">
+          <span className="v8p-ident">
+            <span className="v8p-name">No sound selected</span>
+            <span className="v8p-sub mono">—</span>
+          </span>
+          {moreAnchor}
+          <ModeToggle mode={mode} onMode={onMode} />
+          {play}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      className="v8p"
+      data-mode="full"
+      data-fy-player
+      onDoubleClick={() => onMode("small")}
+    >
+      <div className="v8p-deck">
+        <span className="v8p-ident">
+          <span className="v8p-name">No sound selected</span>
+          <span className="v8p-sub mono">—</span>
+        </span>
+        <div className="v8p-wave">
+          <div aria-hidden className="v8p-wave-bars" />
+          <input
+            type="range"
+            className="v8p-wave-input"
+            min={0}
+            max={1000}
+            step={4}
+            value={0}
+            aria-label="Scrub the deck"
+            disabled
+            onChange={() => {}}
+          />
+        </div>
+        <span className="v8p-clock mono">
+          {formatClock(0)}
+          <i>/</i>
+          {formatClock(0)}
+        </span>
+      </div>
+
+      <div className="v8p-bar">
+        <div className="v8p-chips">
+          {loopAnchor}
+
+          <span className="v8p-chip-divider" aria-hidden />
+
+          <Chip icon={FolderPlus} label="Add to" disabled onClick={() => {}} />
+          <Chip icon={Tag} label="Tag" disabled onClick={() => {}} />
+
+          {moreAnchor}
+        </div>
+
+        <div className="v8p-end">
+          <ModeToggle mode={mode} onMode={onMode} />
+          <button
+            type="button"
+            className="v8p-icon"
+            aria-label="Favourite"
+            title="Favourite"
+            disabled
+          >
+            <Star aria-hidden />
+          </button>
+          <ProgressRing progress={0} />
+          {play}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/** The round accent play: the one verb that never hides. */
+function RoundPlay({
+  playing,
+  disabled,
+  onClick,
+}: {
+  playing: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="v8p-round"
+      aria-label={playing ? "Pause audio" : "Play audio"}
+      title={playing ? "Pause" : "Play"}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
+    </button>
+  );
+}
+
+/** The ring beside play: how far through the sound the deck is. */
+function ProgressRing({ progress }: { progress: number }) {
+  const circumference = 2 * Math.PI * 6.6;
+  return (
+    <span
+      className="v8p-ring"
+      role="img"
+      aria-label={`${Math.round(progress * 100)}% through the sound`}
+      title={`${Math.round(progress * 100)}%`}
+    >
+      <svg viewBox="0 0 18 18" aria-hidden>
+        <circle cx="9" cy="9" r="6.6" className="v8p-ring-track" />
+        <circle
+          cx="9"
+          cy="9"
+          r="6.6"
+          className="v8p-ring-arc"
+          strokeDasharray={`${circumference * progress} ${circumference}`}
+          transform="rotate(-90 9 9)"
+        />
+      </svg>
+    </span>
+  );
+}
 
 /** The file's artwork: a deterministic tone with its real waveform over it. */
 function PeaksTile({
@@ -732,6 +981,7 @@ function Chip({
   open,
   pressed,
   compact = false,
+  disabled = false,
   title,
   onClick,
 }: {
@@ -740,6 +990,7 @@ function Chip({
   open?: boolean;
   pressed?: boolean;
   compact?: boolean;
+  disabled?: boolean;
   title?: string;
   onClick: () => void;
 }) {
@@ -754,6 +1005,7 @@ function Chip({
       aria-haspopup="dialog"
       aria-label={label ? undefined : title}
       title={title}
+      disabled={disabled}
       onClick={onClick}
     >
       <Icon aria-hidden />

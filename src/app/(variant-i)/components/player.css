@@ -161,6 +161,15 @@
   white-space: nowrap;
 }
 
+/* The prototype's `.fy-app .mono`: the meta line, the clock and the more
+   layer's readouts are mono, tabular and tracked in a hair. The inherited
+   `mono` class is inert without this rule, leaving them in the sans face. */
+.v8p .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
 .v8p-wave {
   position: relative;
   display: flex;
@@ -305,6 +314,19 @@
   padding: 0 7px;
 }
 
+/* The prototype's only `mono` label is the More chip's empty one; hiding it
+   keeps the compact chip's gap from reserving a label slot. */
+.v8p-chip-label:empty {
+  display: none;
+}
+
+/* `.fy-app :where(button):disabled` is `opacity: .35`; only the chips that
+   need a loaded sound (collection, tag) are disabled, so only they dim. */
+.v8p-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
 .v8p-chip-divider {
   width: 1px;
   height: 14px;
@@ -372,6 +394,12 @@
 
 .v8p-round:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+/* The empty deck's play is disabled (there is no sound), but the prototype
+   draws the round accent button at full strength in that state. */
+.v8p-round:disabled {
+  cursor: not-allowed;
 }
 
 .v8p-ring {

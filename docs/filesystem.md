@@ -53,7 +53,10 @@ token. Readable Library roots and writable destination grants stay
 distinct; missing, expired, or foreign grants deny. Operation
 services authorize the actual call, including derived output and
 temporary paths, and job-owned cleanup removes only the current
-job's resources. The B12 manifest-sidecar class is fixed by
+job's resources. The Library Gatherer shelf lists folders from its
+latest real scan and reuses the last destination grant for its Gather
+verb; that grant still expires on restart, so the shelf asks for a
+fresh destination rather than writing without one. The B12 manifest-sidecar class is fixed by
 construction (the manifest travels as an in-memory archive entry,
 never a predictable dot-tmp file), and the fix is pinned by the Make
 Pack v2 integration suite instead of an expected-failure entry.

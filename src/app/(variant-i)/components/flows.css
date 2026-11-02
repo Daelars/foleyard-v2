@@ -457,6 +457,23 @@
   }
 }
 
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* The indeterminate bar holds a still segment instead of sweeping; the
+   switch knob and buttons lose their crossfade only. */
+@media (prefers-reduced-motion: reduce) {
+  .v8f-btn,
+  .v8f-switch,
+  .v8f-switch i,
+  .v8f-bar i {
+    transition: none;
+  }
+
+  .v8f-bar[data-indeterminate="true"] i {
+    animation: none;
+  }
+}
+
 .v8f-meta {
   display: flex;
   justify-content: space-between;

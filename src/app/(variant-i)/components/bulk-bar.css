@@ -218,3 +218,14 @@
   color: var(--fy-text-4);
   font-size: 12px;
 }
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .v8b-chip,
+  .v8b-icon,
+  .v8b-row {
+    transition: none;
+  }
+}
+

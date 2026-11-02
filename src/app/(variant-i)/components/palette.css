@@ -107,3 +107,15 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* The palette opens in place and its rows highlight without a crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  .v8f-pal,
+  .v8f-pal-search,
+  .v8f-pal-row {
+    animation: none;
+    transition: none;
+  }
+}

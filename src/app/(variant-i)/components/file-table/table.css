@@ -8,6 +8,11 @@
  */
 
 .v8t {
+  /* AA muted text for path lines, counts and column headings: 6.0:1 on
+     --fy-canvas, 5.5:1 on --fy-panel, 5.0:1 on --fy-raised. The shared
+     --fy-text-4 (#56544f) measures 2.6:1 and stays on decorative glyphs. */
+  --v8t-muted: #8f8d88;
+
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -134,7 +139,7 @@
   gap: 0;
   padding: 0;
   background: var(--fy-canvas);
-  color: var(--fy-text-4);
+  color: var(--v8t-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -143,6 +148,18 @@
 
 .v8t-head > * {
   padding: 0 12px;
+}
+
+/* The sortable heads are a columnheader wrapping the button, so the sort
+   button keeps its own role while the grid keeps its column semantics. */
+.v8t-headsort {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-headsort-end {
+  justify-content: flex-end;
 }
 
 .v8t-sort {
@@ -159,6 +176,12 @@
 .v8t-sort:hover,
 .v8t-sort[data-on="true"] {
   color: var(--fy-text-2);
+}
+
+.v8t-sort:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
 }
 
 .v8t-sort svg {
@@ -257,8 +280,22 @@
   background: rgba(255, 255, 255, 0.04);
 }
 
-.v8t-row:focus-visible {
+/* Focus lands on a cell, not the row: the row carries the roving highlight
+   and the focused cell draws the ring. */
+.v8t-row:focus-within {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.v8t-name:focus-visible {
+  border-radius: 6px;
+  outline: none;
   box-shadow: inset 0 0 0 2px var(--fy-focus);
+}
+
+.v8t-art:focus-visible,
+.v8t-grip:focus-visible {
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
 }
 
 .v8t-row[data-selected="true"] {
@@ -290,6 +327,24 @@
     color 120ms ease;
 }
 
+/* The artwork and folder tile cells: the row's 12px inset now lives on the
+   grid cell, so the canvas, waveform and tile sit exactly as before. */
+.v8t-art-cell,
+.v8t-tile-cell {
+  display: flex;
+  align-items: center;
+}
+
+.v8t-grip-cell {
+  display: flex;
+  align-items: center;
+  /* The drag handle keeps the prototype's flush-right placement: the cell
+     itself carries no inset, so the 32px handle sits where it did before the
+     row's cells were wrapped. */
+  padding: 0;
+  justify-content: flex-start;
+}
+
 /* The prototype's `.fy-art--table`: a 58x42 sleeve with the folder's muted
    ground and its light ink, 12px in from the column edge. The real waveform
    is drawn in that ink. */
@@ -297,7 +352,6 @@
   position: relative;
   width: 58px;
   height: 42px;
-  margin-left: 12px;
   overflow: hidden;
   padding: 0;
   background: var(--v8t-tone, #232326);
@@ -305,7 +359,6 @@
 }
 
 .v8t-tile {
-  margin-left: 12px;
   padding: 0;
 }
 
@@ -351,7 +404,7 @@ button.v8t-art:hover:not(:disabled) {
   display: block;
   overflow: hidden;
   margin-top: 2px;
-  color: var(--fy-text-4);
+  color: var(--v8t-muted);
   font-family: var(--font-mono);
   font-size: 12.5px;
   text-overflow: ellipsis;
@@ -457,13 +510,13 @@ button.v8t-art:hover:not(:disabled) {
 
 .v8t-tag-more {
   flex: 0 0 auto;
-  color: var(--fy-text-4);
+  color: var(--v8t-muted);
   font-family: var(--font-mono);
   font-size: 11.5px;
 }
 
 .v8t-untagged {
-  color: var(--fy-text-4);
+  color: var(--v8t-muted);
   font-size: 12.5px;
 }
 
@@ -522,4 +575,23 @@ button.v8t-art:hover:not(:disabled) {
   color: var(--fy-text-2);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* Hover and state colours still land instantly; only the travel goes. */
+@media (prefers-reduced-motion: reduce) {
+  .v8t-back,
+  .v8t-crumb button,
+  .v8t-row,
+  .v8t-tile,
+  .v8t-art,
+  .v8t-grip,
+  .v8t-chev {
+    transition: none;
+  }
+
+  .v8t-dir:hover .v8t-chev {
+    transform: none;
+  }
 }

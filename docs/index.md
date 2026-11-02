@@ -63,6 +63,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 ## Source map (real file paths)
 
 - `src/lib/documentation.ts` — registry, location resolution, allowlisted reader
+- `src/app/(variant-i)/components/dossier/dossier-pane.tsx` — the Dossier pane (`docs/dossier.md`)
 - `src/app/api/docs/route.ts` — location/list endpoint
 - `src/app/api/docs/[...id]/route.ts` — single-document endpoint
 - `CONTEXT-MAP.md` — context map (Application, Desktop runtime, Yard Core, Yard Tools)
@@ -79,6 +80,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Scanning | `scanning` | current |
 | Metadata | `metadata` | current |
 | Playback and waveforms | `playback` | current |
+| Dossier (file detail pane) | `dossier` | current |
 | Search | `search` | current |
 | Collections | `collections` | current |
 | Filesystem | `filesystem` | current |

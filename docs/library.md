@@ -31,9 +31,11 @@ Validation (`src/lib/scanner/validation.ts`) normalizes the candidate,
 checks readability, and samples audio files before a root is saved.
 Browsing reads through `src/lib/database/files/reads.ts` (Drizzle),
 filtered by query, favorites, Collection, tag, directory, and library
-root, with pagination. Removal is soft by default (`removedAt` set);
-permanent delete unlinks the file (see `docs/filesystem.md`) and marks it
-removed. The `use-library-files.ts` hook loads and coordinates the file
+root, with pagination. A file page also carries each file's tag
+attachments and regular-collection membership (`collections`) so the
+Dossier can render the selected row without extra requests. Removal is
+soft by default (`removedAt` set); permanent delete unlinks the file (see
+`docs/filesystem.md`) and marks it removed. The `use-library-files.ts` hook loads and coordinates the file
 list on the client.
 
 ## Contracts
@@ -70,6 +72,7 @@ list on the client.
 - `src/lib/db.ts` — wires SQLite implementations to `yard-core` contracts
 - `src/lib/schema.ts` — Drizzle schema
 - `src/app/library/use-library-files.ts` — client file-list hook
+- `src/app/(variant-i)/components/dossier/dossier-pane.tsx` — selected-file detail pane
 
 ## Examples
 

@@ -9,8 +9,11 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
  * The root layout already mounts the global Sonner Toaster and the
  * UpdateNotifier. While this route is mounted we set
  * `data-variant-i-toasts` on <body> (the root Toaster in
- * `src/components/ui/sonner.tsx` checks it and renders nothing), and mount
- * our own Toaster. Sonner's emitter is global, so every existing app/hook
+ * `src/components/ui/sonner.tsx` checks it and renders nothing).
+ *
+ * The V8 Toaster itself is mounted by the workspace page, inside the
+ * workspace column (`page.tsx`), because its axis follows that column rather
+ * than the window. Sonner's emitter is global, so every existing app/hook
  * notification (scan, favorites, bulk actions, update notifier…) renders
  * exactly once, with V8's treatment: one line above the player or the bulk
  * pill, Undo in the accent when the caller supplies an action. Leaving the
@@ -24,18 +27,15 @@ export function VariantIToastHost({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return (
-    <>
-      {children}
-      <VariantIToaster />
-    </>
-  );
+  return <>{children}</>;
 }
 
 /**
- * The stage is the last thing on the surface, so one line of toast sits 8px
- * above it — over the deck, the small pill or the bulk pill, whichever is up.
- * The stage's own height is read rather than assumed, because the card folds.
+ * The stage is the last thing on the column's floor, so one line of toast sits
+ * 8px above it — over the deck, the small pill or the bulk pill, whichever is
+ * up. The stage's own height is read rather than assumed, because the card
+ * folds. The host is mounted inside the column, so its `bottom` and its width
+ * are the column's.
  */
 function useStageOffset() {
   const [offset, setOffset] = useState(16);

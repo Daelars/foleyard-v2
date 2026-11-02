@@ -12,10 +12,10 @@
  * card while a multi-selection is active.
  */
 
-/* The stage is the workspace column's floor, not the window's: it starts where
-   the 256px column ends, so the pill sits over the main area the way the
-   prototype's `.v6t-stage` does. Below the column's breakpoint it is the whole
-   width again. */
+/* The stage is the workspace column's floor, not the window's: it is mounted
+   inside the column next to the sidebar, so it spans that column at whatever
+   width the column is — the way the prototype's `.v6t-stage` sits inside
+   `.fy-shell`. Nothing here knows how wide the sidebar is. */
 .v8p-stage {
   position: absolute;
   right: 0;
@@ -27,12 +27,6 @@
   justify-content: center;
   padding: 0 24px;
   pointer-events: none;
-}
-
-@media (min-width: 768px) {
-  body:has(.v8sb-desktop) .v8p-stage {
-    left: 256px;
-  }
 }
 
 .v8p-stage > * {
@@ -634,13 +628,16 @@
 
 /* --- Toast axis ----------------------------------------------------------- */
 
-/* Sonner's viewport is fixed to the window; the stage is centred in the
-   workspace column, so the toast keeps the same axis as the pill it sits over
-   (the offset itself is measured in toasts.tsx). */
-@media (min-width: 768px) {
-  body:has(.v8sb-desktop) .vi-toast-host {
-    left: calc(50% + 128px);
-  }
+/* Sonner's viewport is fixed to the window; the host is mounted inside the
+   workspace column, so it spans that column instead and the toast keeps the
+   same axis as the pill it sits over at any sidebar width (the vertical
+   offset itself is measured in toasts.tsx). */
+.vi-toast-host[data-sonner-toaster][data-x-position] {
+  position: absolute;
+  right: 0;
+  left: 0;
+  width: auto;
+  transform: none;
 }
 
 /* Sonner's list is a fixed 356px column and its toasts are auto width, so a

@@ -28,6 +28,7 @@ import type { V2FailureCode } from "./invocation";
  * - files.readFile → `files:read` plus a readable-root check on the record path
  * - files.copyToOutput → `files:copy` plus readable source and grant-root destination
  * - files.createOutputText → `files:write` plus grant-root destination
+ * - files.deleteOutput → `files:delete` plus an existing grant-root file
  * - archive.createZip → `files:read` (sources) and `files:write` (destination)
  * - settings.get → `settings:read`; settings.set/reset → `settings:write`
  *   (when the host supplies declarations, IDs and values are validated
@@ -189,6 +190,14 @@ export type V2FileOperations = {
     outputName: string,
     destGrantId: string,
   ): Promise<{ path: string }>;
+  /**
+   * Delete one file the extension wrote into a destination grant. The
+   * name is a single file name resolved inside that grant root (never
+   * the root itself, never outside it), the entry must still exist, and
+   * the grant must still belong to this extension. Used for undoing a
+   * copy the tool itself made (Drop Rules undo), not for Library files.
+   */
+  deleteOutput(grantId: string, name: string): Promise<{ path: string }>;
 };
 
 export type V2ArchiveOperations = {
@@ -481,6 +490,38 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         track(dest);
         return { path: dest };
       },
+      async deleteOutput(grantId: string, name: string): Promise<{ path: string }> {
+        require("files:delete");
+        jobs.throwIfCancelled();
+        checkOutputName(name);
+        const authorized = grants.authorize(grantId, extensionId, args.now);
+        if (!authorized.ok) {
+          throw new V2OperationError("permission-denied", authorized.message);
+        }
+        const candidate = `${authorized.grant.rootPath.replace(/[\\/]+$/, "")}/${name}`;
+        const resolved = await authorizeV2WritablePath(
+          candidate,
+          authorized.grant.rootPath,
+          files.pathIo(),
+        );
+        if (!resolved.ok) {
+          throw new V2OperationError(
+            "permission-denied",
+            `Output ${JSON.stringify(name)} is not deletable: ${resolved.message}`,
+          );
+        }
+        if (!(await files.exists(resolved.canonicalPath))) {
+          throw new V2OperationError(
+            "input-invalid",
+            `Output ${JSON.stringify(name)} is no longer in the destination grant; refresh and retry.`,
+          );
+        }
+        await files.deleteFile(resolved.canonicalPath);
+        // A deleted path is no longer job-owned output: dispose must not
+        // report it as removed on a later cancellation.
+        owned.delete(resolved.canonicalPath);
+        return { path: resolved.canonicalPath };
+      },
     },
     archive: {
       async createZip(
@@ -676,6 +717,7 @@ export function denyAllV2Operations(extensionId: string): V2OperationServices {
       copyToOutput: () => denyAsync(),
       createOutputText: () => denyAsync(),
       copyFromSource: () => denyAsync(),
+      deleteOutput: () => denyAsync(),
     },
     archive: {
       createZip: () => denyAsync(),

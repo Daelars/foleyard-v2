@@ -172,7 +172,10 @@
 
 /* The prototype's `.fy-split-pane[data-detail="true"]`: the table keeps the
    flexible column, the dossier takes `min(50%, 620px)` and only a hairline
-   separates them. The dossier's own stylesheet owns its border and tone. */
+   separates them. `min-width: 0` is load-bearing: without it the sleeve's
+   nowrap filename becomes this flex item's automatic minimum size and the
+   pane eats the library column. The dossier's own stylesheet owns its border,
+   tone and the `flex: 1` that fills this column. */
 .v8t-split {
   display: flex;
   flex: 1;
@@ -182,11 +185,14 @@
 
 .v8t-split-dossier {
   flex: 0 0 min(50%, 620px);
+  min-width: 0;
 }
 
-.v8t-split-dossier > .fy-dossier {
-  width: auto;
-  flex: 1 1 auto;
+/* The prototype widens the detail column to 56% below 1240px. */
+@media (max-width: 1240px) {
+  .v8t-split-dossier {
+    flex-basis: 56%;
+  }
 }
 
 /* --- Body ----------------------------------------------------------------- */

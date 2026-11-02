@@ -9,10 +9,14 @@
  * step, or the sleeve's own content tone.
  */
 
+/* The split pane owns the column's width — `min(50%, 620px)`, the
+   prototype's `.fy-split-pane[data-detail="true"] > .fy-dossier`. The pane
+   only fills whatever that column resolves to, and `min-width: 0` keeps the
+   sleeve's nowrap name from widening it. */
 .fy-dossier {
+  position: relative;
   display: flex;
-  width: 352px;
-  flex: 0 0 352px;
+  flex: 1;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -29,6 +33,7 @@
 
 .ds-scroll {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   padding: 24px 28px 240px;
   overflow-y: auto;
@@ -914,13 +919,8 @@
 /* --- Narrow ---------------------------------------------------------------- */
 
 @media (max-width: 1180px) {
-  .fy-dossier {
-    width: 312px;
-    flex-basis: 312px;
-  }
-
   .ds-scroll {
-    padding: 20px 20px 200px;
+    padding: 20px 20px 240px;
   }
 
   .ds-sleeve-name {

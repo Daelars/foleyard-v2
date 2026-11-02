@@ -246,6 +246,7 @@ export function V3FirstRun({
               <button
                 type="button"
                 className="v8f-btn"
+                data-tone="ghost"
                 disabled={busy}
                 onClick={() => void handleBrowse()}
               >
@@ -254,12 +255,6 @@ export function V3FirstRun({
             ) : null}
           </div>
 
-          {validationResult?.valid ? (
-            <p className="v8f-first-note">
-              {validationResult.audioFileCount} audio{" "}
-              {validationResult.audioFileCount === 1 ? "file" : "files"} found
-            </p>
-          ) : null}
           {validationResult && !validationResult.valid ? (
             <p className="v8f-first-error" role="alert">
               {validationResult.error ?? "This folder could not be used."}
@@ -270,7 +265,7 @@ export function V3FirstRun({
             type="submit"
             className="v8f-btn"
             data-tone="primary"
-            disabled={busy || !rootDraft.trim()}
+            disabled={busy}
           >
             Scan
           </button>

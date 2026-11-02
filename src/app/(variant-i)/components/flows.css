@@ -440,7 +440,7 @@
   height: 100%;
   border-radius: 999px;
   background: var(--fy-accent);
-  transition: width 200ms linear;
+  transition: width 90ms linear;
 }
 
 .v8f-bar[data-indeterminate="true"] i {
@@ -474,8 +474,12 @@
   align-items: center;
   gap: 16px;
   margin: auto;
-  padding: 24px;
   text-align: center;
+}
+
+.v8f-first .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .v8f-first-icon {
@@ -515,8 +519,18 @@
   gap: 6px;
 }
 
+.v8f-first-row .v8f-input {
+  width: auto;
+  height: 32px;
+  flex: 1;
+}
+
 .v8f-first-row .v8f-btn {
   height: 32px;
+}
+
+.v8f-first-row .v8f-btn[data-tone="ghost"] {
+  margin: 0;
 }
 
 .v8f-first-error {

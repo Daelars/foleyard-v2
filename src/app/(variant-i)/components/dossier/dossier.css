@@ -12,7 +12,7 @@
 /* The split pane owns the column's width — `min(50%, 620px)`, the
    prototype's `.fy-split-pane[data-detail="true"] > .fy-dossier`. The pane
    only fills whatever that column resolves to, and `min-width: 0` keeps the
-   sleeve's nowrap name from widening it. */
+   sleeve's wrapped name from widening it. */
 .fy-dossier {
   position: relative;
   display: flex;
@@ -229,14 +229,12 @@
 
 .ds-sleeve-name {
   min-width: 0;
-  overflow: hidden;
   color: #fff;
   font-size: clamp(25px, 2vw, 30px);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.12;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-word;
 }
 
 .ds-ext {

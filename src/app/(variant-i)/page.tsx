@@ -8,7 +8,7 @@
 
 import type { FileRecord } from "../library/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PackagePlus, PanelLeft, Save, X } from "lucide-react";
+import { PackagePlus, PanelLeft, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { V3AudioPlayer, type AudioPlayerRef } from "./components/player";
@@ -19,7 +19,6 @@ import { V3SelectionActions } from "./components/extensions/selection-actions";
 import { V3ExtensionsSection } from "./components/extensions/settings-section";
 import { V3ToolsCards } from "./components/extensions/tools-cards";
 import { V3ExtensionSidebarPanels } from "./components/extensions/sidebar-panels";
-import { V3SearchField } from "./components/search-field";
 import { getAvailableCapabilityIds } from "@/lib/capabilities";
 import { useDesktopApp } from "@/lib/desktop";
 import dynamic from "next/dynamic";
@@ -55,7 +54,7 @@ import { V3FolderJanitorDialog } from "./components/ext-flows/folder-janitor";
 import { V3LibraryGathererDialog } from "./components/ext-flows/library-gatherer";
 import { V3DropRulesV2PreviewDialog } from "./components/ext-flows/drop-rules-v2";
 import { V3FirstRun } from "./components/onboarding";
-import { V3FileTable } from "./components/file-table/file-table";
+import { V3FileTable, type LibraryDensity, type LibraryHeaderConfig } from "./components/file-table/file-table";
 import { V3DossierPane } from "./components/dossier/dossier-pane";
 import {
   V3DossierBlind,
@@ -140,8 +139,7 @@ function AppV3Content() {
   const transport = useTransport();
   const { playIds, enqueue } = transport;
 
-  const v2Catalog = useV2Catalog();
-  const soundShelfEnabled = useMemo(
+  const v2Catalog = useV2Catalog();  const soundShelfEnabled = useMemo(
     () =>
       v2Catalog.extensions.some(
         (entry) => entry.id === SOUND_SHELF_V2_ID && entry.enabled,
@@ -181,6 +179,10 @@ function AppV3Content() {
   });
   const shelf = useShelf();
   const { loadShelfCount: loadSoundShelfCount, setShelfItems } = shelf;
+
+  // The V8 library header's 44/60 row-density switch; comfortable is the
+  // prototype's default and the app's previous row height.
+  const [density, setDensity] = useState<LibraryDensity>("comfortable");
 
   const org = useLibraryOrganization({
     isCollectionSelected: (id) => selectedCollectionMirrorRef.current === id,
@@ -720,6 +722,10 @@ function AppV3Content() {
         selection.focusFile(match);
       }
     },
+    filterOriginAll: () => handleFilterTagOrigin(null),
+    filterOriginManual: () => handleFilterTagOrigin("manual"),
+    filterOriginRules: () => handleFilterTagOrigin("deterministic"),
+    filterOriginAi: () => handleFilterTagOrigin("semantic_ai"),
     moveNext: () => handleMoveSelection(1),
     movePrev: () => handleMoveSelection(-1),
   });
@@ -731,7 +737,6 @@ function AppV3Content() {
     paletteInputRef,
     searchInputRef,
     shortcutBindings,
-    openPalette,
     closePalette,
     handlePaletteQueryChange,
     handlePaletteSelect,
@@ -810,8 +815,8 @@ function AppV3Content() {
               : currentView === "collection"
                 ? (selectedCollectionName ?? "Library")
                 : currentView === "directory"
-                  ? (selectedDirectory?.label ?? "Library")
-                  : "Library";
+                  ? (selectedDirectory?.label ?? "All files")
+                  : "All files";
 
   const {
     smartCollectionsEnabled,
@@ -837,11 +842,51 @@ function AppV3Content() {
   const hideHeaderActions =
     showExtensionsView || showShelfView || showOrganizeView || showAutoTagView;
 
+  // Library-style views swap the old page header for the V8 prototype's
+  // single library header bar; Tools, Organize, Auto tag and Shelf keep their
+  // own page headings (Shelf also keeps its pack/clear actions).
+  const showLibraryView = !hideHeaderActions;
+
+  const libraryHeader: LibraryHeaderConfig = {
+    title: viewHeading,
+    count: files.length,
+    query: searchQuery,
+    onSearchCommit: setSearchQuery,
+    density,
+    onDensity: setDensity,
+    searchInputRef,
+    actions:
+      smartCollectionsEnabled && searchQuery.trim() ? (
+        <>
+          {viewingSmartCollection && activeSmartCollectionId ? (
+            <button
+              type="button"
+              className="v8lh-action"
+              onClick={() => {
+                void org.updateCollectionFilter(
+                  activeSmartCollectionId,
+                  JSON.stringify({ q: searchQuery.trim() }),
+                );
+              }}
+            >
+              Update search
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="v8lh-action"
+            onClick={() => extUi.setShowSaveSearch(true)}
+          >
+            Save search
+          </button>
+        </>
+      ) : null,
+  };
+
   const nextTitle = transport.nextTitleFor(files, selectedFile?.id);
 
   return (
     <VariantIProvider className="relative flex h-full flex-col overflow-hidden bg-canvas font-sans">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in_oklab,var(--accent-fill)_13%,transparent),transparent_38%),radial-gradient(circle_at_bottom_right,color-mix(in_oklab,var(--accent-fill)_6%,transparent),transparent_40%)]" />
       <div className="relative flex min-h-0 flex-1">
         {v8Sidebar ? (
           <V3WorkspaceSidebar className="v8sb-desktop" resizable {...sidebarProps} />
@@ -937,7 +982,7 @@ function AppV3Content() {
             />
           ) : (
             <>
-          <header className="shrink-0 px-4 pt-4 md:px-5">
+          <header className="shrink-0 px-4 pt-4 md:hidden">
             <div className="flex items-center gap-3">
               <Button
                 tone="secondary"
@@ -948,160 +993,88 @@ function AppV3Content() {
               >
                 <PanelLeft className="size-4" />
               </Button>
-
-              {!hideHeaderActions && (
-                <V3SearchField
-                  value={searchQuery}
-                  onCommit={setSearchQuery}
-                  onOpenPalette={openPalette}
-                  fileCount={files.length}
-                  inputRef={searchInputRef}
-                />
-              )}
-              {smartCollectionsEnabled && searchQuery.trim() && (
-                <>
-                  {viewingSmartCollection && (
-                    <Button
-                      tone="secondary"
-                      size="sm"
-                      className="hidden h-10 shrink-0 gap-2 rounded-xl sm:inline-flex"
-                      onClick={() => {
-                        if (activeSmartCollectionId) {
-                          void org.updateCollectionFilter(
-                            activeSmartCollectionId,
-                            JSON.stringify({ q: searchQuery.trim() }),
-                          );
-                        }
-                      }}
-                    >
-                      <Save className="size-4" />
-                      Update Search
-                    </Button>
-                  )}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    className="hidden h-10 shrink-0 gap-2 rounded-xl sm:inline-flex"
-                    onClick={() => extUi.setShowSaveSearch(true)}
-                  >
-                    <Save className="size-4" />
-                    Save Search
-                  </Button>
-                </>
-              )}
             </div>
           </header>
 
-          <div className="mt-4 mb-4 px-4 pt-4 md:px-5">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-              <h1 className="text-5xl font-extrabold tracking-tighter text-zinc-50">
-                {viewHeading}
-              </h1>
-              <span className="flex-1" />
-              {!showExtensionsView &&
-              !showShelfView &&
-              !showOrganizeView &&
-              !showAutoTagView ? (
-                <div
-                  className="flex items-center gap-1"
-                  role="group"
-                  aria-label="Filter by tag origin"
-                >
-                  {(
-                    [
-                      { value: null, label: "All" },
-                      { value: "manual", label: "Manual" },
-                      { value: "deterministic", label: "Rules" },
-                      { value: "semantic_ai", label: "AI" },
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      onClick={() => handleFilterTagOrigin(option.value)}
-                      aria-pressed={tagOrigin === option.value}
-                      className={
-                        tagOrigin === option.value
-                          ? "rounded-md bg-[color-mix(in_oklab,var(--accent-fill)_15%,transparent)] px-2 py-1 font-mono text-[11px] font-bold text-accent-text"
-                          : "rounded-md px-2 py-1 font-mono text-[11px] text-zinc-500 hover:bg-white/6 hover:text-zinc-100"
-                      }
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {showShelfView ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {makePackV2Enabled && files.length > 0 ? (
-                    <Button
-                      type="button"
-                      tone="secondary"
-                      size="sm"
-                      className="h-9 gap-2 rounded-xl px-3"
-                      onClick={() => openPackV2("shelf", [])}
-                    >
-                      <PackagePlus className="size-4" />
-                      Pack Shelf v2
-                    </Button>
-                  ) : null}
-                  {files.length > 0 ? (
-                    shelf.confirmClearShelf ? (
-                      <>
-                        <Button
-                          type="button"
-                          tone="danger"
-                          size="sm"
-                          className="h-9 gap-2 rounded-xl px-3"
-                          onClick={() => {
-                            shelf.cancelClearShelf();
-                            void shelf.clearShelf();
-                          }}
-                        >
-                          Sure?
-                        </Button>
+          {!showLibraryView ? (
+            <div className="mt-4 mb-4 px-4 pt-4 md:px-5">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                <h1 className="text-5xl font-extrabold tracking-tighter text-zinc-50">
+                  {viewHeading}
+                </h1>
+                <span className="flex-1" />
+                {showShelfView ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {makePackV2Enabled && files.length > 0 ? (
+                      <Button
+                        type="button"
+                        tone="secondary"
+                        size="sm"
+                        className="h-9 gap-2 rounded-xl px-3"
+                        onClick={() => openPackV2("shelf", [])}
+                      >
+                        <PackagePlus className="size-4" />
+                        Pack Shelf v2
+                      </Button>
+                    ) : null}
+                    {files.length > 0 ? (
+                      shelf.confirmClearShelf ? (
+                        <>
+                          <Button
+                            type="button"
+                            tone="danger"
+                            size="sm"
+                            className="h-9 gap-2 rounded-xl px-3"
+                            onClick={() => {
+                              shelf.cancelClearShelf();
+                              void shelf.clearShelf();
+                            }}
+                          >
+                            Sure?
+                          </Button>
+                          <Button
+                            type="button"
+                            tone="ghost"
+                            size="sm"
+                            className="h-9 gap-2 rounded-xl px-3"
+                            onClick={() => shelf.cancelClearShelf()}
+                            aria-label="Cancel clear shelf"
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </>
+                      ) : (
                         <Button
                           type="button"
                           tone="ghost"
                           size="sm"
                           className="h-9 gap-2 rounded-xl px-3"
-                          onClick={() => shelf.cancelClearShelf()}
-                          aria-label="Cancel clear shelf"
+                          onClick={() => shelf.requestClearShelf()}
                         >
                           <X className="size-4" />
+                          Clear
                         </Button>
-                      </>
-                    ) : (
-                      <Button
-                        type="button"
-                        tone="ghost"
-                        size="sm"
-                        className="h-9 gap-2 rounded-xl px-3"
-                        onClick={() => shelf.requestClearShelf()}
-                      >
-                        <X className="size-4" />
-                        Clear
-                      </Button>
-                    )
-                  ) : null}
-                </div>
+                      )
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              {showExtensionsView ||
+              showShelfView ||
+              showOrganizeView ||
+              showAutoTagView ? (
+                <p className="mt-1.5 text-sm font-medium text-zinc-400">
+                  {showExtensionsView
+                    ? "Optional workflows. Flip one on and it joins the workspace."
+                    : showOrganizeView
+                      ? "Collections and tags in one place."
+                      : showAutoTagView
+                        ? "Automatic tagging coverage, candidates, and similar sounds."
+                        : "Sounds under review."}
+                </p>
               ) : null}
             </div>
-            {showExtensionsView ||
-            showShelfView ||
-            showOrganizeView ||
-            showAutoTagView ? (
-              <p className="mt-1.5 text-sm font-medium text-zinc-400">
-                {showExtensionsView
-                  ? "Optional workflows. Flip one on and it joins the workspace."
-                  : showOrganizeView
-                    ? "Collections and tags in one place."
-                    : showAutoTagView
-                      ? "Automatic tagging coverage, candidates, and similar sounds."
-                      : "Sounds under review."}
-              </p>
-            ) : null}
-          </div>
+          ) : null}
 
           {showExtensionsView ? (
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1146,13 +1119,14 @@ function AppV3Content() {
             </div>
           ) : (
             <>
-              <div className="flex min-h-0 flex-1">
+              <div className="v8t-split">
                 <V3LibraryDropZone
                   catalog={v2Catalog.catalog}
                   uiState={v2UiState}
                 >
                   <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                     <V3FileTable
+                      header={showLibraryView ? libraryHeader : undefined}
                       files={orderedFiles}
                       directories={directories}
                       currentDirectory={selectedDirectory}
@@ -1192,7 +1166,7 @@ function AppV3Content() {
                   </div>
                 </V3LibraryDropZone>
                 {selectedFile ? (
-                  <div className="hidden lg:flex">
+                  <div className="v8t-split-dossier hidden min-h-0 lg:flex">
                     <V3DossierPane
                       key={selectedFile.id}
                       file={selectedFile}
@@ -1231,11 +1205,13 @@ function AppV3Content() {
                     />
                   </div>
                 ) : null}
-                <V3ExtensionSidebarPanels
-                  catalog={v2Catalog.catalog}
-                  uiState={v2UiState}
-                  onInvoke={(item) => invokeV2RowCommand(item, [])}
-                />
+                {v8Sidebar ? null : (
+                  <V3ExtensionSidebarPanels
+                    catalog={v2Catalog.catalog}
+                    uiState={v2UiState}
+                    onInvoke={(item) => invokeV2RowCommand(item, [])}
+                  />
+                )}
               </div>
             </>
           )}

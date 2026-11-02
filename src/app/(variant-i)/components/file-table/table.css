@@ -119,48 +119,27 @@
 
 /* --- Column head ---------------------------------------------------------- */
 
+/* The prototype's `.fy-table thead th`: 40px, a 12px cell inset inside the
+   table's 16px gutter, 11px uppercase at 0.1em, no hairline under it. */
 .v8t-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: grid;
   height: 40px;
-  flex: 0 0 40px;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--fy-line);
+  gap: 0;
+  padding: 0;
+  background: var(--fy-canvas);
   color: var(--fy-text-4);
-  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.v8t-browse {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 4px;
-  color: var(--fy-text-4);
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
-}
-
-.v8t-browse:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--fy-text-1);
-}
-
-.v8t-browse[data-on="true"] {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--fy-text-1);
-}
-
-.v8t-browse svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.7;
+.v8t-head > * {
+  padding: 0 12px;
 }
 
 .v8t-sort {
@@ -189,14 +168,48 @@
   justify-content: flex-end;
 }
 
+/* --- Split pane ----------------------------------------------------------- */
+
+/* The prototype's `.fy-split-pane[data-detail="true"]`: the table keeps the
+   flexible column, the dossier takes `min(50%, 620px)` and only a hairline
+   separates them. The dossier's own stylesheet owns its border and tone. */
+.v8t-split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.v8t-split-dossier {
+  flex: 0 0 min(50%, 620px);
+}
+
+.v8t-split-dossier > .fy-dossier {
+  width: auto;
+  flex: 1 1 auto;
+}
+
 /* --- Body ----------------------------------------------------------------- */
 
 .v8t-scroll {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  /* Keep the last rows reachable above the fixed player or bulk pill. */
-  padding-bottom: 172px;
+  /* The prototype's `.fy-shell .fy-table-scroll`: a 16px gutter and enough
+     room under the last row to scroll clear of the floating player. The
+     column head lives inside this scrollport so head and rows share one
+     measure, exactly as the prototype's sticky `thead` does.
+     The prototype's overlay scrollbar reserves no width; the shared
+     `foleyard-library-scroll` styling forces a classic gutter, so this
+     scrollport drops it to keep the table's 16px inset on both sides. */
+  padding: 0 16px 260px;
+  scrollbar-width: none;
+}
+
+.v8t-scroll.foleyard-library-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .v8t-body {
@@ -213,11 +226,22 @@
   height: 60px;
   cursor: pointer;
   align-items: center;
-  gap: 12px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--fy-line);
+  gap: 0;
+  padding: 0;
   outline: none;
   transition: background-color 120ms ease;
+}
+
+.v8t-row > * {
+  padding: 0 12px;
+}
+
+.v8t[data-density="dense"] .v8t-row {
+  height: 44px;
+}
+
+.v8t[data-density="dense"] .v8t-meta {
+  display: none;
 }
 
 .v8t-row:hover {
@@ -257,13 +281,23 @@
     color 120ms ease;
 }
 
-/* The file tile is artwork first: a deterministic tone from the file id with
-   the real waveform drawn over it. It stays the audition control. */
+/* The prototype's `.fy-art--table`: a 58x42 sleeve with the folder's muted
+   ground and its light ink, 12px in from the column edge. The real waveform
+   is drawn in that ink. */
 .v8t-art {
   position: relative;
+  width: 58px;
+  height: 42px;
+  margin-left: 12px;
   overflow: hidden;
-  background: linear-gradient(150deg, var(--v8t-tone-a, #232326), var(--v8t-tone-b, #17171a));
-  color: var(--fy-text-2);
+  padding: 0;
+  background: var(--v8t-tone, #232326);
+  color: var(--v8t-tone-ink, #f5f4f2);
+}
+
+.v8t-tile {
+  margin-left: 12px;
+  padding: 0;
 }
 
 button.v8t-tile:hover:not(:disabled),
@@ -285,35 +319,12 @@ button.v8t-art:hover:not(:disabled) {
 
 .v8t-art-wave {
   display: block;
-  width: 32px;
+  width: 76%;
   overflow: hidden;
 }
 
-.v8t-art-glyph {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.v8t-art-glyph svg {
-  width: 20px;
-  height: 20px;
-  padding: 4px;
-  border-radius: 50%;
-  background: rgba(9, 9, 11, 0.72);
-  color: var(--fy-text-1);
-}
-
-.v8t-row:hover .v8t-art-glyph,
-.v8t-art:focus-visible .v8t-art-glyph,
-.v8t-row[data-playing="true"] .v8t-art-glyph {
-  opacity: 1;
-}
-
 .v8t-name {
+  position: relative;
   min-width: 0;
 }
 
@@ -327,10 +338,6 @@ button.v8t-art:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-.v8t-row[data-selected="true"] .v8t-title {
-  font-weight: 600;
-}
-
 .v8t-meta {
   display: block;
   overflow: hidden;
@@ -340,6 +347,20 @@ button.v8t-art:hover:not(:disabled) {
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The prototype's `.fy-row-flags`: the saved marker sits at the name cell's
+   trailing edge, a 13px accent star, not a column of its own. */
+.v8t-flags {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.v8t-flag {
+  color: var(--fy-accent);
+  font-size: 13px;
 }
 
 .v8t-missing {
@@ -352,34 +373,11 @@ button.v8t-art:hover:not(:disabled) {
   color: var(--fy-text-4);
 }
 
-.v8t-fav {
-  display: grid;
-  place-items: center;
-  outline: none;
-}
-
-.v8t-fav svg {
-  width: 16px;
-  height: 16px;
-  color: var(--fy-text-4);
-  transition:
-    color 120ms ease,
-    fill 120ms ease;
-}
-
-.v8t-fav:hover svg {
-  color: var(--fy-text-2);
-}
-
-.v8t-fav[aria-pressed="true"] svg {
-  fill: var(--fy-accent);
-  color: var(--fy-accent);
-}
-
 .v8t-grip {
   display: grid;
   width: 32px;
   height: 32px;
+  padding: 0;
   place-items: center;
   border-radius: 50%;
   color: var(--fy-text-4);

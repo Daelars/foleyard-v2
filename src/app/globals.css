@@ -53,7 +53,7 @@
   /* Reskin visual-language tokens (ratified token law, issue #16). Fixed brand
      values, theme-independent, so every reskin slice reads them from one place
      instead of hard-coding accent hex. */
-  --canvas: #0b0b10;
+  --canvas: #09090b;
   --shell: #101014;
   --accent-fill: #f0503c;
   --accent-fill-hover: #ff5a44;
@@ -78,7 +78,8 @@
      Five levels, deepest to highest. A control picks exactly one level and
      inherits its fill, edge and elevation rather than inventing opacities;
      that is what makes the controls read as one family. Values are tuned
-     against --canvas (#0b0b10), not the prototype kits' darker #0a0a0e.
+     against --canvas (#09090b), the V8 shell's flat workspace tone; the
+     earlier prototype kits sat a shade darker at #0a0a0e.
 
        1 workspace  the canvas itself; has no fill of its own.
        2 inset      recessed wells: fields, switch and slider tracks, troughs.

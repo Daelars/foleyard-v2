@@ -75,6 +75,11 @@ export interface PaletteInput {
   toggleFavoriteCurrent: () => void;
   addCurrentToShelf: () => void;
   analyzeCurrentFile: () => void;
+  /** The library's tag-origin filter, moved here from the old header tabs. */
+  filterOriginAll: () => void;
+  filterOriginManual: () => void;
+  filterOriginRules: () => void;
+  filterOriginAi: () => void;
   /** v2 palette entries (R6): resolved by the v2 bridge, dispatched via runV2Command. */
   v2ToolCommands?: PaletteToolCommand[];
   runV2Command?: (extensionId: string, commandId: string) => void;

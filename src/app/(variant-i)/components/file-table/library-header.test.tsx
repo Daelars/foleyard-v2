@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { V3LibraryHeader } from "./library-header";
+
+// Area: V8 library column. The prototype's single header bar replaces the
+// old page header: scope title and real count, the scoped search, the folder
+// toggle and the 44/60 density switch.
+
+function renderHeader(
+  overrides: Partial<React.ComponentProps<typeof V3LibraryHeader>> = {},
+) {
+  const onQuery = vi.fn();
+  return {
+    onQuery,
+    ...render(
+      <V3LibraryHeader
+        title="All files"
+        count={3}
+        query=""
+        onSearchCommit={onQuery}
+        density="comfortable"
+        onDensity={() => {}}
+        {...overrides}
+      />,
+    ),
+  };
+}
+
+describe("V3LibraryHeader", () => {
+  it("shows the scope title and the real file count", () => {
+    renderHeader();
+    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(screen.getByText("3 files")).toBeTruthy();
+  });
+
+  it("agrees with a single file", () => {
+    renderHeader({ count: 1 });
+    expect(screen.getByText("1 file")).toBeTruthy();
+  });
+
+  it("scopes the search field", () => {
+    renderHeader();
+    const input = screen.getByLabelText("Search sounds");
+    expect((input as HTMLInputElement).placeholder).toBe("Search this scope");
+  });
+
+  it("toggles folder browsing from the header", () => {
+    const onToggle = vi.fn();
+    const { rerender } = renderHeader({ browse: { on: false, onToggle } });
+    const toggle = screen.getByRole("button", { name: "Browse folders" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <V3LibraryHeader
+        title="All files"
+        count={3}
+        query=""
+        onSearchCommit={() => {}}
+        density="comfortable"
+        onDensity={() => {}}
+        browse={{ on: true, onToggle }}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Show all files" }).getAttribute(
+        "aria-pressed",
+      ),
+    ).toBe("true");
+  });
+
+  it("hides the folder toggle outside the All files view", () => {
+    renderHeader();
+    expect(screen.queryByRole("button", { name: "Browse folders" })).toBeNull();
+  });
+
+  it("switches row density", () => {
+    const onDensity = vi.fn();
+    renderHeader({ density: "comfortable", onDensity });
+    const dense = screen.getByRole("button", { name: "44" });
+    const comfortable = screen.getByRole("button", { name: "60" });
+    expect(dense.getAttribute("aria-pressed")).toBe("false");
+    expect(comfortable.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(dense);
+    expect(onDensity).toHaveBeenCalledWith("dense");
+    fireEvent.click(comfortable);
+    expect(onDensity).toHaveBeenCalledWith("comfortable");
+  });
+});

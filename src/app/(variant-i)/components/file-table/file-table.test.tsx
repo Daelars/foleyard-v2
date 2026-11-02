@@ -22,6 +22,7 @@ vi.mock("@tanstack/react-virtual", () => ({
         key: index,
       })),
     scrollToIndex: () => {},
+    measure: () => {},
   }),
 }));
 
@@ -77,22 +78,16 @@ function renderTable(
 }
 
 describe("V3FileTable V8 surfaces", () => {
-  it("toggles folder browsing from the table head", () => {
-    const onToggle = vi.fn();
-    const { rerender } = renderTable({
-      browse: { on: false, onToggle },
-    });
-    const toggle = screen.getByRole("button", { name: "Browse folders" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(toggle);
-    expect(onToggle).toHaveBeenCalledTimes(1);
+  it("shows the library header bar only when the workspace passes one", () => {
+    const { rerender, container } = renderTable();
+    expect(container.querySelector(".v8lh")).toBeNull();
 
     rerender(
       <V3FileTable
         files={[file()]}
         directories={[]}
         currentDirectory={null}
-        selectedFileId="a"
+        selectedFileId={null}
         onSelect={() => {}}
         onToggleFavorite={async () => {}}
         searchQuery=""
@@ -101,18 +96,19 @@ describe("V3FileTable V8 surfaces", () => {
         sortDir={1}
         onFlipSort={() => {}}
         onNavigate={() => {}}
-        browse={{ on: true, onToggle }}
+        header={{
+          title: "All files",
+          count: 1,
+          query: "",
+          onSearchCommit: () => {},
+          density: "comfortable",
+          onDensity: () => {},
+        }}
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Show all files" }).getAttribute(
-        "aria-pressed",
-      ),
-    ).toBe("true");
-  });
-  it("hides the folder toggle outside the All files view", () => {
-    renderTable();
-    expect(screen.queryByRole("button", { name: "Browse folders" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
+    expect(screen.getByText("1 file")).toBeTruthy();
+    expect(screen.getByLabelText("Row density")).toBeTruthy();
   });
 
   it("flips sort from the column head", () => {
@@ -161,7 +157,7 @@ describe("V3FileTable V8 surfaces", () => {
   });
 
   it("heads the tags, format and length columns", () => {
-    const { container } = renderTable();
+    const { container } = renderTable({ selectedFileId: null });
     const head = container.querySelector(".v8t-head");
     expect(head?.textContent).toContain("Tags");
     expect(head?.textContent).toContain("Format");
@@ -169,8 +165,16 @@ describe("V3FileTable V8 surfaces", () => {
     expect(head?.textContent).not.toContain("Wave");
   });
 
+  it("hides the tags column while a file is open", () => {
+    const { container } = renderTable();
+    const head = container.querySelector(".v8t-head");
+    expect(head?.textContent).not.toContain("Tags");
+    expect(container.querySelector(".v8t-tags")).toBeNull();
+  });
+
   it("lists up to two tag chips and counts the rest", () => {
     renderTable({
+      selectedFileId: null,
       files: [
         file({
           tags: [
@@ -188,7 +192,7 @@ describe("V3FileTable V8 surfaces", () => {
   });
 
   it("says untagged when a file carries no tags", () => {
-    renderTable();
+    renderTable({ selectedFileId: null });
     expect(screen.getAllByText("untagged")).toHaveLength(2);
   });
 

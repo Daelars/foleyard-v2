@@ -21,6 +21,10 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
   desktop = false,
   compact = false,
   onContextMenu,
+  virtualIndex,
+  isActive,
+  onRowFocus,
+  ariaRowIndex,
 }: {
   dir: FileTableDirectory;
   start: number;
@@ -28,6 +32,11 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
   desktop?: boolean;
   compact?: boolean;
   onContextMenu: (event: React.MouseEvent, dir: FileTableDirectory) => void;
+  virtualIndex: number;
+  /** The roving tabindex row: its name cell is the row's single tab stop. */
+  isActive: boolean;
+  onRowFocus: (index: number) => void;
+  ariaRowIndex: number;
 }) {
   return (
     <div
@@ -35,29 +44,32 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
       style={{ transform: `translateY(${start}px)` }}
       onClick={() => onNavigate(dir)}
       onContextMenu={(event) => onContextMenu(event, dir)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onNavigate(dir);
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open folder ${dir.label}`}
+      role="row"
+      aria-rowindex={ariaRowIndex}
+      data-row-index={virtualIndex}
     >
-      <span className="v8t-tile" aria-hidden>
-        <Folder />
-      </span>
-      <span className="v8t-name">
+      <div role="gridcell" className="v8t-tile-cell">
+        <span className="v8t-tile" aria-hidden>
+          <Folder />
+        </span>
+      </div>
+      <div
+        role="gridcell"
+        className="v8t-name"
+        tabIndex={isActive ? 0 : -1}
+        data-row-target="select"
+        onFocus={() => onRowFocus(virtualIndex)}
+        aria-label={`Open folder ${dir.label}`}
+      >
         <span className="v8t-title">{dir.label}</span>
         <span className="v8t-meta">{getDirectorySubtitle(dir)}</span>
-      </span>
-      {compact ? null : <span className="hidden md:block" />}
-      <span />
-      <span className="v8t-chev-cell">
+      </div>
+      {compact ? null : <div role="gridcell" className="hidden md:block" />}
+      <div role="gridcell" />
+      <div role="gridcell" className="v8t-chev-cell">
         <ChevronRight className="v8t-chev" aria-hidden />
-      </span>
-      {desktop ? <span /> : null}
+      </div>
+      {desktop ? <div role="gridcell" /> : null}
     </div>
   );
 });

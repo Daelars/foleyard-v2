@@ -116,6 +116,9 @@ export const V3FileRow = memo(function V3FileRow({
   virtualIndex,
   start,
   compact,
+  isActive,
+  onRowFocus,
+  ariaRowIndex,
 }: {
   desktop: boolean;
   file: FileTableFileRecord;
@@ -141,6 +144,10 @@ export const V3FileRow = memo(function V3FileRow({
   start: number;
   /** A file is open in the dossier: the tags column is folded away. */
   compact: boolean;
+  /** The roving tabindex row: its select cell and play button are the tab stops. */
+  isActive: boolean;
+  onRowFocus: (index: number) => void;
+  ariaRowIndex: number;
 }) {
   const missing = Boolean(file.removedAt);
   const playing = isSelected && isSelectedFilePlaying;
@@ -158,10 +165,11 @@ export const V3FileRow = memo(function V3FileRow({
     <div
       className={cn("v8t-row group", tableGridClass(desktop, compact))}
       style={{ transform: `translateY(${start}px)` }}
-      tabIndex={0}
       role="row"
+      aria-rowindex={ariaRowIndex}
       aria-selected={isSelected || isMultiSelected}
       data-file-id={file.id}
+      data-row-index={virtualIndex}
       data-selected={isSelected ? "true" : undefined}
       data-picked={isMultiSelected && !isSelected ? "true" : undefined}
       data-playing={playing ? "true" : undefined}
@@ -175,30 +183,41 @@ export const V3FileRow = memo(function V3FileRow({
       }
       onContextMenu={(event) => onContextMenu(event, file)}
     >
-      <button
-        type="button"
-        className="v8t-art"
-        style={tone.style}
-        disabled={missing}
-        aria-label={playing ? `Pause ${file.filename}` : `Play ${file.filename}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          onSelect(file, virtualIndex);
-        }}
+      <div role="gridcell" className="v8t-art-cell">
+        <button
+          type="button"
+          className="v8t-art"
+          style={tone.style}
+          tabIndex={isActive ? 0 : -1}
+          data-row-target="play"
+          onFocus={() => onRowFocus(virtualIndex)}
+          disabled={missing}
+          aria-label={playing ? `Pause ${file.filename}` : `Play ${file.filename}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect(file, virtualIndex);
+          }}
+        >
+          <span className="v8t-art-wave">
+            <RowWaveform
+              fileId={file.id}
+              sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
+              active={isSelected}
+              sizeBytes={file.fileSize}
+              barColor={tone.ink}
+              height={26}
+              barRadius={1}
+            />
+          </span>
+        </button>
+      </div>
+      <div
+        role="gridcell"
+        className="v8t-name"
+        tabIndex={isActive ? 0 : -1}
+        data-row-target="select"
+        onFocus={() => onRowFocus(virtualIndex)}
       >
-        <span className="v8t-art-wave">
-          <RowWaveform
-            fileId={file.id}
-            sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
-            active={isSelected}
-            sizeBytes={file.fileSize}
-            barColor={tone.ink}
-            height={26}
-            barRadius={1}
-          />
-        </span>
-      </button>
-      <span className="v8t-name">
         <span className="v8t-title" title={file.filename}>
           {highlightMatch(file.filename, searchQuery)}
         </span>
@@ -220,9 +239,9 @@ export const V3FileRow = memo(function V3FileRow({
             </span>
           </span>
         ) : null}
-      </span>
+      </div>
       {compact ? null : (
-        <span className="v8t-tags hidden md:flex">
+        <div role="gridcell" className="v8t-tags hidden md:flex">
           {file.tags.length === 0 ? (
             <span className="v8t-untagged">untagged</span>
           ) : (
@@ -245,33 +264,37 @@ export const V3FileRow = memo(function V3FileRow({
               ) : null}
             </>
           )}
-        </span>
+        </div>
       )}
-      <span className="v8t-format-cell">
+      <div role="gridcell" className="v8t-format-cell">
         {file.format ? <span className="v8t-format">{file.format}</span> : null}
-      </span>
-      <span className="v8t-duration">{formatLength(file.duration)}</span>
+      </div>
+      <div role="gridcell" className="v8t-duration">
+        {formatLength(file.duration)}
+      </div>
       {desktop ? (
-        <div
-          role="button"
-          tabIndex={0}
-          draggable
-          className="v8t-grip"
-          data-dragging={isDragging ? "true" : undefined}
-          onClick={(event) => event.stopPropagation()}
-          onMouseDown={(event) => {
-            event.stopPropagation();
-            if (event.button === 0 && !isMultiSelected) {
-              onSelect(file, virtualIndex);
-            }
-          }}
-          onDragStart={(event) => handleNativeDragStart(event, file, virtualIndex)}
-          onDragEnd={handleDragEnd}
-          aria-label={`Drag ${file.filename} into another app`}
-          title="Drag into another app"
-          style={showDesktopActions || isDragging ? { opacity: 1 } : undefined}
-        >
-          <GripVertical aria-hidden />
+        <div role="gridcell" className="v8t-grip-cell">
+          <div
+            role="button"
+            tabIndex={isActive ? 0 : -1}
+            draggable
+            className="v8t-grip"
+            data-dragging={isDragging ? "true" : undefined}
+            onClick={(event) => event.stopPropagation()}
+            onMouseDown={(event) => {
+              event.stopPropagation();
+              if (event.button === 0 && !isMultiSelected) {
+                onSelect(file, virtualIndex);
+              }
+            }}
+            onDragStart={(event) => handleNativeDragStart(event, file, virtualIndex)}
+            onDragEnd={handleDragEnd}
+            aria-label={`Drag ${file.filename} into another app`}
+            title="Drag into another app"
+            style={showDesktopActions || isDragging ? { opacity: 1 } : undefined}
+          >
+            <GripVertical aria-hidden />
+          </div>
         </div>
       ) : null}
     </div>

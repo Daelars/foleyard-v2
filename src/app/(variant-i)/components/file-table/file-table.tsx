@@ -16,6 +16,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -135,6 +136,10 @@ export const V3FileTable = memo(function V3FileTable({
   const showHeader =
     items.length > 0 || Boolean(browse?.on || currentDirectory || currentCollectionName);
   const scrollMargin = showHeader ? HEAD_HEIGHT : 0;
+  // The empty state is not a row, so the grid role only applies once the
+  // table has something to lay out.
+  const isGrid = items.length > 0;
+  const headCellRole = isGrid ? "columnheader" : undefined;
 
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -169,42 +174,111 @@ export const V3FileTable = memo(function V3FileTable({
     onNavigate(null);
   };
 
-  const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const row = (event.target as HTMLElement).closest<HTMLElement>(
-      "[data-file-id]",
-    );
+  // Roving tabindex over the grid: one row owns the two tab stops (its select
+  // cell and its play button), every other row/cell is -1 and reachable with
+  // the arrow keys. Focus moving into a row moves the roving position there.
+  const [activeRow, setActiveRow] = useState(0);
+  const handleRowFocus = useCallback((index: number) => {
+    setActiveRow(index);
+  }, []);
+  const activeIndex = items.length === 0 ? -1 : Math.min(activeRow, items.length - 1);
 
-    if (!row?.dataset.fileId || files.length === 0) {
-      return;
-    }
+  // The head occupies row 1 when it is shown; data rows follow it.
+  const rowOffset = showHeader ? 2 : 1;
 
-    const index = files.findIndex((file) => file.id === row.dataset.fileId);
-
-    if (index === -1) {
-      return;
-    }
-
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelect(files[index], index);
-      return;
-    }
-
-    if (event.key !== "j" && event.key !== "k") {
-      return;
-    }
-
-    event.preventDefault();
-    const nextIndex = (index + (event.key === "j" ? 1 : -1) + files.length) % files.length;
-    const neighbor = files[nextIndex];
-    virtualizer.scrollToIndex(directories.length + nextIndex, { align: "auto" });
-    onSelect(neighbor, nextIndex);
-    requestAnimationFrame(() => {
-      const neighborRow = parentRef.current?.querySelector<HTMLElement>(
-        `[data-file-id="${neighbor.id}"]`,
+  const focusRowControl = useCallback(
+    (index: number, target: "select" | "play") => {
+      const row = parentRef.current?.querySelector<HTMLElement>(
+        `[data-row-index="${index}"]`,
       );
-      neighborRow?.focus();
-    });
+      if (!row) return;
+
+      // A folder row has no play cell; the row's select cell is the fallback.
+      const control =
+        row.querySelector<HTMLElement>(`[data-row-target="${target}"]`) ??
+        row.querySelector<HTMLElement>('[data-row-target="select"]');
+      control?.focus();
+    },
+    [],
+  );
+
+  const moveActiveRow = useCallback(
+    (next: number, column: "select" | "play") => {
+      if (items.length === 0) return;
+
+      const bounded = (next + items.length) % items.length;
+      const item = items[bounded];
+      virtualizer.scrollToIndex(bounded, { align: "auto" });
+      setActiveRow(bounded);
+
+      if (item.type === "file") {
+        onSelect(item.data, bounded - directories.length);
+      }
+
+      requestAnimationFrame(() => focusRowControl(bounded, column));
+    },
+    [directories.length, focusRowControl, items, onSelect, virtualizer],
+  );
+
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>("[data-row-index]");
+    const index = Number(row?.dataset.rowIndex);
+
+    if (!row || !Number.isInteger(index) || items.length === 0) {
+      return;
+    }
+
+    const column = target.closest('[data-row-target="play"]') ? "play" : "select";
+    const item = items[index];
+
+    switch (event.key) {
+      case "ArrowDown":
+      case "j":
+        event.preventDefault();
+        moveActiveRow(index + 1, column);
+        return;
+      case "ArrowUp":
+      case "k":
+        event.preventDefault();
+        moveActiveRow(index - 1, column);
+        return;
+      case "Home":
+        event.preventDefault();
+        moveActiveRow(0, column);
+        return;
+      case "End":
+        event.preventDefault();
+        moveActiveRow(items.length - 1, column);
+        return;
+      case "ArrowRight":
+        if (column === "select") {
+          event.preventDefault();
+          focusRowControl(index, "play");
+        }
+        return;
+      case "ArrowLeft":
+        if (column === "play") {
+          event.preventDefault();
+          focusRowControl(index, "select");
+        }
+        return;
+      case "Enter":
+      case " ": {
+        // A focused button activates itself; only the row cell selects here.
+        if (target.closest("button")) return;
+
+        event.preventDefault();
+        if (item?.type === "file") {
+          onSelect(item.data, index - directories.length);
+        } else if (item?.type === "directory") {
+          onNavigate(item.data);
+        }
+        return;
+      }
+      default:
+        return;
+    }
   };
 
   const filesRef = useRef(files);
@@ -222,6 +296,8 @@ export const V3FileTable = memo(function V3FileTable({
     prevSelectedFileIdRef.current = selectedFileId;
     if (target !== null) {
       virtualizer.scrollToIndex(target, { align: "auto" });
+      // Selection opened elsewhere lands the roving tab position on the row.
+      setActiveRow(target);
     }
   }, [directories.length, selectedFileId, virtualizer]);
 
@@ -261,6 +337,13 @@ export const V3FileTable = memo(function V3FileTable({
       <div
         ref={parentRef}
         className="v8t-scroll foleyard-library-scroll"
+        role={isGrid ? "grid" : undefined}
+        aria-label={isGrid ? (header?.title ?? "Library files") : undefined}
+        aria-multiselectable={isGrid ? true : undefined}
+        aria-rowcount={isGrid ? items.length + (showHeader ? 1 : 0) : undefined}
+        aria-colcount={
+          isGrid ? (compact ? 4 : 5) + (desktopActions.desktop ? 1 : 0) : undefined
+        }
         onKeyDown={handleRowKeyDown}
         onScroll={() => {
           const viewport = parentRef.current;
@@ -274,8 +357,12 @@ export const V3FileTable = memo(function V3FileTable({
         }}
       >
         {showHeader ? (
-          <div className={cn("v8t-head", gridClass)}>
-            <span>
+          <div
+            className={cn("v8t-head", gridClass)}
+            role={isGrid ? "row" : undefined}
+            aria-rowindex={isGrid ? 1 : undefined}
+          >
+            <span role={headCellRole} aria-label="Audition">
               <span className="sr-only">Audition</span>
             </span>
             <SortHead
@@ -283,17 +370,25 @@ export const V3FileTable = memo(function V3FileTable({
               active={sortKey === "filename"}
               direction={sortDir}
               onClick={() => onFlipSort("filename")}
+              withSemantics={isGrid}
             />
-            {compact ? null : <span className="hidden md:block">Tags</span>}
-            <span>Format</span>
+            {compact ? null : (
+              <span role={headCellRole} aria-label="Tags" className="hidden md:block">
+                Tags
+              </span>
+            )}
+            <span role={headCellRole} aria-label="Format">
+              Format
+            </span>
             <SortHead
               label="Length"
               active={sortKey === "duration"}
               direction={sortDir}
               onClick={() => onFlipSort("duration")}
               end
+              withSemantics={isGrid}
             />
-            {desktopActions.desktop ? <span /> : null}
+            {desktopActions.desktop ? <span role={headCellRole} /> : null}
           </div>
         ) : null}
 
@@ -302,11 +397,13 @@ export const V3FileTable = memo(function V3FileTable({
         ) : (
           <div
             className="v8t-body"
+            role={isGrid ? "rowgroup" : undefined}
             style={{ height: `${Math.max(0, virtualizer.getTotalSize() - scrollMargin)}px` }}
           >
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const item = items[virtualRow.index];
               const start = virtualRow.start - scrollMargin;
+              const ariaRowIndex = virtualRow.index + rowOffset;
 
               if (item.type === "directory") {
                 return (
@@ -318,6 +415,10 @@ export const V3FileTable = memo(function V3FileTable({
                     desktop={desktopActions.desktop}
                     compact={compact}
                     onContextMenu={handleDirectoryContextMenu}
+                    virtualIndex={virtualRow.index}
+                    isActive={activeIndex === virtualRow.index}
+                    onRowFocus={handleRowFocus}
+                    ariaRowIndex={ariaRowIndex}
                   />
                 );
               }
@@ -345,6 +446,9 @@ export const V3FileTable = memo(function V3FileTable({
                   start={start}
                   virtualIndex={virtualRow.index}
                   onContextMenu={handleFileContextMenu}
+                  isActive={activeIndex === virtualRow.index}
+                  onRowFocus={handleRowFocus}
+                  ariaRowIndex={ariaRowIndex}
                 />
               );
             })}
@@ -409,25 +513,43 @@ function SortHead({
   direction,
   onClick,
   end = false,
+  withSemantics = true,
 }: {
   label: string;
   active: boolean;
   direction: 1 | -1;
   onClick: () => void;
   end?: boolean;
+  /** False when the head is shown outside a grid (empty scope). */
+  withSemantics?: boolean;
 }) {
   const Arrow = direction === 1 ? ArrowUp : ArrowDown;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-on={active ? "true" : undefined}
-      aria-label={`Sort by ${label.toLowerCase()}`}
-      className={cn("v8t-sort", end && "v8t-sort-end")}
+    <div
+      role={withSemantics ? "columnheader" : undefined}
+      aria-label={withSemantics ? label : undefined}
+      aria-sort={
+        withSemantics
+          ? active
+            ? direction === 1
+              ? "ascending"
+              : "descending"
+            : "none"
+          : undefined
+      }
+      className={cn("v8t-headsort", end && "v8t-headsort-end")}
     >
-      {label}
-      {active ? <Arrow aria-hidden /> : null}
-    </button>
+      <button
+        type="button"
+        onClick={onClick}
+        data-on={active ? "true" : undefined}
+        aria-label={`Sort by ${label.toLowerCase()}`}
+        className={cn("v8t-sort", end && "v8t-sort-end")}
+      >
+        {label}
+        {active ? <Arrow aria-hidden /> : null}
+      </button>
+    </div>
   );
 }
 

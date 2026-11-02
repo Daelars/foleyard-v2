@@ -80,8 +80,8 @@ describe("V3LibraryHeader", () => {
   it("switches row density", () => {
     const onDensity = vi.fn();
     renderHeader({ density: "comfortable", onDensity });
-    const dense = screen.getByRole("button", { name: "44" });
-    const comfortable = screen.getByRole("button", { name: "60" });
+    const dense = screen.getByRole("button", { name: "Dense rows" });
+    const comfortable = screen.getByRole("button", { name: "Comfortable rows" });
     expect(dense.getAttribute("aria-pressed")).toBe("false");
     expect(comfortable.getAttribute("aria-pressed")).toBe("true");
 
@@ -89,5 +89,13 @@ describe("V3LibraryHeader", () => {
     expect(onDensity).toHaveBeenCalledWith("dense");
     fireEvent.click(comfortable);
     expect(onDensity).toHaveBeenCalledWith("comfortable");
+  });
+
+  it("labels the density segments for screen readers, not by their height", () => {
+    renderHeader();
+    expect(screen.queryByRole("button", { name: "44" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "60" })).toBeNull();
+    const dense = screen.getByRole("button", { name: "Dense rows" });
+    expect(dense.getAttribute("title")).toContain("44px");
   });
 });

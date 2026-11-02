@@ -20,7 +20,6 @@ export type BuiltinCommandContext = {
   shelfEnabled: boolean;
   autoTagEnabled: boolean;
 };
-
 export type BuiltinCommandDescriptor = {
   id: string;
   section: PaletteSection;
@@ -46,7 +45,8 @@ export type BuiltinCommandAction =
   | "stepPrev"
   | "toggleAutoplay"
   | "toggleFavoriteCurrent"
-  | "addCurrentToShelf";
+  | "addCurrentToShelf"
+  | "analyzeCurrentFile";
 
 export type BuiltinCommandHandlers = Record<BuiltinCommandAction, () => void>;
 
@@ -133,6 +133,14 @@ export const BUILTIN_COMMANDS: readonly BuiltinCommandDescriptor[] = [
     keywords: () => ["Shelf"],
     available: (context) => context.hasCurrentFile && context.shelfEnabled,
   },
+  {
+    id: "file:analyze",
+    section: "file",
+    hint: "file",
+    title: () => "Analyze current levels",
+    keywords: () => ["Analyze", "LUFS", "Loudness", "Peak", "True peak"],
+    available: (context) => context.hasCurrentFile,
+  },
 ];
 
 /**
@@ -163,6 +171,7 @@ export const BUILTIN_COMMAND_ACTIONS: Record<string, BuiltinCommandAction> = {
   "transport:autoplay": "toggleAutoplay",
   "file:toggle-favorite": "toggleFavoriteCurrent",
   "file:add-to-shelf": "addCurrentToShelf",
+  "file:analyze": "analyzeCurrentFile",
 };
 
 export function isBuiltinCommandId(id: string): boolean {

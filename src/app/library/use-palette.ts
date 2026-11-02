@@ -74,6 +74,7 @@ export interface PaletteInput {
   toggleAutoplay: () => void;
   toggleFavoriteCurrent: () => void;
   addCurrentToShelf: () => void;
+  analyzeCurrentFile: () => void;
   /** v2 palette entries (R6): resolved by the v2 bridge, dispatched via runV2Command. */
   v2ToolCommands?: PaletteToolCommand[];
   runV2Command?: (extensionId: string, commandId: string) => void;

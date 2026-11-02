@@ -46,6 +46,7 @@ There is no public command SDK and no external command source.
 | `transport:autoplay` | transport | — | — |
 | `file:toggle-favorite` | file | current file | `f` (`toggle-favorite`) |
 | `file:add-to-shelf` | file | current file + shelf enabled | — |
+| `file:analyze` | file | current file | — |
 
 Shortcut bindings also cover `focus-search` (`/`), `move-next` (`j`) and
 `move-prev` (`k`), which have no palette entry. Defaults live in

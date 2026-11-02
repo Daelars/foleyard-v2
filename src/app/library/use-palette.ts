@@ -168,6 +168,13 @@ export function usePalette(input: PaletteInput) {
         autoTagEnabled: input.autoTagEnabled,
         v2ToolCommands: input.v2ToolCommands ?? [],
         sounds: paletteSounds,
+        shortcuts: {
+          "transport:toggle-play": shortcutBindings["toggle-playback"],
+          "transport:next": shortcutBindings["move-next"],
+          "transport:prev": shortcutBindings["move-prev"],
+          "file:toggle-favorite": shortcutBindings["toggle-favorite"],
+          "view:settings": shortcutBindings["open-settings"],
+        },
       }),
     [
       paletteQuery,
@@ -179,6 +186,7 @@ export function usePalette(input: PaletteInput) {
       input.autoTagEnabled,
       input.v2ToolCommands,
       paletteSounds,
+      shortcutBindings,
     ],
   );
 

@@ -3,13 +3,19 @@ import {
   KNOWN_V2_CONTRIBUTION_TYPES,
   KNOWN_V2_PERMISSIONS,
   KNOWN_V2_SETTING_TYPES,
+  KNOWN_V2_SHELF_VERB_ICONS,
   checkV2SchemaShape,
   isKnownV2Permission,
   type ExtensionV2Command,
   type ExtensionV2Contribution,
   type ExtensionV2Definition,
   type ExtensionV2Setting,
+  type ExtensionV2ShelfVerb,
 } from "./definition";
+import {
+  V2_SHELF_MAX_EMPTY_TEXT_LENGTH,
+  V2_SHELF_MAX_VISIBLE_ROWS,
+} from "./shelf-contract";
 import {
   ExtensionV2RegistrationError,
   type ExtensionV2Diagnostic,
@@ -277,6 +283,129 @@ function validateSetting(
   }
 }
 
+function validateShelfVerb(
+  collector: Collector,
+  extensionId: string,
+  contributionId: string,
+  verb: ExtensionV2ShelfVerb,
+  commandIds: Set<string>,
+  where: string,
+  seenCommandIds: Set<string>,
+): void {
+  if (typeof verb?.commandId !== "string" || !commandIds.has(verb.commandId)) {
+    collector.add(
+      "unresolved-command-ref",
+      `Contribution "${contributionId}" ${where} references unknown command ${JSON.stringify(verb?.commandId)}; declare that command in the same definition.`,
+      extensionId,
+      contributionId,
+    );
+  } else if (seenCommandIds.has(verb.commandId)) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" ${where} lists command ${JSON.stringify(verb.commandId)} more than once; each verb appears once.`,
+      extensionId,
+      contributionId,
+    );
+  } else {
+    seenCommandIds.add(verb.commandId);
+  }
+  checkRequiredString(
+    collector,
+    extensionId,
+    `${where}.label`,
+    verb?.label,
+    contributionId,
+  );
+  if (
+    verb?.icon !== undefined &&
+    !(KNOWN_V2_SHELF_VERB_ICONS as readonly string[]).includes(verb.icon)
+  ) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" ${where} uses unsupported icon ${JSON.stringify(verb.icon)}; use one of: ${KNOWN_V2_SHELF_VERB_ICONS.join(", ")}.`,
+      extensionId,
+      contributionId,
+    );
+  }
+  if (verb?.destructive !== undefined && typeof verb.destructive !== "boolean") {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" ${where} destructive must be a boolean when present.`,
+      extensionId,
+      contributionId,
+    );
+  }
+}
+
+function validateShelfOptions(
+  collector: Collector,
+  extensionId: string,
+  contribution: ExtensionV2Contribution,
+  commandIds: Set<string>,
+): void {
+  const contributionId = contribution.id;
+  const shelf = contribution.shelf;
+  if (shelf === undefined) return;
+  if (typeof shelf !== "object" || shelf === null || Array.isArray(shelf)) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" shelf options must be an object.`,
+      extensionId,
+      contributionId,
+    );
+    return;
+  }
+  const seenVerbIds = new Set<string>();
+  for (const [index, verb] of (shelf.verbs ?? []).entries()) {
+    validateShelfVerb(
+      collector,
+      extensionId,
+      contributionId,
+      verb,
+      commandIds,
+      `shelf.verbs[${index}]`,
+      seenVerbIds,
+    );
+  }
+  if (shelf.tail !== undefined) {
+    validateShelfVerb(
+      collector,
+      extensionId,
+      contributionId,
+      shelf.tail,
+      commandIds,
+      "shelf.tail",
+      seenVerbIds,
+    );
+  }
+  if (
+    shelf.visibleRows !== undefined &&
+    (!Number.isInteger(shelf.visibleRows) ||
+      shelf.visibleRows < 1 ||
+      shelf.visibleRows > V2_SHELF_MAX_VISIBLE_ROWS)
+  ) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" shelf.visibleRows must be an integer from 1 to ${V2_SHELF_MAX_VISIBLE_ROWS}.`,
+      extensionId,
+      contributionId,
+    );
+  }
+  if (
+    shelf.emptyText !== undefined &&
+    (typeof shelf.emptyText !== "string" ||
+      !shelf.emptyText.trim() ||
+      shelf.emptyText.length > V2_SHELF_MAX_EMPTY_TEXT_LENGTH)
+  ) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${contributionId}" shelf.emptyText must be a non-empty string of at most ${V2_SHELF_MAX_EMPTY_TEXT_LENGTH} characters.`,
+      extensionId,
+      contributionId,
+    );
+  }
+}
+
 function validateContribution(
   collector: Collector,
   extensionId: string,
@@ -334,6 +463,16 @@ function validateContribution(
     collector.add(
       "unresolved-command-ref",
       `Contribution "${id}" references unknown command ${JSON.stringify(contribution.commandId)}; declare that command in the same definition.`,
+      extensionId,
+      id,
+    );
+  }
+  if (contribution.type === "shelf") {
+    validateShelfOptions(collector, extensionId, contribution, commandIds);
+  } else if (contribution.shelf !== undefined) {
+    collector.add(
+      "malformed-contribution",
+      `Contribution "${id}" declares shelf options but its type is ${JSON.stringify(contribution.type)}; shelf options only apply to type "shelf".`,
       extensionId,
       id,
     );

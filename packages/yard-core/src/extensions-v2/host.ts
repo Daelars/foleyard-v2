@@ -29,6 +29,7 @@ import {
   type V2JobReporter,
   type V2OperationServices,
 } from "./operations";
+import { checkV2ShelfProducedValue } from "./shelf-contract";
 import {
   V2PlanManager,
   type V2AppliedPlan,
@@ -560,6 +561,19 @@ export class ExtensionV2Host {
         );
       }
     }
+    const shelfInvalid = checkV2ShelfProducedValue(
+      checked.definition,
+      command.id,
+      produced.value,
+    );
+    if (shelfInvalid) {
+      return fail(
+        "result-invalid",
+        `Command "${command.title}" produced an invalid shelf page: ${shelfInvalid}`,
+        request,
+        invocationId,
+      );
+    }
     return { ok: true, outcome: { kind: "immediate", invocationId, value: produced.value } };
   }
 
@@ -646,6 +660,20 @@ export class ExtensionV2Host {
               };
               return completion;
             }
+          }
+          const shelfInvalid = checkV2ShelfProducedValue(
+            checked.definition,
+            command.id,
+            produced.value,
+          );
+          if (shelfInvalid) {
+            const completion: V2JobCompletion = {
+              error: {
+                code: "result-invalid",
+                message: `Command "${command.title}" produced an invalid shelf page: ${shelfInvalid}`,
+              },
+            };
+            return completion;
           }
           return { value: produced.value, outputs: operations.workspace.ownedPaths() };
         },
@@ -885,6 +913,19 @@ export class ExtensionV2Host {
           invocation.invocationId,
         );
       }
+    }
+    const shelfInvalid = checkV2ShelfProducedValue(
+      definition,
+      command.id,
+      produced.value,
+    );
+    if (shelfInvalid) {
+      return fail(
+        "result-invalid",
+        `Command "${command.title}" produced an invalid shelf page: ${shelfInvalid}`,
+        request,
+        invocation.invocationId,
+      );
     }
     return { ok: true, outcome: { kind: "immediate", invocationId: invocation.invocationId, value: produced.value } };
   }

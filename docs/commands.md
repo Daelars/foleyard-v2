@@ -59,7 +59,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 50 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 51 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -82,6 +82,7 @@ approval; settings namespaces exist only where the port declares settings
 | `auto-tag-v2.list-origins` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.latest-arrivals` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.remove-by-origin` | global | — | destructive | yes | yes | `commands` |
+| `auto-tag-v2.repair-promoted-origins` | global | — | destructive | yes | yes | `commands` |
 | `auto-tag-v2.rename-tag` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.merge-tag` | global | — | destructive | yes | yes | `commands` |
 | `drop-rules-v2.preview` | drop | — | | yes | yes | `commands` |

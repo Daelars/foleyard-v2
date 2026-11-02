@@ -79,6 +79,7 @@ Database paths (`src/lib/database-path.ts`):
 
 | Mode | Path |
 | --- | --- |
+| Explicit override (`FOLEYARD_DATABASE_PATH`) | the given path (absolute; no legacy import) |
 | Web/dev | `<cwd>/foleyard.sqlite` |
 | Desktop (`FOLEYARD_DESKTOP=1`) | `%APPDATA%/Foleyard/foleyard.sqlite` |
 | Legacy import (once, copy) | `soundslop.sqlite`, `%APPDATA%/SoundSlop/*` |

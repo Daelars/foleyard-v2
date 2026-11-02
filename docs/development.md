@@ -51,6 +51,10 @@ asserts the staged manifest carries the build id.
 
 Fixture isolation: `src/test/fixtures.ts` builds throwaway libraries and
 databases per test; integration tests live in `src/test/integration/`.
+`vitest.config.ts` points every test file at its own temporary database
+(`FOLEYARD_DATABASE_PATH`, set by `src/test/vitest.setup.ts` under a run
+directory removed by `src/test/vitest.global-setup.ts`), so a run can never
+read or write the checkout's `foleyard.sqlite`.
 `scripts/check-expected-failures.cjs` (CI) counts `it.fails(` in
 `src/test/integration/` and requires the count to equal the ledger below.
 

@@ -49,7 +49,7 @@ const catalog = (() => {
   registry.register(
     definition({
       id: "auto-tag-v2",
-      name: "Auto Tag v2",
+      name: "Auto Tag",
       contributions: [
         { id: "auto-tag-v2.side-status", title: "Model status", order: 1 },
         { id: "auto-tag-v2.side-candidates", title: "Review candidates", order: 2 },
@@ -59,15 +59,15 @@ const catalog = (() => {
   registry.register(
     definition({
       id: "sound-shelf-v2",
-      name: "Sound Shelf v2",
-      contributions: [{ id: "sound-shelf-v2.side-list", title: "Sound Shelf (v2)" }],
+      name: "Sound Shelf",
+      contributions: [{ id: "sound-shelf-v2.side-list", title: "Sound Shelf" }],
     }),
   );
   registry.register(
     definition({
       id: "make-pack-v2",
-      name: "Make Pack v2",
-      contributions: [{ id: "make-pack-v2.side-shelf", title: "Pack Shelf (v2)" }],
+      name: "Make Pack",
+      contributions: [{ id: "make-pack-v2.side-shelf", title: "Pack Shelf" }],
     }),
   );
   return buildEffectiveV2Catalog(registry, () => ["library:read"]);
@@ -92,7 +92,7 @@ const shelfCatalog = (() => {
   const registry = new ExtensionV2Registry();
   registry.register({
     id: "auto-tag-v2",
-    name: "Auto Tag v2",
+    name: "Auto Tag",
     version: "1.0.0",
     apiVersion: 2,
     description: "Auto Tag with a shelf.",
@@ -415,7 +415,7 @@ describe("V3WorkspaceSidebar shelves", () => {
   it("falls back to sidebar items for an extension without a shelf", () => {
     renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "Sound Shelf" }));
-    expect(screen.getByTitle("Sound Shelf (v2)")).toBeTruthy();
+    expect(screen.getByTitle("Sound Shelf")).toBeTruthy();
   });
 });
 
@@ -449,7 +449,7 @@ describe("V3WorkspaceSidebar extensions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sound Shelf" }));
     expect(screen.queryByTitle("Model status")).toBeNull();
-    expect(screen.getByTitle("Sound Shelf (v2)")).toBeTruthy();
+    expect(screen.getByTitle("Sound Shelf")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Auto Tag" }));
     fireEvent.click(screen.getByTitle("Review candidates"));
@@ -463,7 +463,7 @@ describe("V3WorkspaceSidebar extensions", () => {
     fireEvent.click(screen.getByRole("button", { name: "More tools, 1" }));
     expect(screen.getByRole("button", { name: "Make Pack" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Make Pack" }));
-    expect(screen.getByTitle("Pack Shelf (v2)")).toBeTruthy();
+    expect(screen.getByTitle("Pack Shelf")).toBeTruthy();
   });
 
   it("shows a loaded count on the extension row", () => {

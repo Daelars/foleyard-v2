@@ -47,7 +47,7 @@ beforeEach(() => {
           extensions: [
             {
               id: "make-pack-v2",
-              name: "Make Pack v2",
+              name: "Make Pack",
               version: "1.0.0",
               description: "Export packs.",
               enabled: true,
@@ -102,7 +102,7 @@ describe("v2 settings section UI", () => {
   it("renders live entries and routes approve, reset and toggle writes", async () => {
     render(<V3ExtensionsSection />);
 
-    await waitFor(() => expect(screen.getByText("Make Pack v2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Make Pack")).toBeTruthy());
     expect(screen.getByText("files:write")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
@@ -133,8 +133,8 @@ describe("v2 settings section UI", () => {
     );
 
     const toggle =
-      screen.queryByRole("switch", { name: /Make Pack v2/ }) ??
-      screen.getByLabelText(/Toggle Make Pack v2/);
+      screen.queryByRole("switch", { name: /Make Pack/ }) ??
+      screen.getByLabelText(/Toggle Make Pack/);
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
     // Optimistic: the switch moves without waiting for the PATCH round trip.
@@ -160,7 +160,7 @@ describe("v2 settings section UI", () => {
   it("moves a setting switch immediately and writes once", async () => {
     render(<V3ExtensionsSection />);
 
-    await waitFor(() => expect(screen.getByText("Make Pack v2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Make Pack")).toBeTruthy());
     const setting = screen.getByRole("switch", { name: "Copy on drop" });
     expect(setting.getAttribute("aria-checked")).toBe("false");
 
@@ -178,10 +178,10 @@ describe("v2 settings section UI", () => {
     failedWrites.add("PATCH");
     render(<V3ExtensionsSection />);
 
-    await waitFor(() => expect(screen.getByText("Make Pack v2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Make Pack")).toBeTruthy());
     const toggle =
-      screen.queryByRole("switch", { name: /Make Pack v2/ }) ??
-      screen.getByLabelText(/Toggle Make Pack v2/);
+      screen.queryByRole("switch", { name: /Make Pack/ }) ??
+      screen.getByLabelText(/Toggle Make Pack/);
     expect(toggle.getAttribute("aria-checked")).toBe("true");
 
     fireEvent.click(toggle);
@@ -193,7 +193,7 @@ describe("v2 settings section UI", () => {
     failedWrites.add("PUT");
     render(<V3ExtensionsSection />);
 
-    await waitFor(() => expect(screen.getByText("Make Pack v2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Make Pack")).toBeTruthy());
     const setting = screen.getByRole("switch", { name: "Copy on drop" });
     expect(setting.getAttribute("aria-checked")).toBe("false");
 

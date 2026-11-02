@@ -1112,7 +1112,7 @@ export function V3AutoTagBoard({
       <div className={cn(SHELL, "px-5 py-8 text-center")}>
         <p className="text-sm font-semibold text-zinc-100">Auto tag is off</p>
         <p className="mx-auto mt-1 max-w-sm text-[13px] text-zinc-500">
-          Enable Auto Tag v2 in Settings → Extensions to see coverage,
+          Enable Auto Tag in Settings → Extensions to see coverage,
           candidates, and similar sounds here.
         </p>
         {onOpenExtensionControls && (

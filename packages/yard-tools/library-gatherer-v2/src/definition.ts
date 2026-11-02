@@ -100,7 +100,7 @@ export function createLibraryGathererV2Definition(): ExtensionV2Definition {
   const input = gatherInputSchema();
   return {
     id: LIBRARY_GATHERER_V2_ID,
-    name: "Library Gatherer v2",
+    name: "Library Gatherer",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -195,7 +195,7 @@ export function createLibraryGathererV2Definition(): ExtensionV2Definition {
         id: "library-gatherer-v2.settings-gather",
         type: "settings",
         commandId: LIBRARY_GATHERER_V2_GATHER,
-        title: "Library Gatherer v2",
+        title: "Library Gatherer",
       },
       {
         id: "library-gatherer-v2.shelf-sources",

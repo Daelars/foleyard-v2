@@ -11,7 +11,7 @@ import type { V2ExtensionSettingsEntry } from "@/components/extensions-v2/settin
 
 const entry: V2ExtensionSettingsEntry = {
   id: "make-pack-v2",
-  name: "Make Pack v2",
+  name: "Make Pack",
   version: "1.0.0",
   description: "Turn sounds into a clean folder or zip.",
   enabled: true,

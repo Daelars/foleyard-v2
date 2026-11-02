@@ -17,23 +17,13 @@ import { resolveV2ShelvesForUi } from "@/lib/extensions-v2/shelves";
 
 export type SidebarExtension = {
   id: string;
-  /** Catalog name with the transitional "v2" suffix the catalog still carries removed. */
+  /** Catalog name shown in the column. */
   name: string;
   /** Available `sidebar` contributions for this extension, in resolution order. */
   contributions: V2ResolvedContribution[];
   /** The extension's first available shelf, or null when it contributes none. */
   shelf: V2ResolvedShelf | null;
 };
-
-/** "Sound Shelf v2" → "Sound Shelf"; every other name is untouched. */
-export function displayExtensionName(name: string): string {
-  return name.replace(/\s+v2$/i, "").trim();
-}
-
-/** "Pack Shelf (v2)" → "Pack Shelf"; every other title is untouched. */
-export function displayContributionTitle(title: string): string {
-  return title.replace(/\s+\(v2\)$/i, "").trim();
-}
 
 /**
  * Group the available `sidebar` contributions per extension, keeping the
@@ -60,7 +50,7 @@ export function resolveSidebarExtensions(
     }
     byExtension.set(item.extensionId, {
       id: item.extensionId,
-      name: displayExtensionName(item.extensionName),
+      name: item.extensionName,
       contributions: [item],
       shelf: shelves.get(item.extensionId) ?? null,
     });

@@ -90,7 +90,7 @@ export function createSoundShelfV2Definition(): ExtensionV2Definition {
   const list = listResultSchema();
   return {
     id: SOUND_SHELF_V2_ID,
-    name: "Sound Shelf v2",
+    name: "Sound Shelf",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -172,25 +172,25 @@ export function createSoundShelfV2Definition(): ExtensionV2Definition {
         id: "sound-shelf-v2.row-add",
         type: "file-context-menu",
         commandId: SOUND_SHELF_V2_ADD,
-        title: "Add to Shelf (v2)",
+        title: "Add to Shelf",
       },
       {
         id: "sound-shelf-v2.row-remove",
         type: "file-context-menu",
         commandId: SOUND_SHELF_V2_REMOVE,
-        title: "Remove from Shelf (v2)",
+        title: "Remove from Shelf",
       },
       {
         id: "sound-shelf-v2.bulk-add",
         type: "selection-actions",
         commandId: SOUND_SHELF_V2_ADD,
-        title: "Add to Shelf (v2)",
+        title: "Add to Shelf",
       },
       {
         id: "sound-shelf-v2.side-list",
         type: "sidebar",
         commandId: SOUND_SHELF_V2_LIST,
-        title: "Sound Shelf (v2)",
+        title: "Sound Shelf",
       },
       {
         id: "sound-shelf-v2.shelf",

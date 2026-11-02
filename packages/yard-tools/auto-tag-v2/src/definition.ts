@@ -205,7 +205,7 @@ function recordCoverageResultSchema(): ExtensionV2ValueSchema {
 export function createAutoTagV2Definition(): ExtensionV2Definition {
   return {
     id: AUTO_TAG_V2_ID,
-    name: "Auto Tag v2",
+    name: "Auto Tag",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:

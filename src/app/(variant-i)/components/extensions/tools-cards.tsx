@@ -173,7 +173,7 @@ function ExtensionDetailsBody({
     <div className="v8f">
       <header className="v8f-head">
         <h2 id={DETAILS_TITLE_ID}>{entry.name}</h2>
-        <span className="v8f-head-meta">v{entry.version} · v2</span>
+        <span className="v8f-head-meta">v{entry.version}</span>
       </header>
       <div className="vi-scroll v8f-body">
         <p className="v8f-note">{entry.description}</p>

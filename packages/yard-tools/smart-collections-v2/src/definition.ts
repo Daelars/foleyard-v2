@@ -84,7 +84,7 @@ export function deleteCollectionResultSchema(): ExtensionV2ValueSchema {
 export function createSmartCollectionsV2Definition(): ExtensionV2Definition {
   return {
     id: SMART_COLLECTIONS_V2_ID,
-    name: "Smart Collections v2",
+    name: "Smart Collections",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -132,13 +132,13 @@ export function createSmartCollectionsV2Definition(): ExtensionV2Definition {
         id: "smart-collections-v2.side-save",
         type: "sidebar",
         commandId: SMART_COLLECTIONS_V2_SAVE_SEARCH,
-        title: "Save Search (v2)",
+        title: "Save Search",
       },
       {
         id: "smart-collections-v2.settings-save",
         type: "settings",
         commandId: SMART_COLLECTIONS_V2_SAVE_SEARCH,
-        title: "Smart Collections v2",
+        title: "Smart Collections",
       },
       {
         id: "smart-collections-v2.shelf-collections",

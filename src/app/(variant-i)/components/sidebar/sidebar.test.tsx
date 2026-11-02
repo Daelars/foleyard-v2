@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildEffectiveV2Catalog,
   ExtensionV2Registry,
   type ExtensionV2Definition,
+  type V2ShelfPage,
 } from "@yard-core";
 
 import { resolveSidebarExtensions } from "./model";
@@ -78,6 +79,80 @@ const allEnabled = {
 };
 
 const extensions = resolveSidebarExtensions(catalog, allEnabled);
+
+// A catalog whose Auto Tag row carries a shelf, so opening it mounts rows
+// instead of the `sidebar` items. The list command is served by the fetch
+// stub below; verbs run through the same execute route.
+const SHELF_LIST = "auto-tag-v2.list-shelf";
+const SHELF_ACCEPT = "auto-tag-v2.promote";
+const SHELF_REJECT = "auto-tag-v2.dismiss";
+const SHELF_CLEAR = "auto-tag-v2.clear-shelf";
+
+const shelfCatalog = (() => {
+  const registry = new ExtensionV2Registry();
+  registry.register({
+    id: "auto-tag-v2",
+    name: "Auto Tag v2",
+    version: "1.0.0",
+    apiVersion: 2,
+    description: "Auto Tag with a shelf.",
+    permissions: ["library:read"],
+    commands: [
+      { id: SHELF_LIST, title: "List", description: "List.", scope: "global" },
+      { id: SHELF_ACCEPT, title: "Accept", description: "Accept.", scope: "global" },
+      { id: SHELF_REJECT, title: "Reject", description: "Reject.", scope: "global" },
+      {
+        id: SHELF_CLEAR,
+        title: "Clear",
+        description: "Clear.",
+        scope: "global",
+        destructive: true,
+      },
+    ],
+    contributions: [
+      {
+        id: "auto-tag-v2.side-candidates",
+        type: "sidebar",
+        commandId: SHELF_ACCEPT,
+        title: "Review candidates",
+      },
+      {
+        id: "auto-tag-v2.shelf-candidates",
+        type: "shelf",
+        commandId: SHELF_LIST,
+        title: "Candidates",
+        shelf: {
+          visibleRows: 3,
+          verbs: [
+            { commandId: SHELF_ACCEPT, label: "Accept", icon: "check" },
+            { commandId: SHELF_REJECT, label: "Reject", icon: "close", destructive: true },
+          ],
+          tail: { commandId: SHELF_CLEAR, label: "Clear shelf", destructive: true },
+        },
+      },
+    ],
+  });
+  return buildEffectiveV2Catalog(registry, () => ["library:read"]);
+})();
+
+const shelfExtensions = resolveSidebarExtensions(shelfCatalog, allEnabled);
+
+function stubShelfApi(page: V2ShelfPage) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/api/extensions-v2/execute")) {
+        return {
+          ok: true,
+          json: async () => ({ ok: true, outcome: { kind: "immediate", value: page } }),
+        };
+      }
+      return { ok: true, json: async () => ({ ok: true, jobs: [], nextCursor: null }) };
+    }),
+  );
+  return vi.mocked(fetch);
+}
 
 function baseProps(): SidebarProps {
   return {
@@ -178,6 +253,92 @@ describe("V3WorkspaceSidebar places", () => {
     all.focus();
     fireEvent.keyDown(all, { key: "ArrowDown" });
     expect(document.activeElement).toBe(favorites);
+  });
+});
+
+describe("V3WorkspaceSidebar shelves", () => {
+  const page: V2ShelfPage = {
+    total: 5,
+    items: Array.from({ length: 5 }, (_, index) => ({
+      id: `row-${index}`,
+      label: index === 0 ? "field-may" : `candidate-${index}`,
+      status: { tone: index === 0 ? ("warn" as const) : ("muted" as const), label: index === 0 ? "Duplicate" : "Suggested 2" },
+      lines: [{ id: "from", label: "From", value: "filename token" }],
+      verbs: [
+        { commandId: SHELF_ACCEPT, input: { word: `row-${index}` } },
+        { commandId: SHELF_REJECT, input: { word: `row-${index}` } },
+      ],
+    })),
+  };
+
+  it("mounts the resolved shelf under the open extension", async () => {
+    const fetchMock = stubShelfApi(page);
+    renderSidebar({ extensions: shelfExtensions });
+
+    expect(screen.queryByText("field-may")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Auto Tag" }));
+
+    expect(await screen.findByText("field-may")).toBeTruthy();
+    expect(screen.getByText("Duplicate")).toBeTruthy();
+    expect(screen.getAllByText("Suggested 2")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Show 2 more" })).toBeTruthy();
+    // The `sidebar` items only stand in when no shelf exists.
+    expect(screen.queryByTitle("Review candidates")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/extensions-v2/execute",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("expands a row into its detail lines", async () => {
+    stubShelfApi(page);
+    renderSidebar({ extensions: shelfExtensions });
+    fireEvent.click(screen.getByRole("button", { name: "Auto Tag" }));
+
+    fireEvent.click(await screen.findByText("field-may"));
+    expect(screen.getByText("From")).toBeTruthy();
+    expect(screen.getByText("filename token")).toBeTruthy();
+    expect(screen.queryByText("Duplicate")).toBeNull();
+  });
+
+  it("confirms a destructive verb inline before running it", async () => {
+    const fetchMock = stubShelfApi(page);
+    renderSidebar({ extensions: shelfExtensions });
+    fireEvent.click(screen.getByRole("button", { name: "Auto Tag" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Reject field-may" }));
+    expect(screen.getByRole("group", { name: "Reject" })).toBeTruthy();
+    expect(
+      fetchMock.mock.calls.some(([, init]) =>
+        String((init as RequestInit | undefined)?.body ?? "").includes(SHELF_REJECT),
+      ),
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reject" }));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([, init]) =>
+          String((init as RequestInit | undefined)?.body ?? "").includes(SHELF_REJECT),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("renders the shelf tail once every row is visible and confirms it", async () => {
+    stubShelfApi({ total: 2, items: page.items.slice(0, 2) });
+    renderSidebar({ extensions: shelfExtensions });
+    fireEvent.click(screen.getByRole("button", { name: "Auto Tag" }));
+
+    const tail = await screen.findByRole("button", { name: "Clear shelf" });
+    fireEvent.click(tail);
+    expect(screen.getByRole("group", { name: "Clear shelf" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirm clear shelf" })).toBeTruthy();
+  });
+
+  it("falls back to sidebar items for an extension without a shelf", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "Sound Shelf" }));
+    expect(screen.getByTitle("Sound Shelf (v2)")).toBeTruthy();
   });
 });
 

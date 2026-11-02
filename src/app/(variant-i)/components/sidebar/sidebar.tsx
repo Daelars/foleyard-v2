@@ -13,9 +13,11 @@
 //   - Extensions is built over today's `sidebar` contributions: one 36px
 //     accordion row per extension that is enabled and approved, one open at a
 //     time. The badge is the whole status — a pip while a v2 job runs, plus a
-//     count where one is already loaded cheaply. Expanded rows show the
-//     contributions the catalog already provides; shelf contents are a later
-//     piece.
+//     count where one is already loaded cheaply.
+//   - Opening an extension mounts its resolved `shelf` in place through the
+//     shared ExtensionShelf view: status word, detail lines, hover verbs and
+//     the shelf tail. Extensions without a shelf keep their `sidebar` items,
+//     so anything that contributes only those still opens to something.
 //   - Pinned tools get their own row (per-device list in localStorage); the
 //     rest sit in a collapsed More tools group.
 //   - The section head's manage button opens Settings → Extensions. There is
@@ -45,7 +47,9 @@ import {
 import type { LibraryView } from "@/app/library/file-query";
 import type { CollectionRecord } from "@/app/library/types";
 import { useV2RunningExtensions } from "@/app/library/use-v2-running-jobs";
-import type { V2ResolvedContribution } from "@yard-core";
+import { ExtensionShelfView } from "@/components/extensions-v2/extension-shelf";
+import { useV2Shelf } from "@/lib/extensions-v2/shelves";
+import type { V2ResolvedContribution, V2ResolvedShelf } from "@yard-core";
 import { cn } from "@/lib/utils";
 
 import { displayContributionTitle, type SidebarExtension } from "./model";
@@ -183,6 +187,27 @@ function SectionHead({
   );
 }
 
+/** One extension's live shelf, with the column's running state injected. */
+function ExtensionShelfRows({
+  shelf,
+  running,
+}: {
+  shelf: V2ResolvedShelf;
+  running: boolean;
+}) {
+  // The column already owns the jobs rollup, so the shelf must not poll.
+  const controller = useV2Shelf(shelf, { pollJobs: false });
+  return (
+    <ExtensionShelfView
+      shelf={shelf}
+      controller={controller}
+      running={running}
+      showHeader={false}
+      className="v8sb-shelf"
+    />
+  );
+}
+
 function ExtensionRow({
   extension,
   open,
@@ -207,6 +232,7 @@ function ExtensionRow({
   onInvoke: (item: V2ResolvedContribution) => void;
 }) {
   const glyph = extensionGlyph(extension.id);
+  const shelf = extension.shelf;
   const pinLabel = `${pinned ? "Unpin" : "Pin"} ${extension.name}`;
   const status = [
     running ? "running" : null,
@@ -256,23 +282,27 @@ function ExtensionRow({
         </button>
       </li>
       {open ? (
-        <li className="v8sb-nest">
-          <ul className="v8sb-list">
-            {extension.contributions.map((item) => (
-              <li key={item.key} className="v8sb-row v8sb-item">
-                <button
-                  type="button"
-                  className="v8sb-row-main"
-                  data-nav
-                  tabIndex={OFF}
-                  title={item.title}
-                  onClick={() => onInvoke(item)}
-                >
-                  <span className="v8sb-name">{displayContributionTitle(item.title)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <li className="v8sb-nest" data-shelf={shelf ? "true" : undefined}>
+          {shelf ? (
+            <ExtensionShelfRows shelf={shelf} running={running} />
+          ) : (
+            <ul className="v8sb-list">
+              {extension.contributions.map((item) => (
+                <li key={item.key} className="v8sb-row v8sb-item">
+                  <button
+                    type="button"
+                    className="v8sb-row-main"
+                    data-nav
+                    tabIndex={OFF}
+                    title={item.title}
+                    onClick={() => onInvoke(item)}
+                  >
+                    <span className="v8sb-name">{displayContributionTitle(item.title)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ) : null}
     </>

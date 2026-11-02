@@ -352,6 +352,17 @@
   color: var(--fy-text-1);
 }
 
+/* An extension's shelf sits in its nest: no head of its own, rows one step
+   quieter than places, and the same six-pixel rhythm as the column. */
+.v8sb-shelf {
+  padding: 0 2px 2px 2px;
+}
+
+.v8sb-shelf ul {
+  margin: 0;
+  list-style: none;
+}
+
 /* --- Footer ---------------------------------------------------------------- */
 
 .v8sb-foot {

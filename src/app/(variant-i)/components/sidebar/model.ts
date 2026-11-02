@@ -10,9 +10,10 @@
  * resolved items are the ones the right-hand adapter already renders.
  */
 
-import type { ExtensionV2Catalog, V2ResolvedContribution } from "@yard-core";
+import type { ExtensionV2Catalog, V2ResolvedContribution, V2ResolvedShelf } from "@yard-core";
 
 import { resolveV2UiPoint, type V2UiState } from "@/lib/extensions-v2/contributions";
+import { resolveV2ShelvesForUi } from "@/lib/extensions-v2/shelves";
 
 export type SidebarExtension = {
   id: string;
@@ -20,6 +21,8 @@ export type SidebarExtension = {
   name: string;
   /** Available `sidebar` contributions for this extension, in resolution order. */
   contributions: V2ResolvedContribution[];
+  /** The extension's first available shelf, or null when it contributes none. */
+  shelf: V2ResolvedShelf | null;
 };
 
 /** "Sound Shelf v2" → "Sound Shelf"; every other name is untouched. */
@@ -44,6 +47,9 @@ export function resolveSidebarExtensions(
   const items = resolveV2UiPoint(catalog, "sidebar", { fileIds: [] }, uiState).filter(
     (item) => item.availability.available,
   );
+  const shelves = new Map(
+    resolveV2ShelvesForUi(catalog, uiState).map((shelf) => [shelf.extensionId, shelf]),
+  );
 
   const byExtension = new Map<string, SidebarExtension>();
   for (const item of items) {
@@ -56,6 +62,7 @@ export function resolveSidebarExtensions(
       id: item.extensionId,
       name: displayExtensionName(item.extensionName),
       contributions: [item],
+      shelf: shelves.get(item.extensionId) ?? null,
     });
   }
 

@@ -20,6 +20,8 @@ import {
 export const SMART_COLLECTIONS_V2_ID = "smart-collections-v2";
 
 export const SMART_COLLECTIONS_V2_SAVE_SEARCH = "smart-collections-v2.save-search";
+export const SMART_COLLECTIONS_V2_LIST_SHELF = "smart-collections-v2.list-shelf";
+export const SMART_COLLECTIONS_V2_DELETE_COLLECTION = "smart-collections-v2.delete-collection";
 
 /** Longest accepted Collection name (mirrors the core op bound). */
 export const SMART_COLLECTIONS_V2_MAX_NAME_LENGTH = 120;
@@ -48,6 +50,37 @@ export function saveSearchResultSchema(): ExtensionV2ValueSchema {
   };
 }
 
+export function listShelfInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      limit: { kind: "number", integer: true, min: 1, max: 100 },
+    },
+  };
+}
+
+export function deleteCollectionInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      collectionId: { kind: "string", minLength: 1 },
+      confirm: { kind: "boolean" },
+    },
+    required: ["collectionId", "confirm"],
+  };
+}
+
+export function deleteCollectionResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      collectionId: { kind: "string" },
+      deleted: { kind: "boolean" },
+    },
+    required: ["collectionId", "deleted"],
+  };
+}
+
 export function createSmartCollectionsV2Definition(): ExtensionV2Definition {
   return {
     id: SMART_COLLECTIONS_V2_ID,
@@ -65,6 +98,26 @@ export function createSmartCollectionsV2Definition(): ExtensionV2Definition {
         scope: "global",
         input: saveSearchInputSchema(),
         result: saveSearchResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: SMART_COLLECTIONS_V2_LIST_SHELF,
+        title: "Smart Collections shelf",
+        description:
+          "List saved smart collections with their matching file counts and criteria. Nothing is changed.",
+        scope: "global",
+        input: listShelfInputSchema(),
+        docsId: "commands",
+      },
+      {
+        id: SMART_COLLECTIONS_V2_DELETE_COLLECTION,
+        title: "Delete smart collection",
+        description:
+          "Delete a saved smart collection. The sounds it matched are not touched.",
+        scope: "global",
+        destructive: true,
+        input: deleteCollectionInputSchema(),
+        result: deleteCollectionResultSchema(),
         docsId: "commands",
       },
     ],
@@ -86,6 +139,25 @@ export function createSmartCollectionsV2Definition(): ExtensionV2Definition {
         type: "settings",
         commandId: SMART_COLLECTIONS_V2_SAVE_SEARCH,
         title: "Smart Collections v2",
+      },
+      {
+        id: "smart-collections-v2.shelf-collections",
+        type: "shelf",
+        commandId: SMART_COLLECTIONS_V2_LIST_SHELF,
+        title: "Smart Collections",
+        order: 20,
+        shelf: {
+          verbs: [
+            {
+              commandId: SMART_COLLECTIONS_V2_DELETE_COLLECTION,
+              label: "Delete",
+              icon: "trash",
+              destructive: true,
+            },
+          ],
+          visibleRows: 3,
+          emptyText: "No smart collections",
+        },
       },
     ],
   };

@@ -1,7 +1,7 @@
 import { mapConcurrent } from "@yard-core";
 import path from "node:path";
 import type { ScanFileRecord } from "@yard-core";
-import type { ScanCleanupRow, ScanPhaseContext } from "./types";
+import type { ScanCleanupRow, ScanPhaseContext, MetadataTask } from "./types";
 import type { createMetadataQueue } from "./metadata-queue";
 
 function normalizeDirectory(rootPath: string, filePath: string) {
@@ -20,6 +20,8 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
     const touchActivePaths: string[] = [];
     const upsertRecords: ScanFileRecord[] = [];
     const newPaths: string[] = [];
+    // Metadata refreshes to queue for files whose row itself is unchanged.
+    const refreshTasks: MetadataTask[] = [];
 
     filePaths.forEach((filePath) => seenPaths.add(filePath));
     const statResults = await mapConcurrent(filePaths, 32, async (filePath) => {
@@ -62,6 +64,18 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
         // removed_at is already NULL and library_root is unchanged.
         touchActivePaths.push(filePath);
         context.status.skippedUnchanged += 1;
+        if (context.refreshAllMetadata) {
+          // One-time repair after an extractor upgrade: re-read the file
+          // without touching the row or the arrival list, so auto-tag is
+          // not re-triggered for the whole library.
+          refreshTasks.push({
+            filePath,
+            fileSize: stats.size,
+            filename,
+            format,
+            fullParse: true,
+          });
+        }
         continue;
       }
 
@@ -105,7 +119,8 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
       // Unknown files escalate to a full parse in the same job when the
       // header cannot see required fields (B05): header-first is preserved
       // inside extractMetadata, so files with complete headers never pay
-      // for a full read. Known files keep the cheap header-only refresh.
+      // for a full read. Known files keep the cheap header-only refresh
+      // unless the extractor changed under them.
       // Awaitable admission pauses discovery while the waiting list is at
       // capacity instead of growing an unbounded backlog.
       const prior = existingByPath.get(record.path);
@@ -114,8 +129,12 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
         fileSize: record.fileSize ?? 0,
         filename: record.filename,
         format: record.format,
-        fullParse: !prior || prior.duration === null,
+        fullParse: !prior || prior.duration === null || context.refreshAllMetadata,
       });
+    }
+
+    for (const task of refreshTasks) {
+      await metadataQueue.enqueue(task);
     }
   }
 

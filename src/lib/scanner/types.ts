@@ -82,6 +82,12 @@ export type ScanPhaseContext = {
   fileRepo: import("@yard-core").AudioFileRepository;
   fs: FileSystemSeam;
   status: import("@yard-core").ScanStatus;
+  /**
+   * Set for the single run that follows an extractor upgrade: every file's
+   * metadata is re-read once, so rows indexed by older rules are repaired
+   * without rewriting the file rows themselves.
+   */
+  refreshAllMetadata: boolean;
   emitProgress(): void;
   incrementScanErrors(): void;
 };

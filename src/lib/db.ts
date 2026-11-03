@@ -49,12 +49,14 @@ export {
   getLibraryRoot,
   getLibraryRoots,
   getLibraryStats,
+  getMetadataExtractionVersion,
   getOnboardingVersion,
   addLibraryRoot,
   removeLibraryRoot,
   setExtensionEnabled,
   setLibraryRoot,
   setLibraryRoots,
+  setMetadataExtractionVersion,
   setOnboardingVersion,
 } from "@/lib/database/settings-repository";
 export {

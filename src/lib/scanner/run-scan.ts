@@ -14,13 +14,15 @@ import {
   getLibraryRoot,
   getLibraryRoots,
   getLibraryStats,
+  getMetadataExtractionVersion,
   reconcileMovedFiles,
   analyzeStatistics,
   setLibraryRoots,
+  setMetadataExtractionVersion,
   toggleFavorite,
   upsertFile,
 } from "@/lib/db";
-import { extractMetadata } from "@/lib/metadata";
+import { METADATA_EXTRACTION_VERSION, extractMetadata } from "@/lib/metadata";
 import { triggerAutoTagAfterScan } from "@/lib/extensions-v2/auto-tag-trigger";
 
 import { RealFileSystemSeam } from "./filesystem";
@@ -59,6 +61,14 @@ function getRunner(): ScanRunner {
       metadataExtractor: {
         extract: extractMetadata,
       },
+      // Repair path for rows indexed by an older extractor (for example the
+      // 96 kHz WAVs stored as 0.057 s): the first scan after an extractor
+      // version bump re-reads every file's metadata once, then records the
+      // version so the sweep does not repeat.
+      shouldRefreshAllMetadata: () =>
+        getMetadataExtractionVersion() < METADATA_EXTRACTION_VERSION,
+      onMetadataRefreshed: () =>
+        setMetadataExtractionVersion(METADATA_EXTRACTION_VERSION),
       // Post-scan auto-tag (#194, #234): fire and forget with the files
       // the scan actually added or updated. The runner fires onComplete
       // even for failed runs because arrivals that landed are real; a

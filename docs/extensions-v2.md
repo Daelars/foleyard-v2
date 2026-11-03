@@ -298,7 +298,9 @@ Shipped references:
   audition it through the renderer-owned `playback.preview` capability)
   and Unshelve is `sound-shelf-v2.unshelve`. Clear shelf is the
   destructive tail verb and maps to `sound-shelf-v2.clear`, which asks
-  inline before it runs.
+  inline before it runs. Reading the shelf is batched: one liveness
+  query repairs the whole scratchpad (a 2,000-id shelf is no longer
+  2,000 lookups), and only the visible page's rows are resolved.
 - Folder Janitor contributes `folder-janitor-v2.shelf-findings`: rows
   are the latest scan's tiny, empty and unusual-format sounds. Remove is
   `folder-janitor-v2.remove-finding` and the tail **Remove all** is

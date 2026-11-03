@@ -65,6 +65,10 @@ type World = {
   host: ExtensionV2Host;
   store: Map<string, string[]>;
   definition: ExtensionV2Definition;
+  calls: {
+    getFile: string[];
+    getFilesByIds: string[][];
+  };
 };
 
 function world(overrides?: {
@@ -78,9 +82,19 @@ function world(overrides?: {
   const granted = overrides?.granted ?? FULL_PERMISSIONS;
   const files = overrides?.files ?? [record("a"), record("b"), record("c")];
   const byId = new Map(files.map((file) => [file.id, file]));
+  const calls = {
+    getFile: [] as string[],
+    getFilesByIds: [] as string[][],
+  };
   const library: V2LibraryReadPorts = {
-    getFileById: (id) => byId.get(id) ?? null,
-    getFilesByIds: (ids) => ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : [])),
+    getFileById: (id) => {
+      calls.getFile.push(id);
+      return byId.get(id) ?? null;
+    },
+    getFilesByIds: (ids) => {
+      calls.getFilesByIds.push([...ids]);
+      return ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+    },
     listPage: () => ({ files, nextCursor: null }),
   };
   const store = new Map<string, string[]>();
@@ -129,7 +143,7 @@ function world(overrides?: {
   };
   const host = new ExtensionV2Host(services);
   registerSoundShelfV2Handlers(host);
-  return { host, store, definition };
+  return { host, store, definition, calls };
 }
 
 function immediateValue<T>(result: unknown): T {
@@ -265,6 +279,20 @@ describe("sound-shelf-v2 shelf", () => {
     expect(page.items.map((item) => item.id)).toEqual(["a", "c"]);
     expect(page.total).toBe(2);
     expect(w.store.get(SOUND_SHELF_V2_ID)).toEqual(["a", "c"]);
+  });
+
+  it("resolves liveness and the visible page in two batched reads", async () => {
+    const w = world({ seed: ["a", "b", "c"] });
+    const page = await listShelf(w, { limit: 2 });
+    expect(page.items.map((item) => item.id)).toEqual(["a", "b"]);
+    expect(page.total).toBe(3);
+    // One batch for the whole shelf's liveness, one for just the page rows.
+    expect(w.calls.getFilesByIds).toEqual([
+      ["a", "b", "c"],
+      ["a", "b"],
+    ]);
+    // No per-id point lookup anywhere on the list path.
+    expect(w.calls.getFile).toEqual([]);
   });
 
   it("runs the row's play verb and returns the live audition target", async () => {

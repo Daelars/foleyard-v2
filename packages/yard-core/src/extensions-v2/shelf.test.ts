@@ -129,6 +129,75 @@ describe("v2 shelf list repair", () => {
   });
 });
 
+describe("v2 shelf batched liveness", () => {
+  it("checks the whole shelf once and repairs from that one result", () => {
+    let current = ["a", "gone", "b"];
+    const ports: V2ShelfPorts = {
+      readIds: () => [...current],
+      writeIds: (_extensionId, ids) => {
+        current = [...ids];
+      },
+    };
+    const batchCalls: string[][] = [];
+    const liveSet = new Set(["a", "b"]);
+    const operations = createV2ShelfOperations({
+      extensionId: "sound-shelf-v2",
+      effectivePermissions: ["library:read"],
+      shelf: ports,
+      // The scalar port must never run when the batch port exists.
+      isLiveFile: () => {
+        throw new Error("scalar liveness lookup ran for a batched shelf read");
+      },
+      liveFileIds: (ids) => {
+        batchCalls.push([...ids]);
+        return new Set(ids.filter((id) => liveSet.has(id)));
+      },
+    });
+    expect(operations.list()).toEqual({ ids: ["a", "b"], repaired: ["gone"] });
+    expect(batchCalls).toEqual([["a", "gone", "b"]]);
+    expect(current).toEqual(["a", "b"]);
+  });
+
+  it("checks an add once, in request order, before writing", () => {
+    const ports: V2ShelfPorts = {
+      readIds: () => ["a"],
+      writeIds: () => {
+        throw new Error("an add with an unindexed id must not write");
+      },
+    };
+    const batchCalls: string[][] = [];
+    const liveSet = new Set(["a", "b"]);
+    const operations = createV2ShelfOperations({
+      extensionId: "sound-shelf-v2",
+      effectivePermissions: ["library:read"],
+      shelf: ports,
+      isLiveFile: () => {
+        throw new Error("scalar liveness lookup ran for a batched add");
+      },
+      liveFileIds: (ids) => {
+        batchCalls.push([...ids]);
+        return new Set(ids.filter((id) => liveSet.has(id)));
+      },
+    });
+    expect(() => operations.add(["b", "gone", "c"])).toThrowError(
+      /"gone", "c" are not in the Library index/,
+    );
+    expect(batchCalls).toEqual([["b", "gone", "c"]]);
+  });
+
+  it("skips the liveness lookup for an empty shelf", () => {
+    const operations = createV2ShelfOperations({
+      extensionId: "sound-shelf-v2",
+      effectivePermissions: ["library:read"],
+      shelf: { readIds: () => [], writeIds: () => {} },
+      liveFileIds: () => {
+        throw new Error("an empty shelf needs no liveness lookup");
+      },
+    });
+    expect(operations.list()).toEqual({ ids: [], repaired: [] });
+  });
+});
+
 describe("v2 shelf remove and clear", () => {
   it("removes selected IDs and persists before notifying", () => {
     const { operations, calls, current } = setup(["a", "b", "c"]);

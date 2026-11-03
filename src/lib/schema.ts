@@ -51,7 +51,11 @@ export const fileTags = sqliteTable(
     confidence: real('confidence'),
     createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [primaryKey({ columns: [table.fileId, table.tagId] }), index('idx_file_tags_tag_id').on(table.tagId)],
+  (table) => [
+    primaryKey({ columns: [table.fileId, table.tagId] }),
+    index('idx_file_tags_tag_id').on(table.tagId),
+    index('idx_file_tags_origin_file').on(table.origin, table.fileId),
+  ],
 );
 
 export const tagAliases = sqliteTable(

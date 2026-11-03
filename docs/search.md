@@ -38,8 +38,11 @@ default `DEFAULT_PAGE_SIZE`), `offset` (default 0) and the opaque `cursor`
 `src/app/api/files/route.ts`.
 Reads build Drizzle filters in `src/lib/database/files/reads.ts`:
 `removedAt IS NULL` unless `showRemoved`, favorite equality, library-root
-equality (+ `directory IS NULL` when `atLibraryRoot`), tag membership via
-`fileTags` subselect, directory normalization via
+equality (+ `directory IS NULL` when `atLibraryRoot`), tag membership via a
+`fileTags` subselect, tag origin via a correlated `EXISTS` probe against
+`idx_file_tags_origin_file (origin, file_id)` (so a page stops at the first
+matching attachment instead of materializing every attachment of that
+origin), directory normalization via
 `normalizeDirectoryPath` (`yard-core` filter-service), and
 `filenameSearch(sqlite, query)` from
 `src/lib/database/filename-search.ts`: an FTS5 `MATCH` subquery when the

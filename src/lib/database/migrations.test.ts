@@ -48,11 +48,11 @@ describe("dossier schema migration", () => {
     }
   });
 
-  it("applies version 4 and keeps the analysis and region tables", () => {
+  it("applies version 5 and keeps the analysis and region tables", () => {
     const sqlite = open();
     initializeDatabaseSchema(sqlite);
-    expect(CURRENT_SCHEMA_VERSION).toBe(4);
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
+    expect(CURRENT_SCHEMA_VERSION).toBe(5);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(5);
 
     const tables = sqlite
       .prepare(
@@ -78,7 +78,7 @@ describe("dossier schema migration", () => {
       .prepare("SELECT id FROM files WHERE id = ?")
       .get("file-a") as { id: string } | undefined;
     expect(file?.id).toBe("file-a");
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(5);
   });
 
   it("baselines a pre-ledger database to the current version", () => {
@@ -112,7 +112,7 @@ describe("dossier schema migration", () => {
 
     const info = getDatabaseVersionInfo(sqlite);
     expect(info.migration).toBe("versioned");
-    expect(info.appliedVersion).toBe(4);
+    expect(info.appliedVersion).toBe(5);
     expect(
       sqlite
         .prepare("SELECT name FROM sqlite_master WHERE name = 'file_regions'")
@@ -134,6 +134,21 @@ describe("dossier schema migration", () => {
         )
         .get(),
     ).toBeUndefined();
+  });
+
+  it("replaces the origin-only tag index with the origin/file composite", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+
+    const indexes = sqlite
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'file_tags'",
+      )
+      .all() as Array<{ name: string }>;
+    const names = indexes.map((index) => index.name);
+
+    expect(names).toContain("idx_file_tags_origin_file");
+    expect(names).not.toContain("idx_file_tags_origin");
   });
 
   it("keeps an unchanged filename out of the FTS index but rewrites a rename", () => {
@@ -200,7 +215,7 @@ describe("dossier schema migration", () => {
       copy.close();
     }
 
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(5);
   });
 
   it("writes no copy for a new database or a current schema", () => {
@@ -231,7 +246,7 @@ describe("dossier schema migration", () => {
 
     const connection = createDatabaseConnection(dbPath);
     try {
-      expect(getDatabaseVersionInfo(connection.sqlite).appliedVersion).toBe(4);
+      expect(getDatabaseVersionInfo(connection.sqlite).appliedVersion).toBe(5);
     } finally {
       connection.sqlite.close();
     }
@@ -247,22 +262,22 @@ describe("dossier schema migration", () => {
     const sqlite = open();
     sqlite.exec(`
       CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-      INSERT INTO schema_migrations (version) VALUES (5);
+      INSERT INTO schema_migrations (version) VALUES (6);
     `);
 
     expect(() => initializeDatabaseSchema(sqlite)).toThrow(
       DatabaseSchemaTooNewError,
     );
     expect(() => initializeDatabaseSchema(sqlite)).toThrow(
-      /schema version 5 is newer than this build supports \(4\)/,
+      /schema version 6 is newer than this build supports \(5\)/,
     );
 
-    // Nothing was created and the ledger still says 4.
+    // Nothing was created and the ledger still says 6.
     expect(
       sqlite
         .prepare("SELECT name FROM sqlite_master WHERE name = 'file_regions'")
         .get(),
     ).toBeUndefined();
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(5);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(6);
   });
 });

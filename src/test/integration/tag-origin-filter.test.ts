@@ -106,6 +106,21 @@ describe("files route tag origins", () => {
     expect(manual.body.files.map((file) => file.id)).toEqual([rainFile]);
   });
 
+  it("probes the composite origin/file index instead of scanning file_tags", () => {
+    const plan = (
+      sqlite
+        .prepare(
+          "EXPLAIN QUERY PLAN SELECT id FROM files WHERE removed_at IS NULL AND EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = files.id AND ft.origin = 'deterministic') ORDER BY filename ASC, id ASC LIMIT 501",
+        )
+        .all() as Array<{ detail: string }>
+    )
+      .map((row) => row.detail)
+      .join(" | ");
+
+    expect(plan).toContain("idx_file_tags_origin_file");
+    expect(plan).not.toContain("SCAN file_tags");
+  });
+
   it("rejects unknown origins with a reason", async () => {
     const { status } = await callRoute(getFilesRoute, {
       method: "GET",

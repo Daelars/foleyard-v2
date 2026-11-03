@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { AudioFile, IndexedAudioFile, FileSearchQuery, ScanExistingFileRow, TagOrigin } from "@yard-core";
 import { normalizeDirectoryPath } from "@yard-core";
 import { decodeFileCursor, fileKeysetFilter } from "../file-cursor";
@@ -17,13 +17,24 @@ function tagIdSubselect(context: FileRepositoryContext, tagId: string) {
   );
 }
 
-function tagOriginSubselect(context: FileRepositoryContext, origin: TagOrigin) {
-  return inArray(
-    schema.files.id,
+/**
+ * A file belongs to an origin when it has any attachment of that origin.
+ * `EXISTS` probes `idx_file_tags_origin_file (origin, file_id)` once per
+ * candidate file and stops at the first match. The previous
+ * `id IN (SELECT file_id FROM file_tags WHERE origin = ?)` materialized the
+ * whole origin population and scanned `file_tags` for every count and page.
+ */
+function tagOriginFilter(context: FileRepositoryContext, origin: TagOrigin) {
+  return exists(
     context.db
       .select({ fileId: schema.fileTags.fileId })
       .from(schema.fileTags)
-      .where(eq(schema.fileTags.origin, origin)),
+      .where(
+        and(
+          eq(schema.fileTags.fileId, schema.files.id),
+          eq(schema.fileTags.origin, origin),
+        ),
+      ),
   );
 }
 
@@ -86,7 +97,7 @@ function buildFileFilters(context: FileRepositoryContext, options: FileSearchQue
   }
 
   if (tagOrigin) {
-    filters.push(tagOriginSubselect(context, tagOrigin));
+    filters.push(tagOriginFilter(context, tagOrigin));
   }
 
   if (query) {

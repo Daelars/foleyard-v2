@@ -70,7 +70,7 @@ function backfillLibraryRoots(sqlite: Database.Database) {
   apply();
 }
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export type DatabaseVersionInfo = {
   state: "ready" | "not-initialized" | "unavailable";
@@ -368,7 +368,22 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   // Model-first vector reads for similarity search (#233).
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_embeddings_model ON file_embeddings(model, file_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_tag_id ON file_tags(tag_id)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_origin ON file_tags(origin)`);
+  // Origin filters probe one file at a time (`file_id = ? AND origin = ?`), so
+  // the composite is covering for that lookup; it also serves an origin-only
+  // list. It replaces the origin-only index, which was not covering and could
+  // not answer the per-file probe, so tag writes keep maintaining three
+  // indexes rather than four.
+  const hadOriginFileIndex = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_file_tags_origin_file'",
+    )
+    .get();
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_origin_file ON file_tags(origin, file_id)`);
+  sqlite.exec(`DROP INDEX IF EXISTS idx_file_tags_origin`);
+  // The old statistics describe the dropped index. Refresh this one table once
+  // when the composite first appears so the first page after an upgrade plans
+  // from real row counts instead of waiting for the next scan's ANALYZE.
+  if (!hadOriginFileIndex) sqlite.exec(`ANALYZE file_tags`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tag_aliases_tag_id ON tag_aliases(tag_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_id ON file_collections(collection_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_file_id ON file_collections(file_id)`);

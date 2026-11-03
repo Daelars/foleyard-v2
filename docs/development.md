@@ -66,6 +66,45 @@ read or write the checkout's `foleyard.sqlite`.
 `scripts/check-expected-failures.cjs` (CI) counts `it.fails(` in
 `src/test/integration/` and requires the count to equal the ledger below.
 
+Scan/index benchmark:
+
+```bash
+bun run bench:scan -- --scenario all --runs 3
+bun run bench:scan -- --scenario cold --root P:\SoundLibary --verify-durations 200
+bun run bench:scan -- --scenario nochange --source-db <copy.sqlite> --runs 3
+```
+
+`scripts/performance/scan/run.mjs` bundles the TypeScript driver
+(`scripts/performance/scan/driver.ts`) with Bun, so `@/` aliases resolve
+without tsx, and runs it with `node --expose-gc`. Scans go through the
+production entrypoint (`startScan` / `getScanStatus` in
+`src/lib/scanner/run-scan.ts`), so later scanner changes (worker threads, new
+repository calls) are measured automatically. The bundle rewrites `@/lib/db`
+to `scripts/performance/scan/db-instrumented.ts` for per-call timers; no
+product file changes and end-to-end numbers never depend on the timers.
+
+Scenarios: `cold` (empty DB, full scan), `nochange` (copy brought current,
+then a rescan), `touch50` (50 rows' `mtime_ms` changed in the database only,
+then a rescan), `flat10k` (10,000 generated WAVs: cold and rescan) and
+`autotag` (cold scan plus the post-scan Auto Tag jobs, waited to settle).
+`--runs N` prints every run and the median. Each run records wall time, CPU
+user/sys, peak RSS (10 ms samples plus `maxRSS`), files/sec, event-loop delay
+p50/p99/max, DB and WAL bytes (WAL peak, since SQLite checkpoints), scan
+counters and the arrivals handed to `onComplete`/Auto Tag.
+`--verify-durations N` compares stored duration, sample rate and channels
+against `music-metadata` `parseFile(path, { duration: true })` and always
+checks the 96 kHz Designed Kick loops (about 8.0 s after a current scan).
+Non-autotag scenarios disable the Auto Tag extension so no post-scan jobs run
+in the background.
+
+The benchmark never opens the live index. Every run uses a throwaway copy
+under ignored `benchmarks/scan/` and refuses `%APPDATA%\Foleyard`, the
+checkout database and the source database; libraries are only read.
+`--source-db` defaults to `FOLEYARD_BENCH_SOURCE_DB` (or the performance
+review's copy); pass a copy taken with `sqlite3 <live> ".backup '<copy>'"`.
+`scripts/performance/scan/BASELINE.md` holds the `feat/v8-perf` numbers this
+performance pass measures against.
+
 Authoring a v2 extension:
 
 ```bash
@@ -126,6 +165,8 @@ thresholds and `bun run test:coverage` are the source of truth.
 - `scripts/check-expected-failures.cjs` — ledger count check (CI)
 - `scripts/dev-desktop.cjs`, `scripts/verify-workspace-root.cjs`,
   `scripts/rebuild-traced.cjs`, `scripts/clean-binary.cjs` — dev/build tooling
+- `scripts/performance/scan/` — scan/index benchmark (`run.mjs` launcher,
+  `driver.ts`, `db-instrumented.ts`, `fixtures.mjs`, `BASELINE.md`)
 
 ## Examples
 

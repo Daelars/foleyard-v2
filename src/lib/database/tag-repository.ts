@@ -24,13 +24,48 @@ export class SqliteTagRepository implements TagRepository {
     return this.db.select().from(schema.tags).orderBy(asc(schema.tags.name)).all() as Tag[];
   }
 
-  /** Attached-file count per tag, ignoring removed files (#257 shape). */
+  /**
+   * Attached-file count per tag, ignoring removed files (#257 shape).
+   *
+   * Counting from `file_tags` alone lets `idx_file_tags_tag_id` serve the
+   * aggregate as an index-only scan instead of probing `files` once per
+   * attachment. Attachments of removed files are then subtracted in one small
+   * pass over the removed files. The `removed_at >= ''` range predicate is
+   * what keeps the planner on `idx_files_removed_at`; with `IS NOT NULL`
+   * alone it falls back to scanning every attachment and probing `files`,
+   * which is the cost this method exists to avoid.
+   *
+   * `file_tags` has no `ON DELETE CASCADE`, but `foreign_keys = ON` plus the
+   * scan reconciler clearing join rows before it deletes a file means every
+   * surviving attachment has a `files` row, so orphan rows cannot inflate a
+   * count.
+   */
   getTagFileCounts(): Record<string, number> {
-    const rows = this.sqlite
-      .prepare(
-        "SELECT ft.tag_id AS tagId, COUNT(*) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY ft.tag_id",
-      )
-      .all() as Array<{ tagId: string; n: number }>;
+    const counts = this.countAttachmentsByTag(
+      "SELECT ft.tag_id AS tagId, COUNT(*) AS n FROM file_tags ft GROUP BY ft.tag_id",
+    );
+    const removed = this.countAttachmentsByTag(
+      `SELECT ft.tag_id AS tagId, COUNT(*) AS n
+         FROM file_tags ft
+        WHERE ft.file_id IN (
+          SELECT id FROM files
+           WHERE removed_at IS NOT NULL AND removed_at >= ''
+        )
+        GROUP BY ft.tag_id`,
+    );
+    for (const [tagId, removedCount] of Object.entries(removed)) {
+      const remaining = (counts[tagId] ?? 0) - removedCount;
+      // A tag whose attachments all belong to removed files is absent from
+      // the map, exactly as the previous join-based aggregate omitted it.
+      if (remaining > 0) counts[tagId] = remaining;
+      else delete counts[tagId];
+    }
+    return counts;
+  }
+
+  /** One grouped attachment count, keyed by tag. */
+  private countAttachmentsByTag(sql: string): Record<string, number> {
+    const rows = this.sqlite.prepare(sql).all() as Array<{ tagId: string; n: number }>;
     const counts: Record<string, number> = {};
     for (const row of rows) counts[row.tagId] = row.n;
     return counts;

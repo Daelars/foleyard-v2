@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import ffmpegPath from "ffmpeg-static";
+
+import { resolveFfmpegExecutable } from "./ffmpeg";
+import { createPcmCollector } from "./pcm-stream";
 
 export type DecodeOptions = {
   /** Output channel count. Defaults to 1. */
@@ -14,15 +16,19 @@ export type DecodeOptions = {
  * Decode a Library file to de-interleaved float samples with ffmpeg.
  *
  * Analysis needs the real channel count and a known rate: CLAP wants mono
- * 48 kHz, while loudness measurement wants stereo 48 kHz so per-channel
- * summation and true peak are meaningful. Files ffmpeg cannot open fail
- * with a reason naming the file instead of stalling the job.
+ * 48 kHz, while waveform-independent inspection wants stereo 48 kHz. Files
+ * ffmpeg cannot open fail with a reason naming the file instead of stalling
+ * the job.
+ *
+ * Samples stream straight from the decoder into one growing interleaved
+ * store (see `pcm-stream.ts`) rather than being held as pipe chunks and
+ * `Buffer.concat`-ed, so peak memory is about one copy plus the result
+ * instead of three times the decoded size.
  */
 export async function decodeToFloat32Channels(
   filePath: string,
   options: DecodeOptions = {},
 ): Promise<Float32Array[]> {
-  if (!ffmpegPath) throw new Error("Audio decoding is unavailable on this platform");
   const channelCount = options.channels ?? 1;
   const sampleRate = options.sampleRate ?? 48_000;
   if (!Number.isInteger(channelCount) || channelCount < 1) {
@@ -32,7 +38,7 @@ export async function decodeToFloat32Channels(
     throw new Error("Sample rate must be a positive integer");
   }
 
-  const executable = ffmpegPath.replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
+  const executable = resolveFfmpegExecutable();
   const decoder = spawn(
     executable,
     [
@@ -71,29 +77,20 @@ export async function decodeToFloat32Channels(
   });
   const timeout = setTimeout(() => decoder.kill(), options.timeoutMs ?? 300_000);
   timeout.unref();
-  const chunks: Buffer[] = [];
+
+  const collector = createPcmCollector(channelCount);
   try {
     for await (const chunk of decoder.stdout) {
-      chunks.push(chunk as Buffer);
+      collector.push(chunk as Buffer);
     }
     const result = await exited;
     if (result.error) throw result.error;
     if (result.code !== 0) {
       throw new Error(`Could not decode ${filePath} for analysis (ffmpeg exited ${result.code})`);
     }
-    const bytes = Buffer.concat(chunks);
-    const frameCount = Math.floor(bytes.length / 4 / channelCount);
-    if (frameCount === 0) {
+    const channels = collector.toChannels();
+    if (channels.length === 0) {
       throw new Error(`Could not decode ${filePath} for analysis (no audio)`);
-    }
-    const channels = Array.from(
-      { length: channelCount },
-      () => new Float32Array(frameCount),
-    );
-    for (let frame = 0; frame < frameCount; frame++) {
-      for (let channel = 0; channel < channelCount; channel++) {
-        channels[channel]![frame] = bytes.readFloatLE((frame * channelCount + channel) * 4);
-      }
     }
     return channels;
   } finally {
@@ -112,7 +109,7 @@ export async function decodeToMono48k(filePath: string): Promise<Float32Array> {
   return mono!;
 }
 
-/** Decode to stereo 48 kHz float samples for loudness measurement. */
+/** Decode to stereo 48 kHz float samples. */
 export async function decodeToStereo48k(filePath: string): Promise<Float32Array[]> {
   return decodeToFloat32Channels(filePath, { channels: 2, sampleRate: 48_000 });
 }

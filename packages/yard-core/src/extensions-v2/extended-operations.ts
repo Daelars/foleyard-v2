@@ -127,6 +127,7 @@ export function createV2ExtendedOperations(
     }
     return live;
   };
+  const liveFileIdSet = (fileIds: string[]): Set<string> => new Set(liveFileIds(fileIds));
 
   const organizationArgs: V2OrganizationFactoryArgs = {
     extensionId: args.extensionId,
@@ -177,6 +178,7 @@ export function createV2ExtendedOperations(
       effectivePermissions: args.effectivePermissions,
       ...(args.shelf ? { shelf: args.shelf } : {}),
       isLiveFile: organizationArgs.isLiveFile,
+      liveFileIds: liveFileIdSet,
       ...(notifyShelf ? { notify: notifyShelf } : {}),
     }),
     folders: createV2FolderOperations(folderArgs),

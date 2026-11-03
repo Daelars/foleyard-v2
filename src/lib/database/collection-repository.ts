@@ -7,6 +7,7 @@ import type { Collection } from "@yard-core";
 
 import { sqlite as defaultSqlite } from "./connection";
 import { filenameSearch } from "./filename-search";
+import { chunkArray, SQLITE_MAX_VARIABLES } from "./sql-parameters";
 import { extractSmartQuery } from "@/lib/smart-collection-filter";
 import * as schema from "@/lib/schema";
 
@@ -156,6 +157,56 @@ export class SqliteCollectionRepository implements CollectionRepository {
     return countFilesMatchingQuery(this.sqlite, this.db, query);
   }
 
+  /**
+   * Batched smart counts: one criteria read for the whole id set, then one
+   * filename count per *distinct* query. Collections sharing a saved query
+   * share a single count, so a shelf of 25 saved searches plus duplicates
+   * costs one collection read instead of two statements per row. Missing,
+   * regular, and invalid-filter Collections map to `null`, exactly like
+   * `getSmartCollectionCount`. Every requested id is present in the result.
+   */
+  countSmartMany(collectionIds: string[]): Map<string, number | null> {
+    const uniqueIds = [...new Set(collectionIds)];
+    if (uniqueIds.length === 0) {
+      return new Map();
+    }
+    // One read snapshot for the whole page: the criteria and every count
+    // see the same committed state, so identical queries cannot disagree
+    // and no per-id re-read sees a persistent writer mid-flight.
+    const readSnapshot = this.sqlite.transaction(() => {
+      const counts = new Map<string, number | null>();
+
+      const queryById = new Map<string, string | null>();
+      for (const chunk of chunkArray(uniqueIds, SQLITE_MAX_VARIABLES)) {
+        const rows = this.db
+          .select({
+            id: schema.collections.id,
+            isSmart: schema.collections.isSmart,
+            filter: schema.collections.filter,
+          })
+          .from(schema.collections)
+          .where(inArray(schema.collections.id, chunk))
+          .all() as Array<{ id: string; isSmart: number | boolean; filter: string | null }>;
+        for (const row of rows) {
+          queryById.set(row.id, row.isSmart ? extractSmartQuery(row.filter) : null);
+        }
+      }
+
+      const countsByQuery = new Map<string, number>();
+      for (const query of queryById.values()) {
+        if (!query || countsByQuery.has(query)) continue;
+        countsByQuery.set(query, countFilesMatchingQuery(this.sqlite, this.db, query));
+      }
+
+      for (const id of uniqueIds) {
+        const query = queryById.get(id);
+        counts.set(id, query ? (countsByQuery.get(query) ?? 0) : null);
+      }
+      return counts;
+    });
+    return readSnapshot();
+  }
+
   createCollection(name: string, isSmart?: boolean, filter?: string): string {
     const id = uuid();
     this.db.insert(schema.collections).values({ id, name, isSmart: isSmart ? 1 : 0, filter }).run();
@@ -292,6 +343,7 @@ export const collectionExists = (id: string) => getCollectionRepo().collectionEx
 export const collectionNameExists = (name: string, exceptId?: string) => getCollectionRepo().collectionNameExists(name, exceptId);
 export const getCollectionById = (id: string) => getCollectionRepo().getCollectionById(id);
 export const getSmartCollectionCount = (collectionId: string) => getCollectionRepo().getSmartCollectionCount(collectionId);
+export const getSmartCollectionCounts = (collectionIds: string[]) => getCollectionRepo().countSmartMany(collectionIds);
 export const createCollection = (name: string, isSmart?: boolean, filter?: string) => getCollectionRepo().createCollection(name, isSmart, filter);
 export const createSmartCollection = (name: string, filter: string) => getCollectionRepo().createSmartCollection(name, filter);
 export const renameCollection = (id: string, name: string) => getCollectionRepo().renameCollection(id, name);

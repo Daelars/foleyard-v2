@@ -38,6 +38,13 @@ export type V2CollectionPorts = {
    * Collection's `fileCount`.
    */
   countSmart?(id: string): number | null;
+  /**
+   * Matching-file counts for smart Collections, resolved in one batch by
+   * the app's filter service. Missing, regular, and unmeasurable ids map
+   * to `null`. Hosts with only a per-id count port fall back to one call
+   * per id. Every requested id is present in the result.
+   */
+  countSmartMany?(ids: string[]): Map<string, number | null>;
   createSmart(name: string, filter: string): string;
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -114,6 +121,14 @@ export type V2CollectionOperations = {
   get(id: string): Collection | null;
   /** Matching-file count for a smart Collection, or null when not measurable. */
   countSmart(id: string): number | null;
+  /**
+   * Batched smart counts: one read for the whole set instead of one
+   * round-trip per Collection. Missing, regular, and unmeasurable ids
+   * map to `null`, exactly like `countSmart`. Every requested id is
+   * present in the result. Hosts without a batch port fall back to the
+   * per-id path under the same permission check.
+   */
+  countSmartMany(ids: string[]): Map<string, number | null>;
   createSmart(name: string, filter: string): { id: string };
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -233,6 +248,13 @@ export function createV2CollectionOperations(args: V2OrganizationFactoryArgs): V
     }
   };
 
+  const countOne = (cleanId: string): number | null => {
+    const collection = ports().get(cleanId);
+    if (!collection?.isSmart) return null;
+    if (ports().countSmart) return ports().countSmart!(cleanId);
+    return collection.fileCount ?? null;
+  };
+
   return {
     list(): Collection[] {
       require("collections:read");
@@ -244,11 +266,16 @@ export function createV2CollectionOperations(args: V2OrganizationFactoryArgs): V
     },
     countSmart(id: string): number | null {
       require("collections:read");
-      const cleanId = checkId(id, "Collection ID");
-      const collection = ports().get(cleanId);
-      if (!collection?.isSmart) return null;
-      if (ports().countSmart) return ports().countSmart!(cleanId);
-      return collection.fileCount ?? null;
+      return countOne(checkId(id, "Collection ID"));
+    },
+    countSmartMany(ids: string[]): Map<string, number | null> {
+      require("collections:read");
+      const cleanIds = [...new Set(ids.map((id) => checkId(id, "Collection ID")))];
+      if (cleanIds.length === 0) return new Map();
+      if (ports().countSmartMany) return ports().countSmartMany!(cleanIds);
+      const counts = new Map<string, number | null>();
+      for (const id of cleanIds) counts.set(id, countOne(id));
+      return counts;
     },
     createSmart(name: string, filter: string): { id: string } {
       require("collections:write");
@@ -471,6 +498,7 @@ export function denyV2OrganizationOperations(extensionId: string): {
     list: () => deny("collections:read"),
     get: () => deny("collections:read"),
     countSmart: () => deny("collections:read"),
+    countSmartMany: () => deny("collections:read"),
     createSmart: () => deny("collections:write"),
     updateSmartFilter: () => deny("collections:write"),
     attachFile: () => deny("collections:write"),

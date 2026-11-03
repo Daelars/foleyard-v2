@@ -114,11 +114,12 @@ export type SmartCollectionsV2DeleteResult = {
 /**
  * The Smart Collections shelf: saved smart Collections as rows with
  * their real matching-file count (resolved by the app filter service
- * through `collections.countSmart`) and the saved `{ q }` criteria as
- * the expandable detail line. Delete maps to `delete-collection`; the
- * row carries that command's input so the renderer never guesses a
- * schema. `total` is the full smart-collection count, so the badge and
- * "Show N more" agree even when `limit` caps the page.
+ * through the batched `collections.countSmartMany` port) and the saved
+ * `{ q }` criteria as the expandable detail line. Delete maps to
+ * `delete-collection`; the row carries that command's input so the
+ * renderer never guesses a schema. `total` is the full smart-collection
+ * count, so the badge and "Show N more" agree even when `limit` caps the
+ * page.
  */
 export function runListShelf(ctx: V2HandlerContext) {
   const raw = inputRecord(ctx);
@@ -134,9 +135,15 @@ export function runListShelf(ctx: V2HandlerContext) {
     .list()
     .filter((collection) => collection.isSmart)
     .sort((a, b) => a.name.localeCompare(b.name));
-  const items = smart.slice(0, limit).map((collection) => {
+  const page = smart.slice(0, limit);
+  // One batched count for the whole page: the app resolves every saved
+  // query behind the port, sharing a count between identical criteria,
+  // instead of one round-trip per Collection on every shelf mount.
+  const counts = collections.countSmartMany(page.map((collection) => collection.id));
+  const items = page.map((collection) => {
     const query = filterQueryForDisplay(collection.filter);
-    const count = collections.countSmart(collection.id) ?? 0;
+    const batched = counts.get(collection.id);
+    const count = (batched === undefined ? collections.countSmart(collection.id) : batched) ?? 0;
     return {
       id: collection.id,
       label: collection.name,

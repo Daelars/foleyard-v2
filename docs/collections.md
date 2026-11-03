@@ -55,8 +55,12 @@ in `src/app/library/smart-collection-counts.ts`; bulk operations in
 (`packages/yard-tools/smart-collections-v2/`) assists criteria workflows;
 its save-search replaces the retired v1 tool. The V8 sidebar shelf
 (`smart-collections-v2.shelf-collections`) lists saved smart Collections
-with their real matching-file counts and stored `{ q }` criteria;
-Delete is `smart-collections-v2.delete-collection` through the same v2
+with their real matching-file counts and stored `{ q }` criteria. The
+shelf resolves the whole rendered page with one batched count
+(`countSmartMany`: one criteria read plus one filename count per distinct
+query), so identical saved searches share a count and a shelf mount no
+longer costs two statements per Collection; Delete is
+`smart-collections-v2.delete-collection` through the same v2
 permission preflight. Deleting a Collection removes membership rows,
 never audio files (see the limitations below).
 

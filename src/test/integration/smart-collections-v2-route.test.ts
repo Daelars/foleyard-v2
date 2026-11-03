@@ -37,6 +37,7 @@ vi.mock("@/lib/db", () => ({
   getAllCollections: () => state.collections!.getAllCollections(),
   getCollectionById: (id: string) => state.collections!.getCollectionById(id),
   getSmartCollectionCount: (id: string) => state.collections!.getSmartCollectionCount(id),
+  getSmartCollectionCounts: (ids: string[]) => state.collections!.countSmartMany(ids),
   deleteCollection: (id: string) => state.collections!.deleteCollection(id),
   batchMarkRemoved: () => {},
   batchUpsertFiles: () => {},

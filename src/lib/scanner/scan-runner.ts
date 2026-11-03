@@ -12,12 +12,42 @@ import type {
   SettingsRepository,
 } from "@yard-core";
 
-import type { FileSystemSeam, MetadataSeam, MetadataUpdateRecord, ScanCleanupRow } from "./types";
+import type { FileSystemSeam, MetadataSeam, MetadataUpdateRecord, PendingFileRow, ScanCleanupRow } from "./types";
 export type { FileSystemSeam, MetadataSeam } from "./types";
 import { createMetadataQueue } from "./metadata-queue";
+import type { ScanFileRecord } from "@yard-core";
 
 const METADATA_CONCURRENCY = 16;
 const METADATA_WRITE_BATCH_SIZE = 250;
+
+/**
+ * The row a deferred file write persists: the stat identity reconcile measured
+ * plus whatever extraction produced (null when it failed or found nothing).
+ */
+function toScanFileRecord(
+  row: PendingFileRow,
+  metadata: Pick<MetadataUpdateRecord, "codec" | "duration" | "sampleRate" | "bitDepth" | "channels"> | null,
+): ScanFileRecord {
+  return {
+    id: row.id,
+    path: row.path,
+    filename: row.filename,
+    libraryRoot: row.libraryRoot,
+    directory: row.directory,
+    format: row.format,
+    codec: metadata?.codec ?? null,
+    duration: metadata?.duration ?? null,
+    sampleRate: metadata?.sampleRate ?? null,
+    bitDepth: metadata?.bitDepth ?? null,
+    channels: metadata?.channels ?? null,
+    // The stat size is authoritative: a lying extractor must not make the row
+    // look changed on every scan.
+    fileSize: row.fileSize,
+    mtimeMs: row.mtimeMs,
+    removedAt: null,
+    lastScannedAt: row.lastScannedAt,
+  };
+}
 
 export class ScanRunner implements ScannerService {
   private fileRepo: AudioFileRepository;
@@ -33,6 +63,8 @@ export class ScanRunner implements ScannerService {
   private status = createScanStatus();
   /** Read once per run from `shouldRefreshAllMetadata` in `startScan`. */
   private refreshAllMetadata = false;
+  /** Deferred row writes for this run, keyed by path (see `ScanPhaseContext`). */
+  private pendingRows = new Map<string, PendingFileRow>();
 
   private activeScan: Promise<void> | null = null;
 
@@ -112,7 +144,7 @@ export class ScanRunner implements ScannerService {
   }
 
   private phaseContext() {
-    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, refreshAllMetadata: this.refreshAllMetadata, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
+    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, refreshAllMetadata: this.refreshAllMetadata, pendingRows: this.pendingRows, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
   }
 
   private emitProgress() {
@@ -138,16 +170,33 @@ export class ScanRunner implements ScannerService {
     metadataUpdates.splice(0, batch.length);
   }
 
+  /**
+   * Persist deferred row writes in one transaction. A row is written exactly
+   * once: extraction has already finished, so the index never holds a file with
+   * blanked metadata while a second update waits behind it.
+   */
+  private flushFileWrites(fileWrites: ScanFileRecord[], lastScannedAt: string) {
+    if (fileWrites.length === 0) {
+      return;
+    }
+
+    const batch = fileWrites.slice();
+    this.fileRepo.batchUpsertFiles(batch, lastScannedAt);
+    fileWrites.splice(0, batch.length);
+  }
+
   private markRemovedFiles(allExistingFiles: ScanCleanupRow[], seenPaths: Set<string>, now: string) { return markRemovedFiles(this.phaseContext(), allExistingFiles, seenPaths, now); }
 
   private async runScan(libraryRoots: string[]) {
     let metadataQueue: ReturnType<typeof createMetadataQueue> | null = null;
     const metadataUpdates: MetadataUpdateRecord[] = [];
+    const fileWrites: ScanFileRecord[] = [];
     // Files actually added or updated by this run, in discovery order.
     // Collected outside the try so a partial failure still hands off the
     // arrivals that landed (#234).
     const arrivals: string[] = [];
     let lastScannedAt = new Date().toISOString();
+    this.pendingRows.clear();
 
     try {
       const seenPaths = new Set<string>();
@@ -158,16 +207,44 @@ export class ScanRunner implements ScannerService {
       lastScannedAt = new Date().toISOString();
       metadataQueue = createMetadataQueue(
         METADATA_CONCURRENCY,
-        (record) => {
+        (record, task) => {
           this.status.metadataProcessed += 1;
-          metadataUpdates.push(record);
+          const row = task.row;
+          if (row) {
+            // Changed or new file: the single write happens here, once
+            // extraction has produced the metadata.
+            this.pendingRows.delete(record.path);
+            fileWrites.push(toScanFileRecord(row, record));
+            if (fileWrites.length >= METADATA_WRITE_BATCH_SIZE) {
+              this.flushFileWrites(fileWrites, lastScannedAt);
+            }
+            return;
+          }
 
+          // Unchanged row during the extractor refresh sweep: metadata columns
+          // only, and only where a value actually differs.
+          metadataUpdates.push({ ...record, fileSize: task.fileSize });
           if (metadataUpdates.length >= METADATA_WRITE_BATCH_SIZE) {
             this.flushMetadataUpdates(metadataUpdates);
           }
         },
         this.metadataExtractor,
         () => this.incrementScanErrors(),
+        {
+          onAdmit: (task) => {
+            if (task.row) this.pendingRows.set(task.filePath, task.row);
+          },
+          onFailure: (task) => {
+            // A file whose extraction failed is still indexed, with null
+            // metadata, so discovery never silently drops it.
+            if (!task.row) return;
+            this.pendingRows.delete(task.filePath);
+            fileWrites.push(toScanFileRecord(task.row, null));
+            if (fileWrites.length >= METADATA_WRITE_BATCH_SIZE) {
+              this.flushFileWrites(fileWrites, lastScannedAt);
+            }
+          },
+        },
       );
 
       const healthyRoots = await discoverRoots(this.phaseContext(), libraryRoots, lastScannedAt, seenPaths, metadataQueue, arrivals);
@@ -175,6 +252,7 @@ export class ScanRunner implements ScannerService {
       this.status.phase = "metadata";
       this.emitProgress();
       await metadataQueue.onIdle();
+      this.flushFileWrites(fileWrites, lastScannedAt);
       this.flushMetadataUpdates(metadataUpdates);
 
       this.markRemovedFiles(allExistingFiles.filter((file) => file.libraryRoot !== null && healthyRoots.has(file.libraryRoot)), seenPaths, lastScannedAt);
@@ -203,10 +281,19 @@ export class ScanRunner implements ScannerService {
       this.emitProgress();
     } catch (error) {
       metadataQueue?.cancel();
+      // Files whose row write was deferred must still be indexed even when the
+      // run aborts: a discovered file never disappears because its extraction
+      // never ran.
+      for (const row of this.pendingRows.values()) {
+        fileWrites.push(toScanFileRecord(row, null));
+      }
+      this.pendingRows.clear();
+      try { this.flushFileWrites(fileWrites, lastScannedAt); } catch (flushError) { console.error("Could not persist buffered scan rows", flushError); }
       try { this.flushMetadataUpdates(metadataUpdates); } catch (flushError) { console.error("Could not persist buffered scan metadata", flushError); }
       finishScanStatus(this.status, error);
       this.emitProgress();
     } finally {
+      this.pendingRows.clear();
       this.status.running = false;
       this.onComplete?.({ startedAt: lastScannedAt, fileIds: arrivals });
       this.emitProgress();

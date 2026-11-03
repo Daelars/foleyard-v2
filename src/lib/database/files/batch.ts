@@ -51,7 +51,7 @@ export function batchUpsertFiles(context: FileRepositoryContext, records: ScanFi
     const txn = context.sqlite.transaction((batchRecords: ScanFileRecord[]) => {
       for (const record of batchRecords) {
         stmt.run(
-          uuid(),
+          record.id ?? uuid(),
           record.path,
           record.filename,
           record.libraryRoot ?? null,

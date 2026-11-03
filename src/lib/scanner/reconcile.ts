@@ -1,7 +1,7 @@
 import { mapConcurrent } from "@yard-core";
 import path from "node:path";
-import type { ScanFileRecord } from "@yard-core";
-import type { ScanCleanupRow, ScanPhaseContext, MetadataTask } from "./types";
+import { v4 as uuid } from "uuid";
+import type { MetadataTask, PendingFileRow, ScanCleanupRow, ScanPhaseContext } from "./types";
 import type { createMetadataQueue } from "./metadata-queue";
 
 function normalizeDirectory(rootPath: string, filePath: string) {
@@ -17,9 +17,6 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
     const existingByPath = new Map(
       context.fileRepo.getFilesByPaths(filePaths).map((file) => [file.path, file]),
     );
-    const touchActivePaths: string[] = [];
-    const upsertRecords: ScanFileRecord[] = [];
-    const newPaths: string[] = [];
     // Metadata refreshes to queue for files whose row itself is unchanged.
     const refreshTasks: MetadataTask[] = [];
 
@@ -41,28 +38,35 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
 
       const { filePath, stats } = result;
       const existing = existingByPath.get(filePath);
+      // Overlapping roots can discover the same path twice in one run; the
+      // first discovery's row may still be waiting for its metadata. Treat the
+      // pending row as the existing row so both discoveries share one id.
+      const pending = existing ? undefined : context.pendingRows.get(filePath);
+      const stored = existing ?? pending;
       const filename = path.basename(filePath);
       const format = path.extname(filePath).toLowerCase().slice(1) || null;
       const mtimeMs = Math.trunc(stats.mtimeMs);
       const directory = normalizeDirectory(normalizedRoot, filePath);
       const changed =
-        !existing ||
-        existing.duration === null ||
-        existing.fileSize !== stats.size ||
-        existing.mtimeMs !== mtimeMs ||
-        existing.removedAt !== null ||
-        normalizeStoredDirectory(existing.directory) !== normalizeStoredDirectory(directory);
-      const ownershipChanged = existing?.libraryRoot !== normalizedRoot;
+        !stored ||
+        // A row with no duration that no extraction outcome accounts for is
+        // still unread; a recorded outcome means extraction already tried and
+        // found nothing, so the row is settled until size, mtime or the
+        // extractor version changes.
+        existing?.duration === null ||
+        stored.fileSize !== stats.size ||
+        stored.mtimeMs !== mtimeMs ||
+        (existing?.removedAt ?? null) !== null ||
+        normalizeStoredDirectory(stored.directory) !== normalizeStoredDirectory(directory);
+      const ownershipChanged = stored?.libraryRoot !== normalizedRoot;
 
       seenPaths.add(filePath);
       context.status.indexed += 1;
 
       if (!changed && !ownershipChanged && existing) {
-        // Already active with unchanged ownership: only the timestamps
-        // move. This keeps the browse indexes out of the write path and
-        // is equivalent to the generic touch for this state, where
-        // removed_at is already NULL and library_root is unchanged.
-        touchActivePaths.push(filePath);
+        // Already active with unchanged ownership: nothing about the row is
+        // stale, so the scan writes nothing for it. Removal detection uses the
+        // in-memory seen set, not a row timestamp.
         context.status.skippedUnchanged += 1;
         if (context.refreshAllMetadata) {
           // One-time repair after an extractor upgrade: re-read the file
@@ -71,6 +75,7 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
           refreshTasks.push({
             filePath,
             fileSize: stats.size,
+            mtimeMs,
             filename,
             format,
             fullParse: true,
@@ -79,43 +84,27 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
         continue;
       }
 
-      upsertRecords.push({
+      // The id is assigned here so the arrival list is exact without a second
+      // read after the write lands.
+      const row: PendingFileRow = {
+        id: stored?.id ?? uuid(),
         path: filePath,
         filename,
         libraryRoot: normalizedRoot,
         directory,
         format,
-        codec: null,
-        duration: null,
-        sampleRate: null,
-        bitDepth: null,
-        channels: null,
         fileSize: stats.size,
         mtimeMs,
-        removedAt: null,
         lastScannedAt,
-      });
+      };
 
-      if (existing) {
+      if (existing || pending) {
         context.status.updated += 1;
-        arrivals.push(existing.id);
       } else {
         context.status.added += 1;
-        newPaths.push(filePath);
       }
-    }
+      arrivals.push(row.id);
 
-    context.fileRepo.batchTouchActiveFiles(touchActivePaths, lastScannedAt);
-    context.fileRepo.batchUpsertFiles(upsertRecords, lastScannedAt);
-    if (newPaths.length > 0) {
-      // New rows get their ids at insert; resolve them so the arrival list
-      // matches the files the scan actually added.
-      for (const file of context.fileRepo.getFilesByPaths(newPaths)) {
-        arrivals.push(file.id);
-      }
-    }
-
-    for (const record of upsertRecords) {
       // Unknown files escalate to a full parse in the same job when the
       // header cannot see required fields (B05): header-first is preserved
       // inside extractMetadata, so files with complete headers never pay
@@ -123,13 +112,14 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
       // unless the extractor changed under them.
       // Awaitable admission pauses discovery while the waiting list is at
       // capacity instead of growing an unbounded backlog.
-      const prior = existingByPath.get(record.path);
       await metadataQueue.enqueue({
-        filePath: record.path,
-        fileSize: record.fileSize ?? 0,
-        filename: record.filename,
-        format: record.format,
-        fullParse: !prior || prior.duration === null || context.refreshAllMetadata,
+        filePath,
+        fileSize: stats.size,
+        mtimeMs,
+        filename,
+        format,
+        fullParse: !existing || existing.duration === null || context.refreshAllMetadata,
+        row,
       });
     }
 
@@ -158,4 +148,3 @@ export function markRemovedFiles(context: ScanPhaseContext, allExistingFiles: Sc
     const relinkedFiles = context.fileRepo.reconcileMovedFiles();
     context.status.removed = Math.max(0, context.status.removed - relinkedFiles);
   }
-

@@ -61,6 +61,12 @@ export interface PathValidation {
 }
 
 export interface ScanFileRecord {
+  /**
+   * Caller-assigned row id. The scanner assigns it before extraction so the
+   * arrival list resolves without a second read; storage generates one when
+   * absent.
+   */
+  id?: string;
   path: string;
   filename: string;
   libraryRoot?: string | null;

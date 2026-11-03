@@ -174,6 +174,38 @@ export class SqliteSettingsRepository implements SettingsRepository {
       })
       .run();
   }
+
+  /**
+   * Extractor version that last wrote this index, 0 when it predates the
+   * marker. The scanner re-reads every file once when it lags
+   * `METADATA_EXTRACTION_VERSION`.
+   */
+  getMetadataExtractionVersion(): number {
+    const row = this.db
+      .select()
+      .from(schema.settings)
+      .where(eq(schema.settings.key, "metadata_extraction_version"))
+      .get();
+
+    const version = Number.parseInt(row?.value ?? "0", 10);
+    return Number.isFinite(version) ? version : 0;
+  }
+
+  setMetadataExtractionVersion(version: number): void {
+    const now = new Date().toISOString();
+
+    this.db.insert(schema.settings)
+      .values({
+        key: "metadata_extraction_version",
+        value: String(version),
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.settings.key,
+        set: { value: String(version), updatedAt: now },
+      })
+      .run();
+  }
 }
 
 let _settingsRepo: SqliteSettingsRepository | null = null;
@@ -195,3 +227,6 @@ export const setExtensionEnabled = (extId: string, enabled: boolean) => getSetti
 export const getLibraryStats = () => getSettingsRepo().getLibraryStats();
 export const getOnboardingVersion = () => getSettingsRepo().getOnboardingVersion();
 export const setOnboardingVersion = (version: number) => getSettingsRepo().setOnboardingVersion(version);
+export const getMetadataExtractionVersion = () => getSettingsRepo().getMetadataExtractionVersion();
+export const setMetadataExtractionVersion = (version: number) =>
+  getSettingsRepo().setMetadataExtractionVersion(version);

@@ -35,7 +35,11 @@ phases:
    removed, new/changed files queued.
 3. **Metadata-queue** — `metadata-queue.ts` extracts metadata with
    concurrency 16 and write batches of 250 (`METADATA_CONCURRENCY`,
-   `METADATA_WRITE_BATCH_SIZE` in `scan-runner.ts`).
+   `METADATA_WRITE_BATCH_SIZE` in `scan-runner.ts`). The first run after a
+   `METADATA_EXTRACTION_VERSION` bump (`src/lib/metadata.ts`) re-reads every
+   file's metadata once without rewriting its row or re-triggering
+   auto-tag, then records the version in the `metadata_extraction_version`
+   setting so later runs stay incremental.
 4. **Progress** — `progress.ts` (`createScanStatus`/`finishScanStatus`)
    maintains `ScanStatus { running, phase, discovered, indexed,
    skippedUnchanged, metadataProcessed, added, updated, removed, failed,

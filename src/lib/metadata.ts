@@ -1,4 +1,4 @@
-import { open, stat } from 'fs/promises';
+import { stat } from 'fs/promises';
 import * as mm from 'music-metadata';
 import * as path from 'path';
 
@@ -13,17 +13,47 @@ export interface AudioMetadata {
   fileSize: number | null;
 }
 
-const HEADER_READ_BYTES = 32768;
+/**
+ * Version of the extraction rules in this module.
+ *
+ * Bump it whenever a change here would produce a different value for a file
+ * that is already indexed. The scanner compares this with the
+ * `metadata_extraction_version` setting and re-reads every file once after a
+ * bump, so an extractor fix also repairs rows written by the old rules instead
+ * of leaving them stale forever (see `src/lib/scanner/run-scan.ts`).
+ */
+export const METADATA_EXTRACTION_VERSION = 2;
 
-const MIME_TYPES: Record<string, string> = {
-  aac: 'audio/aac',
-  aiff: 'audio/aiff',
-  flac: 'audio/flac',
-  m4a: 'audio/mp4',
-  mp3: 'audio/mpeg',
-  ogg: 'audio/ogg',
-  wav: 'audio/wav',
-};
+/**
+ * music-metadata computes some durations from the file *size*: the WAV data
+ * chunk is clamped to the bytes that actually follow it, and a CBR MP3
+ * duration is `mpegSize / bitrate`. Both calculations read
+ * `tokenizer.fileInfo.size`, so the tokenizer must know the real file length.
+ * Parsing a truncated buffer instead reports the buffer length as the file
+ * size, which is what turned a 4.6 MB, 96 kHz/24-bit stereo WAV into 0.0568 s
+ * (the audio that fits in the old 32 KiB header window) and a large CBR MP3
+ * into a couple of seconds.
+ *
+ * `parseFile` opens the file through a tokenizer that reports the stat size
+ * and seeks instead of reading sequentially, so the header pass still touches
+ * only the bytes the parser asks for (a WAV header is ~44 bytes; chunk
+ * payloads are skipped, not read).
+ */
+function parseHeader(filePath: string) {
+  return mm.parseFile(filePath, { duration: false, skipCovers: true });
+}
+
+function parseFull(filePath: string) {
+  return mm.parseFile(filePath, { duration: true, skipCovers: true });
+}
+
+/** `Infinity`/`NaN` come out of corrupt headers; store "unknown" instead. */
+function normalizeDuration(duration: number | undefined): number | null {
+  if (duration == null || !Number.isFinite(duration) || duration < 0) {
+    return null;
+  }
+  return duration;
+}
 
 function toAudioMetadata(
   metadata: mm.IAudioMetadata,
@@ -35,7 +65,7 @@ function toAudioMetadata(
     filename,
     format,
     codec: metadata.format.codec ?? null,
-    duration: metadata.format.duration ?? null,
+    duration: normalizeDuration(metadata.format.duration),
     sampleRate: metadata.format.sampleRate ?? null,
     bitDepth: metadata.format.bitsPerSample ?? null,
     channels: metadata.format.numberOfChannels ?? null,
@@ -43,8 +73,13 @@ function toAudioMetadata(
   };
 }
 
+/**
+ * The header pass is deliberately allowed to leave fields out (`duration:
+ * false` skips the full-file walk a VBR MP3 without an Xing header needs), so
+ * missing required fields escalate to a full parse in the same job.
+ */
 function needsFullParse(metadata: mm.IAudioMetadata, format: string | null) {
-  if (metadata.format.duration == null) {
+  if (normalizeDuration(metadata.format.duration) == null) {
     return true;
   }
 
@@ -53,24 +88,6 @@ function needsFullParse(metadata: mm.IAudioMetadata, format: string | null) {
   }
 
   return ['wav', 'flac', 'aiff'].includes(format ?? '') && metadata.format.bitsPerSample == null;
-}
-
-async function parseHeader(filePath: string, fileSize: number, format: string | null) {
-  const file = await open(filePath, 'r');
-
-  try {
-    const headerSize = Math.min(fileSize, HEADER_READ_BYTES);
-    const header = Buffer.allocUnsafe(headerSize);
-    const { bytesRead } = await file.read(header, 0, headerSize, 0);
-
-    return await mm.parseBuffer(
-      header.subarray(0, bytesRead),
-      { mimeType: format ? MIME_TYPES[format] : undefined, path: filePath, size: fileSize },
-      { skipCovers: true },
-    );
-  } finally {
-    await file.close();
-  }
 }
 
 export async function extractMetadata(
@@ -89,17 +106,17 @@ export async function extractMetadata(
   const fullParse = options?.fullParse ?? true;
 
   try {
-    const headerMetadata = await parseHeader(filePath, fileSize, ext);
+    const headerMetadata = await parseHeader(filePath);
 
     if (!fullParse || !needsFullParse(headerMetadata, ext)) {
       return toAudioMetadata(headerMetadata, filename, ext, fileSize);
     }
 
-    const fullMetadata = await mm.parseFile(filePath, { duration: true, skipCovers: true });
+    const fullMetadata = await parseFull(filePath);
     return toAudioMetadata(fullMetadata, filename, ext, fileSize);
   } catch (error) {
     if (fullParse) {
-      const fullMetadata = await mm.parseFile(filePath, { duration: true, skipCovers: true });
+      const fullMetadata = await parseFull(filePath);
       return toAudioMetadata(fullMetadata, filename, ext, fileSize);
     }
     throw error;

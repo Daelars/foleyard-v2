@@ -25,10 +25,14 @@ export class ScanRunner implements ScannerService {
   private getLibraryRoots: () => string[];
   private fs: FileSystemSeam;
   private metadataExtractor: MetadataSeam;
+  private shouldRefreshAllMetadata?: () => boolean;
+  private onMetadataRefreshed?: () => void;
   private onProgress?: (status: ScanStatus) => void;
   private onComplete?: (completion: { startedAt: string; fileIds: string[] }) => void;
 
   private status = createScanStatus();
+  /** Read once per run from `shouldRefreshAllMetadata` in `startScan`. */
+  private refreshAllMetadata = false;
 
   private activeScan: Promise<void> | null = null;
 
@@ -38,6 +42,14 @@ export class ScanRunner implements ScannerService {
     getLibraryRoots: () => string[];
     fs: FileSystemSeam;
     metadataExtractor: MetadataSeam;
+    /**
+     * True while the index was written by an older metadata extractor; the
+     * run then re-reads every file's metadata once (see
+     * `METADATA_EXTRACTION_VERSION` in `src/lib/metadata.ts`).
+     */
+    shouldRefreshAllMetadata?: () => boolean;
+    /** Fires after a run that refreshed every file's metadata succeeded. */
+    onMetadataRefreshed?: () => void;
     onProgress?: (status: ScanStatus) => void;
     /**
      * Fires once per finished run, success or failure, with the files the
@@ -52,6 +64,8 @@ export class ScanRunner implements ScannerService {
     this.getLibraryRoots = deps.getLibraryRoots;
     this.fs = deps.fs;
     this.metadataExtractor = deps.metadataExtractor;
+    this.shouldRefreshAllMetadata = deps.shouldRefreshAllMetadata;
+    this.onMetadataRefreshed = deps.onMetadataRefreshed;
     this.onProgress = deps.onProgress;
     this.onComplete = deps.onComplete;
   }
@@ -87,6 +101,7 @@ export class ScanRunner implements ScannerService {
     }
 
     this.resetScanStatus(libraryRoots.join(path.delimiter));
+    this.refreshAllMetadata = this.shouldRefreshAllMetadata?.() ?? false;
 
     this.activeScan = this.runScan(libraryRoots);
     void this.activeScan.finally(() => {
@@ -97,7 +112,7 @@ export class ScanRunner implements ScannerService {
   }
 
   private phaseContext() {
-    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
+    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, refreshAllMetadata: this.refreshAllMetadata, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
   }
 
   private emitProgress() {
@@ -165,6 +180,17 @@ export class ScanRunner implements ScannerService {
       this.markRemovedFiles(allExistingFiles.filter((file) => file.libraryRoot !== null && healthyRoots.has(file.libraryRoot)), seenPaths, lastScannedAt);
 
       finishScanStatus(this.status);
+      // Record the sweep only for a finished run over a readable root: a
+      // failed scan, or one where every root was offline, must retry the
+      // refresh next time rather than leave stale rows behind.
+      if (this.refreshAllMetadata && healthyRoots.size > 0) {
+        try {
+          this.onMetadataRefreshed?.();
+        } catch (error) {
+          console.warn("Could not record the metadata refresh", error);
+        }
+        this.refreshAllMetadata = false;
+      }
       // Refresh SQLite query statistics after the import so browse queries
       // get the ordered index plans the statistics were measured for. This
       // runs outside the interactive request path; a failure is not worth

@@ -79,6 +79,11 @@ Details and limits:
 - **No Keep.** Folder Janitor has no ignore/exclusion store today, so
   the shelf does not offer Keep; persist an ignore only when the tool
   gains one. Rows only offer Remove.
+- **Snapshot shelf costs one batched lookup.** `list-shelf` resolves
+  every stored finding id in one `library.getFiles` call instead of one
+  `library.getFile` per id, then slices the page from the live
+  findings. The shelf lists on mount and on every v2 event, so the old
+  per-id loop cost one index query per stored finding on each render.
 - **Bounds.** The snapshot keeps at most `MAX_SHELF_FINDINGS` (500)
   file findings; `list-shelf` returns at most 100 rows and reports the
   full live count as `total`, so the badge stays honest when the page
@@ -100,6 +105,15 @@ Details and limits:
 - **Bounds.** Up to `MAX_SCAN_RECORDS` (50,000) index records and
   `MAX_FOLDER_LISTINGS` (5,000) directory listings per scan; exceeding
   either sets `truncated`.
+- **Listing cost.** The walk asks the listing op for names and kinds
+  only (`withSizes: false`): it never uses byte sizes, so it does not
+  pay one stat per file. The op serves a folder's pages from one
+  authorized read, and every folder is still canonicalized
+  (`realpath` + containment) immediately before it is read, so a
+  directory swapped for a link is denied; only the Library root path is
+  resolved once per walk. A folder the guards refuse (a dangling link,
+  for example) still marks the whole walk incomplete, exactly as
+  before: `truncated: true` and no missing-file pass.
 - **Destructive deletes are contained.** `delete-folders` runs through
   the authorized delete op: the folder must sit strictly inside a
   Library root (never a root itself) and must still be empty at delete

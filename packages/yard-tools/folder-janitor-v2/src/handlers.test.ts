@@ -102,6 +102,8 @@ type World = {
   host: ExtensionV2Host;
   removed: string[];
   markedRemoved: string[];
+  calls: { getFile: number; getFiles: number };
+  listRequests: Array<{ path: string; withSizes: boolean | undefined }>;
   definition: ExtensionV2Definition;
 };
 
@@ -112,9 +114,16 @@ function world(overrides?: { granted?: string[] }): World {
   const granted = overrides?.granted ?? FULL;
   const files = FILES.map((file) => ({ ...file }));
   const byId = new Map(files.map((file) => [file.id, file]));
+  const calls = { getFile: 0, getFiles: 0 };
   const library: V2LibraryReadPorts = {
-    getFileById: (id) => byId.get(id) ?? null,
-    getFilesByIds: (ids) => ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : [])),
+    getFileById: (id) => {
+      calls.getFile += 1;
+      return byId.get(id) ?? null;
+    },
+    getFilesByIds: (ids) => {
+      calls.getFiles += 1;
+      return ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+    },
     listPage: () => ({ files, nextCursor: null }),
   };
   const tree = new Map<string, V2DirectoryEntry[]>([
@@ -148,7 +157,8 @@ function world(overrides?: { granted?: string[] }): World {
   const folderPorts: V2FolderScanPorts = {
     libraryRoots: () => ["/lib"],
     pathIo: () => fakePathIo(knownPaths),
-    listDirectory: async (canonical) => {
+    listDirectory: async (canonical, options) => {
+      listRequests.push({ path: canonical, withSizes: options?.withSizes });
       const entries = tree.get(canonical);
       if (!entries) throw Object.assign(new Error(`ENOENT: ${canonical}`), { code: "ENOENT" });
       return entries.map((entry) => ({ ...entry }));
@@ -159,6 +169,7 @@ function world(overrides?: { granted?: string[] }): World {
     },
   };
   const markedRemoved: string[] = [];
+  const listRequests: Array<{ path: string; withSizes: boolean | undefined }> = [];
   const stateStore = new Map<string, unknown>();
   const mutationPorts: V2LibraryMutationPorts = {
     markRemovedByPaths: (paths) => {
@@ -211,7 +222,7 @@ function world(overrides?: { granted?: string[] }): World {
   };
   const host = new ExtensionV2Host(services);
   registerFolderJanitorV2Handlers(host);
-  return { host, removed, markedRemoved, definition };
+  return { host, removed, markedRemoved, calls, listRequests, definition };
 }
 
 function immediateValue<T>(result: unknown): T {
@@ -246,6 +257,9 @@ describe("folder-janitor-v2 scan-library", () => {
     expect(value.issueKinds).toContain("empty-folder");
     expect(byKind.get("missing-file")).toEqual(["gone"]);
     expect(value.truncated).toBe(false);
+    // The walk only needs names and kinds, so no per-file stat.
+    expect(w.listRequests.length).toBeGreaterThan(0);
+    expect(w.listRequests.every((request) => request.withSizes === false)).toBe(true);
     const command = w.definition.commands.find((c) => c.id === FOLDER_JANITOR_V2_SCAN_LIBRARY)!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
   });
@@ -422,6 +436,17 @@ describe("folder-janitor-v2 shelf", () => {
     const page = await listShelf(w, { limit: 1 });
     expect(page.items).toHaveLength(1);
     expect(page.total).toBe(3);
+  });
+
+  it("resolves every finding with one batched lookup, not one per id", async () => {
+    const w = world();
+    await scanLibrary(w);
+    w.calls.getFile = 0;
+    w.calls.getFiles = 0;
+    const page = await listShelf(w);
+    expect(page.total).toBe(3);
+    expect(w.calls.getFiles).toBe(1);
+    expect(w.calls.getFile).toBe(0);
   });
 
   it("removes one finding through the row's verb and drops the row", async () => {

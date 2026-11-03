@@ -183,6 +183,7 @@ export {
   denyV2FolderOperations,
   type V2DirectoryEntry,
   type V2DirectoryEntryKind,
+  type V2DirectoryListingOptions,
   type V2FolderFactoryArgs,
   type V2FolderOperations,
   type V2FolderScanPorts,

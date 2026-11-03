@@ -168,7 +168,12 @@ of snapshot writes. Batched writes through the tag operation
 Batch reads and writes avoid per-row database work: `library.getFiles`
 resolves many ids in one bounded round-trip (`src/lib/database/files/by-ids.ts`),
 and `attachMany` accepts the resolved live set so membership writes do
-not re-read each file. Extension state is stored one key per row
+not re-read each file. Folder listings follow the same rule: the op
+returns each page from one authorized directory read, reuses that read
+for the invocation's later pages, and fills file sizes only when the
+caller opts in (`withSizes`), with a bounded stat fan-out. Every folder
+is still canonicalized immediately before it is read; only the Library
+root path is resolved once per invocation. Extension state is stored one key per row
 (`v2state:<id>:key:<key>`) rather than as one whole-extension blob, so
 writing a small key never rewrites a 100 KB candidate queue; the legacy
 `v2state:<id>` blob is migrated on first read. Post-scan Auto Tag uses

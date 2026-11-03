@@ -7,10 +7,11 @@ import { resolveFfmpegExecutable } from "./ffmpeg";
  * that already ships with the app.
  *
  * Measurement used to be a hand-written TypeScript DSP pass over the whole
- * decoded file: one 60-minute MP3 cost about 100 s of synchronous work on the
- * server's event loop and the decode held the entire file in memory. FFmpeg's
- * `ebur128` filter is the same standard, natively implemented and streaming,
- * so it measures the same numbers without decoding into JavaScript at all.
+ * decoded file: one 60-minute MP3 cost about 70 s of the server's CPU, peaked
+ * near 4 GB of RSS, and blocked its event loop for the length of the
+ * measurement. FFmpeg's `ebur128` filter is the same standard, natively
+ * implemented and streaming, so it measures the same numbers without decoding
+ * into JavaScript at all.
  *
  * The chain mirrors the decode convention the old implementation relied on:
  * every file is resampled to stereo at {@link ANALYSIS_SAMPLE_RATE} first, so

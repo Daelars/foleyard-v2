@@ -18,11 +18,12 @@ algorithm change invalidates old measurements instead of silently mixing
 definitions.
 
 Revision (2026-11): measurement used to be a hand-written TypeScript DSP
-pass over the whole decoded file. A 60-minute MP3 cost about 100 s of
-synchronous work and 1.4 GB of decoded audio inside the server process,
-which stalled every request for the duration. FFmpeg's `ebur128` already
-implements the same standard natively and streams, so the server process
-now only parses the summary. Parity was measured on 160 varied Library
+pass over the whole decoded file. A 60-minute MP3 cost about 70 s of the
+server process's CPU (103 s wall on the machine that first measured it),
+peaked near 4 GB of RSS, and stalled every other request while the
+synchronous measure ran. FFmpeg's `ebur128` already implements the same
+standard natively and streams, so the server process now only parses the
+summary: the same file costs about 30 s of child-process CPU and 37 MB. Parity was measured on 160 varied Library
 files before the switch: integrated loudness within 0.05 LU (the printed
 summary has one decimal), sample peak identical, decoded duration
 identical, and true peak within 0.2 dB on 159 of 160 files (worst case
@@ -90,6 +91,6 @@ arriving late updates the gain without swapping the blind slots.
 - The pane can render `null` levels honestly and offer an "analyze"
   command; it must not invent numbers for pending or failed measurements.
 - A measurement costs tens of seconds of child-process CPU on long files
-  (about 45 s for 60 minutes of MP3) but no server memory and no
+  (about 30 s for 60 minutes of MP3) but no server memory and no
   event-loop time; it always runs in the background queue, never on the
   request path.

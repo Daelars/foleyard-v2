@@ -57,10 +57,10 @@ Loudness follows ITU-R BS.1770-4: K-weighting, 400 ms blocks on a 100 ms
 hop, a -70 LUFS absolute gate and a -10 LU relative gate. A 1 kHz sine at
 -20 dBFS peak reads about -20 LUFS. FFmpeg's `ebur128` filter performs
 the measurement natively over the decoded samples, so a 60-minute file
-costs about 45 s of that child process's CPU and 37 MB of memory while
+costs about 30 s of that child process's CPU and 37 MB of memory while
 the server's own heap and event loop are untouched (the measurement used
-to be a synchronous TypeScript pass worth about 100 s and 1.4 GB in the
-server process).
+to be a TypeScript pass in the server process costing about 70 s of its
+CPU and up to 4 GB of RSS, blocking other requests while it ran).
 
 Because it supplies the peaks, samples are read as stereo at 48 kHz
 before measuring, exactly as the decoded-audio path did: mono sources

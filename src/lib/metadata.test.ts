@@ -2,8 +2,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import {
+  audioData,
+  buildCbrMp3,
+  buildWav,
+  createFixtureDir,
+  encodeFlac,
+  encodeM4a,
+  pcmFormatChunk,
+} from "@/lib/__fixtures__/audio-fixtures";
 import { extractMetadata } from "@/lib/metadata";
 import { cbrMp3Buffer, flacBuffer, wavBuffer } from "@/test/audio-fixtures";
 
@@ -29,6 +38,22 @@ function scratch(name: string, contents: Buffer) {
 afterEach(() => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
+
+let fixtureDir: string;
+
+beforeAll(() => {
+  fixtureDir = createFixtureDir();
+}, 120_000);
+
+afterAll(() => {
+  fs.rmSync(fixtureDir, { recursive: true, force: true });
+});
+
+function scratchFixture(name: string, contents: Buffer) {
+  const target = path.join(fixtureDir, name);
+  fs.writeFileSync(target, contents);
+  return target;
+}
 
 describe("wav durations", () => {
   const cases: Array<{
@@ -133,6 +158,96 @@ describe("other formats", () => {
     expect(metadata.sampleRate).toBe(96000);
     expect(metadata.bitDepth).toBe(24);
     expect(metadata.channels).toBe(2);
+  });
+});
+
+describe("header probe and fallback", () => {
+  it("reads a WAVE_FORMAT_EXTENSIBLE header without music-metadata", async () => {
+    const fmt = pcmFormatChunk({
+      formatTag: 0xfffe,
+      extensibleSubFormat: 0x0001,
+      channels: 2,
+      sampleRate: 96000,
+      bitDepth: 24,
+    });
+    const target = scratchFixture(
+      "extensible.wav",
+      buildWav([fmt, { id: "data", data: audioData(96000, 6) }]),
+    );
+
+    const metadata = await extractMetadata(target, { fullParse: false });
+
+    expect(metadata.codec).toBe("non-PCM (65534)");
+    expect(metadata.duration).toBeCloseTo(1, 6);
+    expect(metadata.sampleRate).toBe(96000);
+    expect(metadata.bitDepth).toBe(24);
+    expect(metadata.channels).toBe(2);
+    expect(metadata.format).toBe("wav");
+  });
+
+  it("falls back to music-metadata for M4A", async () => {
+    const target = encodeM4a(fixtureDir, "fallback.m4a", {
+      sampleRate: 44100,
+      channels: 2,
+      seconds: 0.5,
+    });
+
+    const metadata = await extractMetadata(target, { fullParse: false });
+
+    expect(metadata.codec).toContain("AAC");
+    expect(metadata.sampleRate).toBe(44100);
+    expect(metadata.channels).toBe(2);
+    expect(metadata.duration).toBeCloseTo(0.5, 1);
+  });
+
+  it("falls back to music-metadata for FLAC", async () => {
+    const target = encodeFlac(
+      fixtureDir,
+      "fallback.flac",
+      { sampleRate: 96000, channels: 2, seconds: 0.75 },
+      24,
+    );
+
+    const metadata = await extractMetadata(target, { fullParse: false });
+
+    expect(metadata.codec).toBe("FLAC");
+    expect(metadata.duration).toBeCloseTo(0.75, 2);
+    expect(metadata.sampleRate).toBe(96000);
+    expect(metadata.bitDepth).toBe(24);
+    expect(metadata.channels).toBe(2);
+  });
+
+  it("keeps a VBR mp3 without a frame count on the full-parse fallback", async () => {
+    // Four alternating bitrates: the probe declines, and the escalated
+    // music-metadata pass walks every frame. 20 * 1152 / 44100 = 0.5224 s.
+    const frames = Array.from({ length: 20 }, (_, index) =>
+      buildCbrMp3({
+        frames: 1,
+        sampleRate: 44100,
+        bitrateKbps: index % 2 === 0 ? 128 : 192,
+      }),
+    );
+    const target = scratchFixture("vbr-no-header.mp3", Buffer.concat(frames));
+
+    const metadata = await extractMetadata(target, { fullParse: true });
+
+    expect(metadata.codec).toBe("MPEG 1 Layer 3");
+    expect(metadata.duration).toBeCloseTo((20 * 1152) / 44100, 2);
+  });
+
+  it("does not treat an ID3 payload in a .wav as an mp3 (extension picks the parser)", async () => {
+    // The library has a `.wav` that is really an ID3/MP3 file. music-metadata
+    // picks the WAVE parser from the extension and reports nothing; the probe
+    // sees MPEG frames but must not override that.
+    const target = scratchFixture(
+      "misnamed.wav",
+      buildCbrMp3({ frames: 20, sampleRate: 44100, bitrateKbps: 128 }),
+    );
+
+    const metadata = await extractMetadata(target, { fullParse: false });
+
+    expect(metadata.codec).toBeNull();
+    expect(metadata.duration).toBeNull();
   });
 });
 

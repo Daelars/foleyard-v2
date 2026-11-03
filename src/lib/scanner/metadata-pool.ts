@@ -84,7 +84,7 @@ export interface MetadataWorkerHandle {
 }
 
 export interface MetadataPoolOptions {
-  /** Defaults to `FOLEYARD_METADATA_WORKERS`, then clamp(cores - 2, 2, 8). */
+  /** Defaults to `FOLEYARD_METADATA_WORKERS`, then clamp(cores - 2, 2, 4). */
   workerCount?: number;
   batchSize?: number;
   maxInFlightPerWorker?: number;
@@ -125,7 +125,15 @@ function parseWorkerCount(value: string | undefined): number | null {
 /**
  * Number of worker threads: the environment override wins (0 disables the
  * pool and extracts in-process, which is how the benchmark runs the control
- * arm), otherwise two fewer than the machine's usable cores, clamped to 2..8.
+ * arm), otherwise two fewer than the machine's usable cores, clamped to 2..4.
+ *
+ * The cap is 4, not 8: on the 16-thread reference machine (Ryzen 7 5700X) 4
+ * workers had the best 15,877-file cold-scan wall time and were within 5 % of
+ * the best 10,000-file local-disk wall time, at the lowest CPU and memory of
+ * any count above 3. Each extra worker costs ~20 MB of RSS, and 6 or 8 bought
+ * only 0-9 % wall. The measured table is in
+ * `scripts/performance/scan/BASELINE.md`; `bun run bench:scan -- --workers N`
+ * reproduces it. Machines with fewer cores still get at least 2.
  */
 export function defaultMetadataWorkerCount(
   env: Record<string, string | undefined> = process.env,
@@ -133,27 +141,33 @@ export function defaultMetadataWorkerCount(
 ): number {
   const override = parseWorkerCount(env[WORKERS_ENV]);
   if (override != null) return override;
-  return Math.min(Math.max(availableParallelism - 2, 2), 8);
+  return Math.min(Math.max(availableParallelism - 2, 2), 4);
 }
 
 /**
  * Bundler-resolved worker entry.
  *
- * `new Worker(new URL(...))` in static form is what Next's Turbopack (and
- * webpack) understands: it emits the worker as its own chunk and rewrites the
- * URL, so the same source works under `next dev`, `next start` and the
- * packaged server without a separate build step. The env override exists for
- * the benchmark, which runs the pool outside Next against a prebuilt bundle.
+ * The static form `new Worker("src/lib/metadata-worker.ts")` is what Turbopack
+ * (Next 16.2.6) understands: it emits the module as its own worker chunk and
+ * loads that chunk, so the same source works under `next dev`, `next start`
+ * and the packaged server without a separate build step.
+ *
+ * The entry is written project-root-relative because Turbopack 16.2.6
+ * resolves a worker entry against the Next.js project directory rather than
+ * the importing module, so the more idiomatic
+ * `new Worker(new URL("./metadata-worker.ts", import.meta.url))` form does not
+ * resolve from `src/lib/scanner/` (vercel/next.js#93427). Renaming or moving
+ * the entry means renaming this string.
+ *
+ * `FOLEYARD_METADATA_WORKER_PATH` overrides the entry with a prebuilt bundle.
+ * The scan benchmark uses it because it runs the pool outside Next (see
+ * `scripts/performance/scan/build.mjs`).
  */
 function spawnBundledWorker(): MetadataWorkerHandle {
   const override = process.env[WORKER_PATH_ENV];
   if (override) {
     return new Worker(pathToFileURL(override));
   }
-  // Turbopack (Next 16.2) resolves a worker entry relative to the Next.js
-  // project directory, not the importing module, so the entry is named from
-  // the project root. This path is what `next build` rewrites to its own
-  // worker chunk; `FOLEYARD_METADATA_WORKER_PATH` exists for the benchmark.
   return new Worker("src/lib/metadata-worker.ts");
 }
 

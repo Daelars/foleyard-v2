@@ -165,18 +165,23 @@ async function submit(pool: MetadataPool, count: number, prefix = "file") {
 }
 
 describe("defaultMetadataWorkerCount", () => {
-  it("clamps two fewer than the cores to 2..8", () => {
-    expect(defaultMetadataWorkerCount({}, 16)).toBe(8);
-    expect(defaultMetadataWorkerCount({}, 8)).toBe(6);
+  it("clamps two fewer than the cores to 2..4", () => {
+    expect(defaultMetadataWorkerCount({}, 16)).toBe(4);
+    expect(defaultMetadataWorkerCount({}, 64)).toBe(4);
+    expect(defaultMetadataWorkerCount({}, 8)).toBe(4);
+    expect(defaultMetadataWorkerCount({}, 6)).toBe(4);
+    expect(defaultMetadataWorkerCount({}, 5)).toBe(3);
+    expect(defaultMetadataWorkerCount({}, 4)).toBe(2);
     expect(defaultMetadataWorkerCount({}, 2)).toBe(2);
     expect(defaultMetadataWorkerCount({}, 1)).toBe(2);
   });
 
-  it("honours the environment override, including 0", () => {
+  it("honours the environment override, including 0 and counts above the default cap", () => {
     expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "4" }, 16)).toBe(4);
+    expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "8" }, 16)).toBe(8);
     expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "0" }, 16)).toBe(0);
-    expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "nope" }, 16)).toBe(8);
-    expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "-3" }, 16)).toBe(8);
+    expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "nope" }, 16)).toBe(4);
+    expect(defaultMetadataWorkerCount({ FOLEYARD_METADATA_WORKERS: "-3" }, 16)).toBe(4);
   });
 });
 

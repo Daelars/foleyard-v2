@@ -48,6 +48,8 @@ Options:
   --source-db <path>        database copy used by nochange/touch50
                             (default: $FOLEYARD_BENCH_SOURCE_DB or the review copy)
   --verify-durations <n>    random files checked against music-metadata (default: 200, 0 disables)
+  --workers <n>             metadata worker threads: sets FOLEYARD_METADATA_WORKERS
+                            (default: the pool's own default; 0 extracts in-process)
   --out <path>              JSON results path
                             (default: benchmarks/scan/results/<timestamp>.json)
   --seed <n>                RNG seed for row/file choices (default: 20261103)
@@ -58,6 +60,14 @@ Options:
 The benchmark only ever opens a throwaway database copy under
 benchmarks/scan/. It refuses %APPDATA%\\Foleyard, the checkout database and
 the source database, and never writes to the library root.
+
+Metadata extraction runs in the scanner's worker-thread pool. The launcher
+bundles src/lib/metadata-worker.ts and points the pool at it
+(FOLEYARD_METADATA_WORKER_PATH), so these numbers include worker startup and
+thread CPU. Every run records the worker count actually used and the jobs
+served in-process; if workers were requested and the pool fell back to
+in-process extraction, the benchmark exits non-zero instead of reporting a
+worker-less number.
 `;
 
 function parseArgs(argv) {
@@ -85,6 +95,16 @@ function parseArgs(argv) {
     throw new Error("--verify-durations must be a non-negative integer");
   }
 
+  // null means "let the pool choose"; 0 is the in-process control arm.
+  let workers = null;
+  if (values.has("workers")) {
+    const parsed = Number(values.get("workers"));
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      throw new Error("--workers must be a non-negative integer (0 extracts in-process)");
+    }
+    workers = parsed;
+  }
+
   const scenario = values.get("scenario") ?? "all";
   if (scenario !== "all" && !SCENARIOS.includes(scenario)) {
     throw new Error(`unknown --scenario ${scenario}; expected ${SCENARIOS.join(", ")} or all`);
@@ -104,6 +124,7 @@ function parseArgs(argv) {
     root: path.resolve(values.get("root") ?? "P:\\SoundLibary"),
     sourceDb,
     verify,
+    workers,
     seed: Number(values.get("seed") ?? 20261103),
     keep: values.get("keep") === "true",
     timeoutMs: timeoutMinutes * 60 * 1000,
@@ -140,7 +161,11 @@ function buildDriver() {
   }
   const driver = path.join(GENERATED_DIR, "driver.mjs");
   if (!fs.existsSync(driver)) throw new Error(`bun build produced no ${driver}`);
-  return driver;
+  const worker = path.join(GENERATED_DIR, "metadata-worker.mjs");
+  if (!fs.existsSync(worker)) {
+    throw new Error(`bun build produced no ${worker}; the pool would fall back in-process`);
+  }
+  return { driver, worker };
 }
 
 function assertSourceDatabase(sourceDb) {
@@ -180,9 +205,47 @@ function copyDatabase(sourceDb, target) {
   }
 }
 
-function spawnDriver({ driver, args, dbPath, sourceDb, timeoutMs }) {
+/**
+ * The point of this benchmark is to measure the shipped worker pool. A pool
+ * that could not start silently extracts in-process and would report a
+ * worker-less number as if it were the pool's, so a requested pool that did
+ * not run is a hard failure, not a warning.
+ */
+function assertPoolUsage(output, opts) {
+  for (const scan of output.scans ?? []) {
+    const pool = scan.pool;
+    if (!pool) {
+      throw new Error(`${scan.label} recorded no metadata pool statistics; rebuild the driver`);
+    }
+    const didWork = pool.workerJobs > 0 || pool.inProcessJobs > 0;
+    if (pool.requestedWorkers > 0 && didWork && pool.mode !== "workers") {
+      throw new Error(
+        `metadata pool fell back for ${scan.label}: mode=${pool.mode}, ` +
+          `${pool.inProcessJobs} in-process job(s), ${pool.workerJobs} worker job(s). ` +
+          "The worker bundle is built by scripts/performance/scan/build.mjs and passed through " +
+          "FOLEYARD_METADATA_WORKER_PATH; check its stderr for the pool warning.",
+      );
+    }
+    if (opts.workers !== null && pool.requestedWorkers !== opts.workers) {
+      throw new Error(
+        `${scan.label}: pool requested ${pool.requestedWorkers} worker(s), benchmark asked for ${opts.workers}`,
+      );
+    }
+  }
+}
+
+function spawnDriver({ driver, worker, workers, args, dbPath, sourceDb, timeoutMs }) {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, FOLEYARD_DATABASE_PATH: dbPath, FOLEYARD_BENCH_SOURCE_DB: sourceDb };
+    const env = {
+      ...process.env,
+      FOLEYARD_DATABASE_PATH: dbPath,
+      FOLEYARD_BENCH_SOURCE_DB: sourceDb,
+      // Point the pool at the bundle this launcher just built; without it the
+      // driver has no Turbopack step and would extract in-process.
+      FOLEYARD_METADATA_WORKER_PATH: worker,
+    };
+    if (workers !== null) env.FOLEYARD_METADATA_WORKERS = String(workers);
+    else delete env.FOLEYARD_METADATA_WORKERS;
     delete env.FOLEYARD_DESKTOP;
     delete env.SOUNDSLOP_DESKTOP;
 
@@ -252,6 +315,17 @@ function summarizeScan(scans) {
       p99: medianOf(scans, (scan) => scan.eventLoop.p99),
       max: medianOf(scans, (scan) => scan.eventLoop.max),
     },
+    pool: {
+      requestedWorkers: scans[0].pool.requestedWorkers,
+      workers: medianOf(scans, (scan) => scan.pool.workers),
+      mode: scans.every((scan) => scan.pool.mode === scans[0].pool.mode)
+        ? scans[0].pool.mode
+        : scans.map((scan) => scan.pool.mode).join("/"),
+      workerJobs: medianOf(scans, (scan) => scan.pool.workerJobs),
+      inProcessJobs: medianOf(scans, (scan) => scan.pool.inProcessJobs),
+      failedJobs: medianOf(scans, (scan) => scan.pool.failedJobs),
+      restarts: medianOf(scans, (scan) => scan.pool.restarts),
+    },
     walGrowthBytes: medianOf(scans, (scan) => scan.walGrowthBytes),
     walPeakGrowthBytes: medianOf(scans, (scan) => scan.walPeakGrowthBytes),
     dbGrowthBytes: medianOf(scans, (scan) => scan.dbGrowthBytes),
@@ -293,7 +367,7 @@ function table(rows) {
 
 function printTimingTable(entries) {
   const rows = [
-    ["scenario", "run", "wall ms", "cpu user", "cpu sys", "files/s", "peak RSS MB", "maxRSS MB", "el p50", "el p99", "el max", "jobs"],
+    ["scenario", "run", "wall ms", "cpu user", "cpu sys", "files/s", "peak RSS MB", "maxRSS MB", "el p50", "el p99", "el max", "workers", "worker jobs", "in-proc jobs", "jobs"],
   ];
   for (const entry of entries) {
     rows.push([
@@ -308,6 +382,9 @@ function printTimingTable(entries) {
       format(entry.eventLoop.p50),
       format(entry.eventLoop.p99),
       format(entry.eventLoop.max),
+      entry.pool ? format(entry.pool.workers) : "-",
+      entry.pool ? format(entry.pool.workerJobs) : "-",
+      entry.pool ? format(entry.pool.inProcessJobs) : "-",
       format(entry.jobs),
     ]);
   }
@@ -383,8 +460,12 @@ async function main() {
     assertSourceDatabase(opts.sourceDb);
   }
 
-  console.log(`[scan-bench] building driver with ${resolveBun()}`);
-  const driver = buildDriver();
+  console.log(`[scan-bench] building driver and metadata worker with ${resolveBun()}`);
+  const built = buildDriver();
+  console.log(
+    `[scan-bench] metadata workers: ${opts.workers === null ? "pool default (clamp(cores - 2, 2, 4))" : `${opts.workers}${opts.workers === 0 ? " (in-process control)" : ""}`}`,
+  );
+  console.log(`[scan-bench] metadata worker bundle: ${built.worker}`);
 
   let fixtures = null;
   if (opts.scenarios.includes("flat10k")) {
@@ -412,13 +493,22 @@ async function main() {
       node: process.version,
     },
     options: { ...opts, sourceDb: opts.sourceDb },
+    metadataPool: {
+      /** null = the pool's own default (clamp(cores - 2, 2, 4)). */
+      requestedWorkers: opts.workers,
+      workerBundle: built.worker,
+      env: { FOLEYARD_METADATA_WORKER_PATH: built.worker, FOLEYARD_METADATA_WORKERS: opts.workers },
+    },
     fixtures: fixtures?.seeds ?? null,
     scenarios: {},
     notes: [
       "Scans run through src/lib/scanner/run-scan.ts (startScan/getScanStatus).",
+      "Metadata extraction runs in the scanner's worker-thread pool, loaded from the metadata-worker.mjs bundle built next to the driver.",
       "Every run uses a throwaway database under benchmarks/scan/; the library root is read-only.",
       "Peak RSS is sampled every 10 ms and includes the ~285 MB Drizzle module baseline.",
       "Wall time uses the scanner's last repository call as the end marker; observedWallMs is the 100 ms poll observation.",
+      "CPU is process-wide (process.cpuUsage()) and includes worker-thread time; event-loop delay is measured on the main thread.",
+      "workers/worker jobs/in-proc jobs are the pool's getStats() differenced across each scan; in-proc jobs mean extraction happened on the main thread.",
       "Non-autotag scenarios disable the Auto Tag extension so no post-scan jobs run; arrivals are added + updated.",
       "OS caches are not flushed: cold means an empty database, not cold physical storage.",
     ],
@@ -443,7 +533,9 @@ async function main() {
 
       console.log(`\n[scan-bench] ${scenario} run ${run}/${opts.runs} (db ${dbPath})`);
       const output = await spawnDriver({
-        driver,
+        driver: built.driver,
+        worker: built.worker,
+        workers: opts.workers,
         dbPath,
         sourceDb: opts.sourceDb,
         timeoutMs: opts.timeoutMs,
@@ -462,6 +554,7 @@ async function main() {
           scenario === "autotag" ? "on" : "off",
         ],
       });
+      assertPoolUsage(output, opts);
       runs.push(output);
 
       const scanEntries = output.scans.map((scan) => ({ ...scan, run }));

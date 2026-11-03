@@ -24,14 +24,26 @@ There is no embedded-tag writing API.
 
 ## Runtime behavior
 
-`src/lib/metadata.ts` parses in two stages: a 32 KB header read
-(`HEADER_READ_BYTES = 32768`) via `parseHeader`, then a full parse only
-when needed (`needsFullParse`: duration missing, sample-rate/channels
-missing, or `wav`/`flac`/`aiff` missing bit depth). `AudioMetadata`
-records `filename, format, codec, duration, sampleRate, bitDepth,
-channels, fileSize`. MIME mapping covers `aac, aiff, flac, m4a, mp3, ogg,
-wav`. The scan metadata-queue (concurrency 16, write batches of 250)
-persists results through the file repository writes.
+`src/lib/metadata.ts` parses in two stages: a header pass
+(`mm.parseFile` with `duration: false`, which seeks over chunk payloads
+instead of reading them) and a full pass (`duration: true`) only when the
+header leaves required fields out — a VBR MP3 without an Xing header is the
+common case. Both passes hand music-metadata the real file length; durations
+that music-metadata derives from a file size (a WAV data chunk, a CBR MP3)
+are only correct when it knows that length, so a truncated read reports
+`windowBytes / byteRate` instead (a 4.6 MB 96 kHz/24-bit WAV reads as
+0.0568 s). `AudioMetadata` records `filename, format, codec, duration,
+sampleRate, bitDepth, channels, fileSize`. `duration` is `null` rather than
+`Infinity`/`NaN` when a header cannot supply a usable number.
+
+`METADATA_EXTRACTION_VERSION` names the extraction rules. The version that
+last wrote the index is stored in the `metadata_extraction_version` setting,
+and the first scan after a bump re-reads every file once (see
+`docs/scanning.md`), which is how an extractor fix repairs rows that were
+already indexed with old values.
+
+The scan metadata-queue (concurrency 16, write batches of 250) persists
+results through the file repository writes.
 
 ## Contracts
 
@@ -46,6 +58,13 @@ persists results through the file repository writes.
 - Unparseable or partially-tagged files yield `null` fields rather than
   errors; the scan counts the file as processed with nulls, or as
   `failed` when extraction throws — the run continues.
+- A duration the parser cannot derive stays `null` (shown as unknown)
+  instead of being estimated from a partial read.
+- Block-based compressed WAV variants without a `fact` chunk (the library
+  has one IMS ADPCM file) still get a duration from
+  `dataSize / blockAlign`, which counts blocks as samples and reads far
+  too short. No compensation is applied; only uncompressed and
+  frame-counted formats are exact.
 - Distinct recordings can inherit tags incorrectly (finding B02,
   expected-to-fail, #136). A late tag failure can erase a newer edit
   (finding B04, expected-to-fail, #140).

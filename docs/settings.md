@@ -33,9 +33,11 @@ settings provider.
   `extension:<extensionId>:setting:<settingId>`, workflow state under
   `v2state:<extensionId>`, approvals under `v2:approvals`, and the job
   snapshot under `v2:jobs:snapshot`. No new migration is needed.
-- `src/lib/database/settings-repository.ts` owns library roots and the
-  onboarding version (`onboarding_version`), including validation and
-  removal through `/api/settings`.
+- `src/lib/database/settings-repository.ts` owns library roots, the
+  onboarding version (`onboarding_version`) and the extractor marker
+  (`metadata_extraction_version`, read by the scanner to decide whether a
+  one-time metadata refresh is due), including validation and removal
+  through `/api/settings`.
 - `src/lib/settings-schema.ts` owns discovery:
   `getRendererSettingsSchema()` returns defaults and bounds only;
   `getSettingsSchemaRefs()` lists the guides that describe them.

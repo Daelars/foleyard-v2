@@ -36,7 +36,7 @@ Tables in `src/lib/schema.ts` (mirrored by DDL in `migrations.ts`):
 
 | Table | Purpose |
 | --- | --- |
-| `settings` | key/value store (library roots, onboarding, extension flags/values) |
+| `settings` | key/value store (library roots, onboarding, extractor version, extension flags/values) |
 | `files` | indexed audio files + scan metadata, favorites, `removed_at` |
 | `tags` / `file_tags` | tags and file membership; each attachment carries `origin` (`manual`/`deterministic`/`semantic_ai`, default `manual`), nullable `confidence`, and `created_at` |
 | `tag_aliases` | retired tag names resolving to their surviving tag |

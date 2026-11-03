@@ -5,7 +5,31 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The three UI typefaces. One variable file each, 100-900. The active one is
+   swapped by `--font-ui` from Settings -> Appearance. */
+@font-face {
+  font-family: "Tessera";
+  src: url("/fonts/tessera.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Halden";
+  src: url("/fonts/halden.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Beacon";
+  src: url("/fonts/beacon.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
+  --font-ui: "Tessera", system-ui, sans-serif;
   --sidebar: oklch(0.96 0.0025 228.78);
   --border: oklch(0.9113 0.0052 247.8814);
   --accent: oklch(0.9599 0.0025 228.7845);
@@ -39,9 +63,7 @@
   --sidebar-border: oklch(0.9113 0.0052 247.8814);
   --sidebar-ring: oklch(0.5895 0.1791 31.9223);
   --destructive-foreground: oklch(1 0 0);
-  --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-ui);
   --font-serif: ui-serif, Georgia, serif;
   --font-mono:
     "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
@@ -196,9 +218,7 @@
   --color-accent: var(--accent);
   --color-muted: var(--muted);
   --font-heading: var(--font-sans);
-  --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-ui);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -387,9 +407,7 @@ body {
   --sidebar-ring: oklch(0.5895 0.1791 31.9223);
   --destructive-foreground: oklch(1 0 0);
   --radius: 0.5rem;
-  --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
-    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-ui);
   --font-serif: ui-serif, Georgia, serif;
   --font-mono:
     "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,

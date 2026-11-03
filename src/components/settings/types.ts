@@ -1,5 +1,8 @@
 import type { ScanStatusResponse } from "@/lib/scanner/types";
 import type { RemoveDefault, ShortcutAction, ShortcutBindings } from "@/components/Shortcuts/shortcuts";
+/** The bundled UI typefaces (Settings -> Appearance). */
+export type TypefaceId = "tessera" | "halden" | "beacon";
+
 /** The settings dialog's top tab bar, in display order. */
 export type SettingsTab =
   | "library"
@@ -42,6 +45,8 @@ export interface SettingsDialogProps {
   onDeleteTag: (id: string) => Promise<void>;
   zoom?: number;
   onUpdateZoom?: (zoom: number) => void;
+  typeface?: TypefaceId;
+  onTypefaceChange?: (typeface: TypefaceId) => void;
   /** v2 settings slot (R8): live v2 extension management renders here. */
   v2Settings?: React.ReactNode;
   shortcutBindings?: ShortcutBindings;
@@ -70,6 +75,8 @@ export type SettingsDialogBodyProps = Pick<
   | "v2Settings"
   | "zoom"
   | "onUpdateZoom"
+  | "typeface"
+  | "onTypefaceChange"
   | "shortcutBindings"
   | "onRebindShortcut"
   | "onResetShortcuts"
@@ -81,6 +88,9 @@ export type LibraryTabProps = Pick<SettingsDialogProps, "settings" | "onSaveRoot
 
 export type MetadataTabProps = Pick<SettingsDialogProps, "collections" | "tags" | "onCreateCollection" | "onDeleteCollection" | "onRenameCollection" | "onConvertToRegularCollection" | "onCreateTag" | "onDeleteTag">;
 
-export type AppearanceTabProps = Pick<SettingsDialogProps, "zoom" | "onUpdateZoom">;
+export type AppearanceTabProps = Pick<
+  SettingsDialogProps,
+  "zoom" | "onUpdateZoom" | "typeface" | "onTypefaceChange"
+>;
 
 export type ShortcutsTabProps = Pick<SettingsDialogProps, "shortcutBindings" | "onRebindShortcut" | "onResetShortcuts" | "removeDefault" | "onRemoveDefaultChange">;

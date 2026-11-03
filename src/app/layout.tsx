@@ -4,11 +4,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateNotifier } from "@/components/UpdateNotifier";
 import "./globals.css";
 
-// The V8 prototype declares its faces by name only ("Inter", "JetBrains Mono")
-// with no @font-face rule, so the browser resolves them against the machine's
-// installed fonts. `--font-sans` / `--font-mono` in globals.css repeat those
-// literal stacks: loading the faces here would render a different text face
-// than the prototype on machines where they are not installed.
+// The UI face is one of the bundled variable fonts in public/fonts, swapped
+// from Settings -> Appearance through `--font-ui`. Preload all three so the
+// swap is instant; `--font-mono` stays the system mono stack.
 export const metadata: Metadata = {
   title: "Foleyard",
   description: "Local audio library manager for sound effects and music.",
@@ -21,6 +19,29 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark h-full antialiased">
+      <head>
+        <link
+          rel="preload"
+          href="/fonts/tessera.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/halden.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="preload"
+          href="/fonts/beacon.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <TooltipProvider>
           {children}

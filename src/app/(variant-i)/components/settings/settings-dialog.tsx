@@ -83,6 +83,8 @@ function V3SettingsDialogBody({
   v2Settings,
   zoom = 100,
   onUpdateZoom,
+  typeface = "tessera",
+  onTypefaceChange,
   shortcutBindings,
   onRebindShortcut,
   onResetShortcuts,
@@ -177,7 +179,12 @@ function V3SettingsDialogBody({
 
         <div className={cn(activeTab !== "appearance" && "hidden")}>
           <TabPanel tabKey="appearance">
-            <V3SettingsAppearanceTab zoom={zoom} onUpdateZoom={onUpdateZoom} />
+            <V3SettingsAppearanceTab
+              zoom={zoom}
+              onUpdateZoom={onUpdateZoom}
+              typeface={typeface}
+              onTypefaceChange={onTypefaceChange}
+            />
           </TabPanel>
         </div>
 

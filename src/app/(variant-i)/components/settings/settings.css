@@ -36,7 +36,9 @@
 .v8s {
   display: flex;
   width: min(768px, 100%);
-  max-height: min(720px, 86vh);
+  /* One height for every tab: the Library & Storage panel's natural height.
+     Other tabs scroll inside it instead of resizing the dialog. */
+  height: min(678px, 86vh);
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--fy-line-strong);

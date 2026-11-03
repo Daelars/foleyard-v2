@@ -166,6 +166,7 @@ export {
   type V2OrganizationFactoryArgs,
   type V2TagOperations,
   type V2TagAttachment,
+  type V2TagAttachOptions,
   type V2TagPorts,
 } from "./organization";
 export {

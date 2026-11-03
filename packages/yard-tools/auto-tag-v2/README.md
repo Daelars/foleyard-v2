@@ -61,6 +61,23 @@ semantic with its confidence.
   unavailable with a reason instead of failing. Removed sounds never
   rank, and at most 50 results return.
 
+## Post-scan batches
+
+The scan trigger submits one job per 500 arrivals (`batchId` +
+`scanStartedAt`). Each job resolves its ids with one batched
+`library.getFiles` lookup, attaches in 100-row transactions, and hands
+the resolved live set to `attachMany` so membership writes do not
+re-read each file. The trigger waits for every chunk to settle and then
+records a single library-wide coverage snapshot keyed by the scan start
+time; `record-coverage` is idempotent on that id, so a re-delivered scan
+completion still records exactly once. Manual (non-scan) tag runs keep
+recording coverage when they finish, as before.
+
+Extension state is persisted one key per row (`v2state:auto-tag-v2:key:<key>`)
+so a per-job last-run write no longer rewrites the candidate queue or
+latest-arrivals page. Existing installs' single state blob is migrated
+on first read.
+
 ## Policies
 
 - **Manual wins.** The repository upgrades an attachment to manual

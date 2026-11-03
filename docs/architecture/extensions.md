@@ -50,11 +50,14 @@ commandId, selection, input }`:
    handler with an engine-owned `runMode` and narrow operation
    services. Operation errors map to typed failure codes; a v2
    failure is final and never falls through to another system.
-4. **Services.** Handlers use paged Library reads, named selection
-   sources (shelf reads `v2shelf:sound-shelf-v2`, recent reads the
-   recent record), authorized file/archive output, namespaced
-   settings/state, and job reporting — never raw DB, routes, React,
-   or Electron.
+4. **Services.** Handlers use paged and batched Library reads
+   (`getFile`, `getFiles`, `listPage`), named selection sources (shelf
+   reads `v2shelf:sound-shelf-v2`, recent reads the recent record),
+   authorized file/archive output, namespaced settings/state, and job
+   reporting — never raw DB, routes, React, or Electron. `getFiles`
+   answers many ids through one prepared statement per chunk, and
+   attach batches may carry the live set already resolved, so a
+   500-file job does not look the same row up once per tag.
 5. **UI.** Values, review plans, and job outcomes return typed; the
    route-local adapters render dialogs, progress and results (there is
    no generic form/preview/result renderer). Shelf contributions are

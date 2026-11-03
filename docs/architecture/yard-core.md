@@ -55,7 +55,8 @@ Barrel (`packages/yard-core/src/index.ts`) re-exports: `domain/*`, the v2 extens
   (`ExtensionV2Host`, single path for HTTP and direct calls),
   `transport` (routes, status map, envelopes), `permissions`
   (declared∩approved), `grants`, `filesystem` (ADR guards),
-  `operations` (narrow services), `jobs` (lifecycle + polling),
+  `operations` (narrow services, including batched `library.getFiles`),
+  `jobs` (lifecycle + polling),
   `plans` (prepare/review/apply), `extension-data` (settings/state),
   `events` (typed bus), `contributions` (point resolution),
   `shelf-contract` (shelf pages, verb refs, validation).

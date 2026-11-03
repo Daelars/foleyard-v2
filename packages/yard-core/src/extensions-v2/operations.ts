@@ -23,7 +23,7 @@ import type { V2FailureCode } from "./invocation";
  * including derived output and temporary paths.
  *
  * Explicit permission map (never inferred from method names):
- * - library.getFile / library.listPage → `library:read`
+ * - library.getFile / library.getFiles / library.listPage → `library:read`
  * - selection.resolveSource → the source's declared requiredPermission
  * - files.readFile → `files:read` plus a readable-root check on the record path
  * - files.copyToOutput → `files:copy` plus readable source and grant-root destination
@@ -112,6 +112,15 @@ export type V2SettingsPorts = {
 export type V2ExtensionStatePorts = {
   readAll(extensionId: string): Record<string, unknown>;
   writeAll(extensionId: string, state: Record<string, unknown>): void;
+  /**
+   * Optional per-key storage. When present, the operation services read and
+   * write one key at a time instead of rewriting the extension's whole state
+   * blob. Hosts that only implement `readAll`/`writeAll` keep the legacy
+   * read-modify-write shape, so fixtures and older adapters still work.
+   */
+  readKey?(extensionId: string, key: string): unknown;
+  writeKey?(extensionId: string, key: string, value: unknown): void;
+  removeKey?(extensionId: string, key: string): void;
 };
 
 export type V2JobReporter = {
@@ -162,6 +171,13 @@ export type V2OperationFactoryArgs = {
 
 export type V2LibraryOperations = {
   getFile(id: string): IndexedAudioFile | null;
+  /**
+   * Read many Library records in one bounded round-trip. Returns live
+   * records only and preserves the caller's id order (unknown ids are
+   * omitted). Used for batch workflows such as post-scan tagging, where a
+   * per-id lookup is the N+1 the operation exists to remove.
+   */
+  getFiles(ids: string[]): IndexedAudioFile[];
   listPage(
     cursor?: string | null,
     limit?: number,
@@ -381,6 +397,33 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         require("library:read");
         const record = library.getFileById(id);
         return record && record.removedAt === null ? record : null;
+      },
+      getFiles(ids: string[]): IndexedAudioFile[] {
+        require("library:read");
+        if (!Array.isArray(ids)) {
+          throw new V2OperationError("input-invalid", "Sound IDs must be an array of strings.");
+        }
+        const clean: string[] = [];
+        const seen = new Set<string>();
+        for (const id of ids) {
+          if (typeof id !== "string" || id.length === 0) {
+            throw new V2OperationError("input-invalid", "Sound IDs must be non-empty strings.");
+          }
+          if (seen.has(id)) continue;
+          seen.add(id);
+          clean.push(id);
+        }
+        if (clean.length === 0) return [];
+        const byId = new Map(
+          library
+            .getFilesByIds(clean)
+            .filter((record) => record.removedAt === null)
+            .map((record) => [record.id, record]),
+        );
+        return clean.flatMap((id) => {
+          const record = byId.get(id);
+          return record ? [record] : [];
+        });
       },
       listPage(cursor: string | null = null, limit = 100) {
         require("library:read");
@@ -629,16 +672,25 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
     state: {
       read(key: string): unknown {
         checkKey(key, "State key");
+        if (extensionState.readKey) return extensionState.readKey(extensionId, key);
         return extensionState.readAll(extensionId)[key];
       },
       write(key: string, value: unknown): void {
         checkKey(key, "State key");
         assertSerializable(value, `State ${JSON.stringify(key)}`);
+        if (extensionState.writeKey) {
+          extensionState.writeKey(extensionId, key, value);
+          return;
+        }
         const current = extensionState.readAll(extensionId);
         extensionState.writeAll(extensionId, { ...current, [key]: value });
       },
       remove(key: string): void {
         checkKey(key, "State key");
+        if (extensionState.removeKey) {
+          extensionState.removeKey(extensionId, key);
+          return;
+        }
         const current = extensionState.readAll(extensionId);
         if (!(key in current)) return;
         const next = { ...current };
@@ -706,6 +758,7 @@ export function denyAllV2Operations(extensionId: string): V2OperationServices {
   return {
     library: {
       getFile: () => deny(),
+      getFiles: () => deny(),
       listPage: () => deny(),
     },
     selection: {

@@ -32,6 +32,7 @@ export {
   getFileByPath,
   getFileIdsScannedSince,
   getFilesByIds,
+  getFilesByIdsRaw,
   getFilesByPaths,
   getFileCount,
   getFiles,

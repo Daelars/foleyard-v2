@@ -117,6 +117,17 @@ function inputRecord(ctx: V2HandlerContext): Record<string, unknown> {
     : {};
 }
 
+/**
+ * Post-scan arrival jobs carry both a batch id and the scan start time. The
+ * trigger records one coverage snapshot after every job in that batch has
+ * settled, so per-job snapshots would multiply the same aggregate 32×.
+ * Manual runs carry neither field and keep recording at the end of the run.
+ */
+function isScanArrivalJob(ctx: V2HandlerContext): boolean {
+  const input = inputRecord(ctx);
+  return typeof input.batchId === "string" && typeof input.scanStartedAt === "string";
+}
+
 const CUSTOM_RULES_KEY = "deterministic-rules";
 
 function readRules(ctx: V2HandlerContext): Array<{ tok: string; tags: string[] }> {
@@ -140,8 +151,9 @@ function readRules(ctx: V2HandlerContext): Array<{ tok: string; tags: string[] }
 function resolveLiveFiles(ctx: V2HandlerContext, fileIds: string[]): { live: LiveTagFile[]; missing: string[] } {
   const live: LiveTagFile[] = [];
   const missing: string[] = [];
+  const byId = new Map(ctx.operations.library.getFiles(fileIds).map((record) => [record.id, record]));
   for (const id of fileIds) {
-    const record = ctx.operations.library.getFile(id);
+    const record = byId.get(id);
     if (!record) {
       missing.push(id);
       continue;
@@ -149,6 +161,11 @@ function resolveLiveFiles(ctx: V2HandlerContext, fileIds: string[]): { live: Liv
     live.push({ fileId: record.id, filename: record.filename || `${record.id}.bin` });
   }
   return { live, missing };
+}
+
+/** Liveness the handler already resolved, so attach batches skip per-row lookups. */
+function liveIdsOf(files: readonly LiveTagFile[]): ReadonlySet<string> {
+  return new Set(files.map((file) => file.fileId));
 }
 
 export type PromoteTargetWalk = {
@@ -404,6 +421,7 @@ export function runPreview(ctx: V2HandlerContext) {
 
 export async function runTagFiles(ctx: V2HandlerContext) {
   const { live, missing } = resolveLiveFiles(ctx, readFileIds(ctx));
+  const liveFileIds = liveIdsOf(live);
   const { tags } = extendedOperationsOf(ctx);
   const rules = readRules(ctx);
   const skipped: string[] = [];
@@ -439,7 +457,7 @@ export async function runTagFiles(ctx: V2HandlerContext) {
     );
     try {
       if (tags.attachMany) {
-        tags.attachMany(entries);
+        tags.attachMany(entries, { liveFileIds });
       } else {
         for (const entry of entries) {
           tags.attach(entry.fileId, entry.tagId, entry.origin);
@@ -521,7 +539,9 @@ export async function runTagFiles(ctx: V2HandlerContext) {
     missing: missing.length,
     failed: failedFiles.length,
   });
-  recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  if (!isScanArrivalJob(ctx)) {
+    recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  }
   return immediateV2Result(result);
 }
 
@@ -679,6 +699,7 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
     known.set(word, tagId);
   }
   let attached = 0;
+  const liveFileIds = liveIdsOf(targets);
   // Promoted words are filename-rule hits, so they carry the deterministic
   // origin; the "rules only" filter must see them (#audit blocker 3).
   const PROMOTE_BATCH_FILES = 100;
@@ -689,7 +710,7 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
       origin: AUTO_TAG_ORIGIN,
     }));
     if (tags.attachMany) {
-      tags.attachMany(entries);
+      tags.attachMany(entries, { liveFileIds });
     } else {
       for (const entry of entries) tags.attach(entry.fileId, entry.tagId, entry.origin);
     }
@@ -786,11 +807,14 @@ export function runFindSimilar(ctx: V2HandlerContext) {
     } satisfies AutoTagV2FindSimilarResult);
   }
   const ranked = embeddings.findSimilar(target.id, { model: CLAP_MODEL_ID, topN });
+  const rankedById = new Map(
+    ctx.operations.library.getFiles(ranked.map((entry) => entry.fileId)).map((record) => [record.id, record]),
+  );
   const similarFileIds: string[] = [];
   const similarFilenames: string[] = [];
   const matches: string[] = [];
   for (const entry of ranked) {
-    const record = ctx.operations.library.getFile(entry.fileId);
+    const record = rankedById.get(entry.fileId);
     if (!record) continue;
     similarFileIds.push(record.id);
     similarFilenames.push(record.filename || `${record.id}.bin`);
@@ -853,6 +877,7 @@ async function runSemanticBatch(
   missing: string[],
 ): Promise<AutoTagV2TagSemanticResult> {
   const { tags, embeddings, analysis } = extendedOperationsOf(ctx);
+  const liveFileIds = liveIdsOf(live);
   if (!analysis.backendAvailable()) {
     throw new V2OperationError(
       "input-invalid",
@@ -930,14 +955,34 @@ async function runSemanticBatch(
   // staged in memory, then one synchronous commit section applies it with no
   // await or cancellation yield between the first and last write.
   ctx.operations.jobs.throwIfCancelled();
+  const attachments: Array<{
+    fileId: string;
+    tagId: string;
+    origin: "semantic_ai";
+    confidence: number;
+  }> = [];
   for (const entry of staged) {
     embeddings.store(entry.file.fileId, CLAP_MODEL_ID, entry.vec);
     if (entry.tags.length === 0) skipped.push(entry.file.filename);
     else tagged += 1;
     for (const attachment of entry.tags) {
-      tags.attach(entry.file.fileId, attachment.tagId, "semantic_ai", attachment.confidence);
-      attached += 1;
+      attachments.push({
+        fileId: entry.file.fileId,
+        tagId: attachment.tagId,
+        origin: "semantic_ai",
+        confidence: attachment.confidence,
+      });
     }
+  }
+  if (attachments.length > 0) {
+    if (tags.attachMany) {
+      tags.attachMany(attachments, { liveFileIds });
+    } else {
+      for (const entry of attachments) {
+        tags.attach(entry.fileId, entry.tagId, entry.origin, entry.confidence);
+      }
+    }
+    attached += attachments.length;
   }
 
   upsertCandidateSuggestions(
@@ -998,7 +1043,9 @@ export async function runTagSemantic(ctx: V2HandlerContext) {
     missing: result.missing.length,
     failed: result.failedFiles.length,
   });
-  recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  if (!isScanArrivalJob(ctx)) {
+    recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  }
   return immediateV2Result(result satisfies AutoTagV2TagSemanticResult);
 }
 
@@ -1091,20 +1138,12 @@ export function runCoverageHistory(ctx: V2HandlerContext) {
 }
 
 export function runRecordCoverage(ctx: V2HandlerContext) {
-  const aggregate = aggregateLibrary(ctx);
-  const snapshots = readSnapshots(ctx);
-  snapshots.push({
-    at: new Date().toISOString(),
-    tagged: aggregate.tagged,
-    total: aggregate.total,
-    tags: aggregate.tags,
-    invocationId: ctx.invocation.invocationId,
-  });
-  while (snapshots.length > MAX_COVERAGE_SNAPSHOTS) snapshots.shift();
-  ctx.operations.state.write(COVERAGE_HISTORY_KEY, snapshots);
+  const raw = inputRecord(ctx);
+  const scanId = typeof raw.scanId === "string" && raw.scanId.length > 0 ? raw.scanId : undefined;
+  const { recorded, entriesCount } = appendCoverageSnapshot(ctx, scanId);
   return immediateV2Result({
-    recorded: true,
-    entriesCount: snapshots.length,
+    recorded,
+    entriesCount,
   } satisfies AutoTagV2RecordCoverageResult);
 }
 
@@ -1249,8 +1288,23 @@ function aggregateLibrary(
 }
 
 function recordCoverageAtBoundary(ctx: V2HandlerContext, scanId?: string): void {
-  const aggregate = aggregateLibrary(ctx);
+  appendCoverageSnapshot(ctx, scanId);
+}
+
+/**
+ * Append one aggregate snapshot. A `scanId` makes the write idempotent, so
+ * repeated trigger deliveries (same scan, same idempotency keys) or a retry
+ * after the jobs settled still records coverage exactly once.
+ */
+function appendCoverageSnapshot(
+  ctx: V2HandlerContext,
+  scanId?: string,
+): { recorded: boolean; entriesCount: number } {
   const snapshots = readSnapshots(ctx);
+  if (scanId && snapshots.some((entry) => entry.scanId === scanId)) {
+    return { recorded: false, entriesCount: snapshots.length };
+  }
+  const aggregate = aggregateLibrary(ctx);
   snapshots.push({
     at: new Date().toISOString(),
     tagged: aggregate.tagged,
@@ -1261,6 +1315,7 @@ function recordCoverageAtBoundary(ctx: V2HandlerContext, scanId?: string): void 
   });
   while (snapshots.length > MAX_COVERAGE_SNAPSHOTS) snapshots.shift();
   ctx.operations.state.write(COVERAGE_HISTORY_KEY, snapshots);
+  return { recorded: true, entriesCount: snapshots.length };
 }
 
 type ArrivalBatch = {
@@ -1472,6 +1527,7 @@ export function runRepairPromotedOrigins(ctx: V2HandlerContext) {
     );
     if (walk.truncated) truncated = true;
     repairedWords.push(word);
+    const liveFileIds = liveIdsOf(walk.targets);
     for (let start = 0; start < walk.targets.length; start += REPAIR_BATCH_FILES) {
       const chunk = walk.targets.slice(start, start + REPAIR_BATCH_FILES);
       const manualFiles = new Set(
@@ -1492,7 +1548,7 @@ export function runRepairPromotedOrigins(ctx: V2HandlerContext) {
         origin: AUTO_TAG_ORIGIN,
       }));
       if (tags.attachMany) {
-        tags.attachMany(entries);
+        tags.attachMany(entries, { liveFileIds });
       } else {
         for (const entry of entries) tags.attach(entry.fileId, entry.tagId, entry.origin);
       }

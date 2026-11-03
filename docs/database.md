@@ -90,7 +90,9 @@ is written, so an older build cannot baseline the ledger down or add
 half-understood tables to a database a newer build wrote.
 
 v2 rows reuse this table with no new migration: `extension:*:setting:*`
-(authored settings), `v2state:<id>` (versioned workflow envelopes),
+(authored settings), `v2state:<id>:key:<key>` (one row per extension
+state key), `v2state:<id>` (versioned workflow envelopes; a legacy
+whole-extension state blob is migrated into per-key rows on first read),
 `v2:approvals` (explicit permission approvals), `v2:jobs:snapshot`
 (newest-50 job history). The runtime snapshot reads the flags and
 approvals rows through a short-lived read-only handle only when the

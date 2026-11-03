@@ -2,7 +2,7 @@ import {
   collectionExists,
   getFileById,
   getFiles,
-  getFilesByIds,
+  getFilesByIdsRaw,
 } from "@/lib/db";
 import { decodeFileCursor, encodeFileCursor } from "@/lib/database/file-cursor";
 import type { IndexedAudioFile, V2LibraryPorts, V2LibraryReadPorts } from "@yard-core";
@@ -32,7 +32,7 @@ function toIndexed(file: {
 export function createV2LibraryPorts(): V2LibraryPorts & V2LibraryReadPorts {
   return {
     getFileById: (id) => getFileById(id),
-    getFilesByIds: (ids) => getFilesByIds(ids),
+    getFilesByIds: (ids) => getFilesByIdsRaw(ids),
     listPage: (cursor, limit) => {
       // Opaque keyset cursors (#256): the decoded ordering drives the query,
       // and one probe row makes `nextCursor` exact at page boundaries.

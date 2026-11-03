@@ -241,35 +241,48 @@ export class SqliteTagRepository implements TagRepository {
     origins: Record<"manual" | "deterministic" | "semantic_ai", number>;
     allTags: string[];
   } {
-    const total = (
-      this.sqlite
-        .prepare("SELECT COUNT(*) AS n FROM files WHERE removed_at IS NULL")
-        .get() as { n: number }
-    ).n;
-    const tagged = (
-      this.sqlite
-        .prepare(
-          "SELECT COUNT(DISTINCT ft.file_id) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL",
-        )
-        .get() as { n: number }
-    ).n;
-    const tagRows = this.sqlite
+    // Two statements instead of four: the active total and the tagged-file
+    // count share one row, and the per-tag counts, per-origin counts and
+    // vocabulary union into one grouped result. This runs once per scan
+    // batch (not once per 500-file job), so the win is bounded but free.
+    const counts = this.sqlite
       .prepare(
-        "SELECT t.name AS name, COUNT(*) AS n FROM file_tags ft JOIN tags t ON t.id = ft.tag_id JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY t.id",
+        `SELECT
+           (SELECT COUNT(*) FROM files WHERE removed_at IS NULL) AS total,
+           (SELECT COUNT(DISTINCT ft.file_id) FROM file_tags ft
+              JOIN files f ON f.id = ft.file_id
+             WHERE f.removed_at IS NULL) AS tagged`,
       )
-      .all() as Array<{ name: string; n: number }>;
-    const originRows = this.sqlite
+      .get() as { total: number; tagged: number };
+    const rows = this.sqlite
       .prepare(
-        "SELECT ft.origin AS origin, COUNT(DISTINCT ft.file_id) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY ft.origin",
+        `SELECT 'tag' AS kind, t.name AS name, COUNT(*) AS n
+           FROM file_tags ft
+           JOIN tags t ON t.id = ft.tag_id
+           JOIN files f ON f.id = ft.file_id
+          WHERE f.removed_at IS NULL
+          GROUP BY t.id
+         UNION ALL
+         SELECT 'origin' AS kind, ft.origin AS name, COUNT(DISTINCT ft.file_id) AS n
+           FROM file_tags ft
+           JOIN files f ON f.id = ft.file_id
+          WHERE f.removed_at IS NULL
+          GROUP BY ft.origin
+         UNION ALL
+         SELECT 'all' AS kind, t.name AS name, 0 AS n
+           FROM tags t`,
       )
-      .all() as Array<{ origin: string; n: number }>;
+      .all() as Array<{ kind: string; name: string; n: number }>;
     const tags: Record<string, number> = {};
-    for (const row of tagRows) tags[row.name] = row.n;
+    const allTags: string[] = [];
     const origins = { manual: 0, deterministic: 0, semantic_ai: 0 };
-    for (const row of originRows) {
-      if (row.origin in origins) origins[row.origin as keyof typeof origins] = row.n;
+    for (const row of rows) {
+      if (row.kind === "tag") tags[row.name] = row.n;
+      else if (row.kind === "all") allTags.push(row.name);
+      else if (row.name in origins) origins[row.name as keyof typeof origins] = row.n;
     }
-    return { total, tagged, tags, origins, allTags: this.getAllTags().map((tag) => tag.name) };
+    allTags.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+    return { total: counts.total, tagged: counts.tagged, tags, origins, allTags };
   }
 
   /**

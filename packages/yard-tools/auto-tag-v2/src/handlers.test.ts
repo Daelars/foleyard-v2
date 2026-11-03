@@ -107,6 +107,7 @@ type World = {
   vectors: Map<string, { dim: number; vec: Uint8Array }>;
   progress: { calls: number };
   scanCalls: { pages: number };
+  lookups: { getFileById: number; getFilesByIds: number };
   definition: ExtensionV2Definition;
 };
 
@@ -129,9 +130,16 @@ function world(overrides?: {
   ];
   const byId = new Map(files.map((file) => [file.id, file]));
   const scanCalls = { pages: 0 };
+  const lookups = { getFileById: 0, getFilesByIds: 0 };
   const library: V2LibraryReadPorts = {
-    getFileById: (id) => byId.get(id) ?? null,
-    getFilesByIds: (ids) => ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : [])),
+    getFileById: (id) => {
+      lookups.getFileById += 1;
+      return byId.get(id) ?? null;
+    },
+    getFilesByIds: (ids) => {
+      lookups.getFilesByIds += 1;
+      return ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+    },
     listPage: (cursor) => {
       scanCalls.pages += 1;
       const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
@@ -359,6 +367,7 @@ function world(overrides?: {
     vectors,
     progress,
     scanCalls,
+    lookups,
     definition,
   };
 }
@@ -463,6 +472,58 @@ describe("auto-tag-v2 tag-files", () => {
     });
     expect((result as { ok: boolean }).ok).toBe(false);
     expect(w.attachments).toEqual([]);
+  });
+
+  it("resolves the batch with one multi-id lookup and no per-file reads", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f1", "f2", "f3", "gone"] },
+      selection: { fileIds: [] },
+    });
+    const value = immediateValue<AutoTagV2TagFilesResult>(result);
+    expect(value.missing).toEqual(["gone"]);
+    expect(w.lookups.getFilesByIds).toBe(1);
+    expect(w.lookups.getFileById).toBe(0);
+    // Attach liveness rides on the resolved set; no per-attachment lookups.
+    expect(w.attachBatches).toHaveLength(1);
+  });
+
+  it("skips per-job coverage for a scan batch and records manual runs", async () => {
+    const w = world();
+    const scanJob = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f1"], batchId: "scan:test", scanStartedAt: "2026-01-01T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(scanJob.ok).toBe(true);
+    const skipped = immediateValue<AutoTagV2CoverageHistoryResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_COVERAGE_HISTORY,
+        input: {},
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(skipped.entries).toEqual([]);
+
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f2"] },
+      selection: { fileIds: [] },
+    });
+    const manual = immediateValue<AutoTagV2CoverageHistoryResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_COVERAGE_HISTORY,
+        input: {},
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(manual.entries).toHaveLength(1);
   });
 
   it("settles the batch as a job with progress", async () => {
@@ -1167,6 +1228,33 @@ describe("auto-tag-v2 coverage history", () => {
     expect(entries).toHaveLength(30);
     expect(entries[0]!.tagged).toBe(0);
     expect(entries[29]!.tagged).toBe(0);
+  });
+
+  it("records one snapshot per scan id, even when the trigger retries", async () => {
+    const w = world();
+    const first = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_RECORD_COVERAGE,
+      input: { scanId: "2026-11-03T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(immediateValue<AutoTagV2RecordCoverageResult>(first)).toEqual({
+      recorded: true,
+      entriesCount: 1,
+    });
+    const second = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_RECORD_COVERAGE,
+      input: { scanId: "2026-11-03T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(immediateValue<AutoTagV2RecordCoverageResult>(second)).toEqual({
+      recorded: false,
+      entriesCount: 1,
+    });
+    expect(await history(w)).toEqual([
+      expect.objectContaining({ scanId: "2026-11-03T00:00:00.000Z" }),
+    ]);
   });
 
   it("aggregates libraries larger than two thousand files", async () => {

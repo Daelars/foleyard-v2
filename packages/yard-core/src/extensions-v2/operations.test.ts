@@ -141,6 +141,7 @@ describe("createV2OperationServices permission confinement", () => {
     const services = createV2OperationServices(servicesArgs({ effectivePermissions: [] }));
     expect(() => services.library.getFile("a")).toThrowError(V2OperationError);
     expect(() => services.library.getFile("a")).toThrowError(/"library:read"/);
+    expect(() => services.library.getFiles(["a"])).toThrowError(/"library:read"/);
     await expect(services.files.readFile("a")).rejects.toThrowError(/"files:read"/);
     await expect(services.files.copyToOutput("a", "out.mp3", "grant")).rejects.toThrowError(
       /"files:copy"/,
@@ -165,10 +166,42 @@ describe("createV2OperationServices permission confinement", () => {
       servicesArgs({ effectivePermissions: ["library:read"] }),
     );
     expect(readOnly.library.getFile("a")!.id).toBe("a");
+    expect(readOnly.library.getFiles(["b", "a", "gone", "a"]).map((file) => file.id)).toEqual([
+      "b",
+      "a",
+    ]);
     await expect(readOnly.files.readFile("a")).rejects.toThrowError(/"files:read"/);
     await expect(readOnly.files.copyToOutput("a", "o.mp3", "g")).rejects.toThrowError(
       /"files:copy"/,
     );
+  });
+
+  it("reads and writes one state key when the host stores keys separately", () => {
+    const rows = new Map<string, unknown>();
+    const services = createV2OperationServices(
+      servicesArgs({
+        extensionState: {
+          readAll: () => {
+            throw new Error("per-key store should not rewrite the whole blob");
+          },
+          writeAll: () => {
+            throw new Error("per-key store should not rewrite the whole blob");
+          },
+          readKey: (_extensionId, key) => rows.get(key),
+          writeKey: (_extensionId, key, value) => {
+            rows.set(key, value);
+          },
+          removeKey: (_extensionId, key) => {
+            rows.delete(key);
+          },
+        },
+      }),
+    );
+    services.state.write("draft", { step: 1 });
+    expect(rows.get("draft")).toEqual({ step: 1 });
+    expect(services.state.read("draft")).toEqual({ step: 1 });
+    services.state.remove("draft");
+    expect(rows.has("draft")).toBe(false);
   });
 });
 

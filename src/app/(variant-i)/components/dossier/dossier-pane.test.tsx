@@ -76,6 +76,15 @@ describe("dossier pane", () => {
     expect(container.querySelectorAll(".ds-sleeve .ds-wave i").length).toBe(3);
   });
 
+  it("renders the file's age in the spec line now that rows omit it", () => {
+    render(
+      <V3DossierPane
+        {...props({ file: { ...file, mtimeMs: Date.now() - 2 * 3_600_000 } })}
+      />,
+    );
+    expect(screen.getByText("Modified 2h ago")).toBeTruthy();
+  });
+
   it("removes an attached tag and attaches one picked from the tag list", () => {
     const onToggleTag = vi.fn(async () => {});
     const { container } = render(

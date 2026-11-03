@@ -27,6 +27,7 @@ import type {
   FileRecord,
   TagRecord,
 } from "@/app/library/types";
+import { relativeAge } from "../file-table/label";
 import {
   BarsWave,
   ORIGIN_LABEL,
@@ -216,12 +217,16 @@ export function V3DossierPane({
   const duration = workbench?.duration ?? file.duration ?? 0;
   const inPoint = workbench?.selection.startSeconds ?? 0;
   const outPoint = workbench?.selection.endSeconds ?? duration;
+  // Row age moved here: the table's second line is the folder now, and the
+  // dossier is where the technical facts live.
+  const modified = relativeAge(file.mtimeMs);
   const spec = [
     duration > 0 ? clock(duration) : "—",
     formatFormat(file.format),
     formatSampleRate(file.sampleRate),
     formatChannels(file.channels),
     formatFileSize(file.fileSize),
+    modified ? `Modified ${modified}` : null,
   ].filter((value): value is string => Boolean(value));
   const collections: FileCollectionRecord[] = file.collections ?? [];
   const availableTags = allTags.filter(
@@ -253,7 +258,7 @@ export function V3DossierPane({
     <aside className="fy-dossier" aria-label={`Dossier for ${file.filename}`}>
       <div className="ds-scroll">
         <div className="ds-sleeve" style={toneForFile(file)}>
-          <h1 className="ds-sleeve-name">
+          <h1 className="ds-sleeve-name" title={file.filename}>
             {stem}
             <span className="ds-ext">{ext}</span>
           </h1>

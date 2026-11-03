@@ -251,3 +251,28 @@ it("survives a remount: an aborted first waiter does not fail the shared decode"
   expect(Math.max(...peaks)).toBeCloseTo(1, 3);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
 });
+
+it("bounds the in-memory peak cache so a long session cannot retain every row", async () => {
+  vi.stubGlobal("OfflineAudioContext", undefined);
+  vi.stubGlobal("AudioContext", undefined);
+  const fetchSpy = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ peaks: Array(128).fill(0.5) }),
+  }));
+  vi.stubGlobal("fetch", fetchSpy);
+  const { computeServerPeaks, PEAK_MEMORY_ENTRIES } = await freshModule();
+
+  // One more file than the cache can hold.
+  for (let index = 0; index <= PEAK_MEMORY_ENTRIES; index += 1) {
+    await computeServerPeaks(`row-${index}`, "v1");
+  }
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 1);
+
+  // The most recent entry is still served from memory...
+  await computeServerPeaks(`row-${PEAK_MEMORY_ENTRIES}`, "v1");
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 1);
+
+  // ...and the first one was evicted rather than retained forever.
+  await computeServerPeaks("row-0", "v1");
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 2);
+});

@@ -49,6 +49,24 @@ async function withPeakJobSlot<T>(work: () => Promise<T>): Promise<T> {
 const memory = new Map<string, number[]>();
 const pending = new Map<string, Promise<number[]>>();
 
+/**
+ * Peaks retained in the renderer. A session that scrolls the whole library
+ * would otherwise keep every row's peaks forever: 16k files at 512 numbers is
+ * tens of megabytes that never gets released. Insertion order makes this a
+ * cheap LRU.
+ */
+export const PEAK_MEMORY_ENTRIES = 200;
+
+function remember(key: string, peaks: number[]) {
+  if (memory.has(key)) memory.delete(key);
+  memory.set(key, peaks);
+  while (memory.size > PEAK_MEMORY_ENTRIES) {
+    const oldest = memory.keys().next().value;
+    if (oldest === undefined) break;
+    memory.delete(oldest);
+  }
+}
+
 function openCacheDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(WAVEFORM_CACHE_DB, DB_VERSION);
@@ -329,13 +347,13 @@ async function runPeaksTask(
   const cacheKey = source === "server" ? `row:${fileId}` : fileId;
   const cached = await cacheReadWithTimeout(cacheKey, sourceVersion);
   if (cached) {
-    memory.set(key, cached);
+    remember(key, cached);
     return cached;
   }
   const peaks = await withPeakJobSlot(() =>
     loadPeaks(source, fileId, sourceVersion, sizeBytes),
   );
-  memory.set(key, peaks);
+  remember(key, peaks);
   await setCachedPeaks(cacheKey, sourceVersion, peaks);
   return peaks;
 }
@@ -351,7 +369,11 @@ function peaksFor(
   // stands in for the deck's decode, and vice versa.
   const key = `${source}:${fileId}:${sourceVersion}`;
   const inMemory = memory.get(key);
-  if (inMemory) return Promise.resolve(inMemory);
+  if (inMemory) {
+    // Refresh recency so the LRU keeps what is actually being drawn.
+    remember(key, inMemory);
+    return Promise.resolve(inMemory);
+  }
   let task = pending.get(key);
   if (!task) {
     task = runPeaksTask(source, fileId, sourceVersion, key, sizeBytes);

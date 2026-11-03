@@ -34,10 +34,14 @@
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.45;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .v8lh-count {
+  flex: 0 0 auto;
   color: var(--v8lh-muted);
   font-size: 13px;
   white-space: nowrap;

@@ -25,7 +25,10 @@ and renderer hooks it consumes.
 - Blind A/B is session-only. Nothing is persisted; there is no
   comparison-history store.
 - Multichannel audio is measured after stereo downmix/upmix. True peak is
-  a 4x oversampled estimate, not a certified broadcast meter.
+  FFmpeg's 4x oversampled estimate, not a certified broadcast meter.
+- The measurement runs in a child FFmpeg process and streams: it never
+  holds the decoded file in the server's memory, and the server's event
+  loop stays free while a long file is measured.
 
 ## Runtime behavior
 
@@ -42,9 +45,9 @@ roots and returns one of:
 
 `POST /api/analysis` with `{ fileId, force? }` is the command path. It
 starts a task even when a cached row exists and answers with the same
-envelope. The background queue decodes stereo 48 kHz float PCM with
-FFmpeg, runs `measureLoudness`, re-checks the source identity before
-persisting, and writes `file_analysis`. At most two decodes run at once.
+envelope. The background queue runs one streaming FFmpeg measurement,
+re-checks the source identity before persisting, and writes
+`file_analysis`. At most two measurements run at once.
 
 `FileAnalysis` carries `samplePeakDb`, `truePeakDb`, `integratedLufs`,
 `durationSeconds`, `analyzedAt` and `analyzerVersion`. Level fields are
@@ -52,8 +55,25 @@ persisting, and writes `file_analysis`. At most two decodes run at once.
 
 Loudness follows ITU-R BS.1770-4: K-weighting, 400 ms blocks on a 100 ms
 hop, a -70 LUFS absolute gate and a -10 LU relative gate. A 1 kHz sine at
--20 dBFS peak reads about -20 LUFS. Files shorter than 400 ms are measured
-over their actual duration instead of being padded with silence.
+-20 dBFS peak reads about -20 LUFS. FFmpeg's `ebur128` filter performs
+the measurement natively over the decoded samples, so a 60-minute file
+costs about 45 s of that child process's CPU and 37 MB of memory while
+the server's own heap and event loop are untouched (the measurement used
+to be a synchronous TypeScript pass worth about 100 s and 1.4 GB in the
+server process).
+
+Because it supplies the peaks, samples are read as stereo at 48 kHz
+before measuring, exactly as the decoded-audio path did: mono sources
+are up-mixed with FFmpeg's -3 dB pan law. The sample count comes from
+`astats`, which also reports sample peak; `ebur128` reports true peak,
+integrated loudness and loudness range.
+
+Files shorter than 400 ms are still measured over their actual duration
+instead of being diluted by a padded block: the filter chain pads to one
+gating block and the dilution factor is added back from the decoded
+sample count. A file that short whose corrected level falls below the
+-70 LUFS absolute gate reports no loudness, the same answer a silent file
+gives.
 
 ### Regions
 
@@ -127,9 +147,9 @@ carry `{ fileId, sourceId? }` and are not cross-process.
 - Missing records, removed files and paths outside Library roots are 404.
 - The first read of an unmeasured file is always `pending`; there is no
   synchronous measurement path.
-- Long files need large decoded buffers (stereo float at 48 kHz) and can
-  take tens of seconds of CPU; the queue bounds concurrency, not memory
-  per file.
+- Long files need tens of seconds of FFmpeg CPU, but the measurement
+  streams: no decoded copy lands in the server's heap. The queue bounds
+  concurrency, not memory per file.
 - Region ranges are not clamped to the indexed duration; duration may be
   rounded or unknown, so the pane should clamp its own selection.
 - Blind A/B gains are audition gains, not render settings, and are not
@@ -137,8 +157,11 @@ carry `{ fileId, sourceId? }` and are not cross-process.
 
 ## Source map (real file paths)
 
-- `src/lib/audio-analysis/loudness.ts` — K-weighting, gating, peaks
-- `src/lib/audio-analysis/decode.ts` — FFmpeg float decode
+- `src/lib/audio-analysis/loudness.ts` — streaming FFmpeg EBU R128
+  measurement and summary parsing
+- `src/lib/audio-analysis/ffmpeg.ts` — shipped FFmpeg path (asar unpacking)
+- `src/lib/audio-analysis/decode.ts`, `pcm-stream.ts` — FFmpeg float decode
+  and its streaming sample store
 - `src/lib/audio-analysis/file-analysis.ts` — lazy queue and cache policy
 - `src/lib/database/analysis-repository.ts`, `region-repository.ts` — SQLite
 - `src/lib/schema.ts`, `src/lib/database/migrations.ts` — tables, version 3

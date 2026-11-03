@@ -3,7 +3,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: {
+    // Both routes spawn the shipped FFmpeg binary: waveform peaks, and the
+    // EBU R128 measurement behind /api/analysis.
     "/api/waveform": ["./node_modules/ffmpeg-static/**/*"],
+    "/api/analysis": ["./node_modules/ffmpeg-static/**/*"],
   },
   skipTrailingSlashRedirect: true,
   allowedDevOrigins: [

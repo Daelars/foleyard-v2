@@ -172,6 +172,8 @@ export function markRemovedFiles(context: ScanPhaseContext, allExistingFiles: Sc
 
     context.fileRepo.batchMarkRemoved(removedPaths, removedAt, now);
 
-    const relinkedFiles = context.fileRepo.reconcileMovedFiles();
+    // Only the rows this scan removed can have a fresh counterpart, so the
+    // relink pass is bounded to them instead of every removed row ever held.
+    const relinkedFiles = context.fileRepo.reconcileMovedFiles(removedPaths);
     context.status.removed = Math.max(0, context.status.removed - relinkedFiles);
   }

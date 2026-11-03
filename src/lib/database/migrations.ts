@@ -335,9 +335,20 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
     sqlite.exec(
       `CREATE TRIGGER IF NOT EXISTS files_fts_ad AFTER DELETE ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); END`,
     );
-    sqlite.exec(
-      `CREATE TRIGGER IF NOT EXISTS files_fts_au AFTER UPDATE OF filename ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
-    );
+    // `AFTER UPDATE OF filename` fires whenever the UPDATE statement lists the
+    // filename column, even when the value is unchanged — and the scan's
+    // upsert always lists it. The WHEN guard keeps an unchanged filename out of
+    // the trigram postings; a real rename still rewrites them. Recreate the
+    // trigger once for databases that were written before the guard existed.
+    const filenameTrigger = sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'files_fts_au'")
+      .get() as { sql: string } | undefined;
+    if (!filenameTrigger?.sql.includes("old.filename IS NOT new.filename")) {
+      sqlite.exec("DROP TRIGGER IF EXISTS files_fts_au");
+      sqlite.exec(
+        `CREATE TRIGGER files_fts_au AFTER UPDATE OF filename ON files WHEN old.filename IS NOT new.filename BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
+      );
+    }
     // Backfill once for libraries that existed before the index. An
     // external-content FTS table reports its content rows before the index
     // is built, so the empty check reads the docsize shadow table, which is

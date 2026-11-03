@@ -54,8 +54,17 @@ export interface AudioFileRepository {
     now: string,
   ): void;
   batchMarkRemoved(paths: string[], removedAt: string, now: string): void;
-  reconcileMovedFiles(): number;
-  /** Refresh SQLite query statistics after a substantial import/migration. */
-  analyzeStatistics(): void;
+  /**
+   * Relink organization data for a removed row whose identity now matches a
+   * single active row. Pass the paths this scan removed to keep the work
+   * bounded to them; omitting the argument keeps the full removed-row sweep.
+   */
+  reconcileMovedFiles(removedPaths?: string[]): number;
+  /**
+   * Refresh SQLite query statistics after a substantial import/migration. With
+   * change counts the scan decides between `ANALYZE` and `PRAGMA optimize`;
+   * without them it always runs `ANALYZE`.
+   */
+  analyzeStatistics(options?: { changedRows?: number; totalRows?: number }): void;
   toggleFavorite(id: string): boolean;
 }

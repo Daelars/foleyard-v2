@@ -1,4 +1,4 @@
-import { count, eq, isNotNull, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 
 import type { SettingsRepository } from "@yard-core";
@@ -131,20 +131,20 @@ export class SqliteSettingsRepository implements SettingsRepository {
   }
 
   getLibraryStats(): LibraryStats {
-    const activeRow = this.db
-      .select({ count: count() })
-      .from(schema.files)
-      .where(isNull(schema.files.removedAt))
-      .get();
-    const removedRow = this.db
-      .select({ count: count() })
-      .from(schema.files)
-      .where(isNotNull(schema.files.removedAt))
-      .get();
+    // One pass over the table: `getScanStatus` calls this on every poll while a
+    // scan runs, and two counts meant two scans.
+    const row = this.sqlite
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN removed_at IS NULL THEN 1 ELSE 0 END) AS activeFiles,
+           SUM(CASE WHEN removed_at IS NOT NULL THEN 1 ELSE 0 END) AS removedFiles
+         FROM files`,
+      )
+      .get() as { activeFiles: number | null; removedFiles: number | null } | undefined;
 
     return {
-      activeFiles: activeRow?.count ?? 0,
-      removedFiles: removedRow?.count ?? 0,
+      activeFiles: row?.activeFiles ?? 0,
+      removedFiles: row?.removedFiles ?? 0,
     };
   }
 

@@ -68,8 +68,9 @@ vi.mock("@/lib/db", () => ({
     state.files!.batchUpdateFileMetadata(records, now),
   batchMarkRemoved: (paths: string[], removedAt: string, now: string) =>
     state.files!.batchMarkRemoved(paths, removedAt, now),
-  reconcileMovedFiles: () => state.files!.reconcileMovedFiles(),
-  analyzeStatistics: () => state.files!.analyzeStatistics(),
+  reconcileMovedFiles: (removedPaths?: string[]) => state.files!.reconcileMovedFiles(removedPaths),
+  analyzeStatistics: (options?: { changedRows?: number; totalRows?: number }) =>
+    state.files!.analyzeStatistics(options),
   toggleFavorite: (id: string) => state.files!.toggleFavorite(id),
   getLibraryRoot: () => state.settings!.getLibraryRoot(),
   getLibraryRoots: () => state.settings!.getLibraryRoots(),

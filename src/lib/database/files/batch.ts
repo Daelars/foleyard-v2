@@ -1,5 +1,6 @@
 import { v4 as uuid } from "uuid";
 import type { AudioFileTouchEntry, ScanFileRecord } from "@yard-core";
+import { chunkArray, SQLITE_MAX_VARIABLES } from "../sql-parameters";
 import type { FileRepositoryContext } from "./context";
 
 export function batchTouchFiles(context: FileRepositoryContext, entries: AudioFileTouchEntry[], now: string): void {
@@ -165,27 +166,60 @@ export function batchMarkRemoved(context: FileRepositoryContext, paths: string[]
     txn(paths);
   }
 
-export function reconcileMovedFiles(context: FileRepositoryContext): number {
-    const removedFiles = context.sqlite
-      .prepare(
-        `SELECT id, filename, library_root as libraryRoot, file_size as fileSize,
-                duration, codec, sample_rate as sampleRate, bit_depth as bitDepth,
-                channels, is_favorite as isFavorite
-         FROM files
-         WHERE removed_at IS NOT NULL`,
-      )
-      .all() as Array<{
-        id: string;
-        filename: string;
-        libraryRoot: string | null;
-        fileSize: number | null;
-        duration: number | null;
-        codec: string | null;
-        sampleRate: number | null;
-        bitDepth: number | null;
-        channels: number | null;
-        isFavorite: number | boolean | null;
-      }>;
+const REMOVED_FILE_COLUMNS = `id, filename, library_root as libraryRoot, file_size as fileSize,
+        duration, codec, sample_rate as sampleRate, bit_depth as bitDepth,
+        channels, is_favorite as isFavorite`;
+
+type RemovedFileRow = {
+  id: string;
+  filename: string;
+  libraryRoot: string | null;
+  fileSize: number | null;
+  duration: number | null;
+  codec: string | null;
+  sampleRate: number | null;
+  bitDepth: number | null;
+  channels: number | null;
+  isFavorite: number | boolean | null;
+};
+
+/**
+ * Relink a removed row's organization data to the single active row that now
+ * carries the same identity.
+ *
+ * `removedPaths` bounds the work to the rows this scan just removed: without it
+ * every removed row the library ever held is re-checked, once per scan, and
+ * that set only grows. A caller that omits it (direct repository use) keeps the
+ * previous full sweep, so which moves are relinked is unchanged for a scan that
+ * passes its removal set.
+ */
+export function reconcileMovedFiles(context: FileRepositoryContext, removedPaths?: string[]): number {
+    const removedFiles: RemovedFileRow[] = [];
+
+    if (removedPaths) {
+      if (removedPaths.length === 0) return 0;
+      const chunkSize = Math.max(1, SQLITE_MAX_VARIABLES - 1);
+      for (const chunk of chunkArray(removedPaths, chunkSize)) {
+        const placeholders = chunk.map(() => "?").join(", ");
+        removedFiles.push(
+          ...(context.sqlite
+            .prepare(
+              `SELECT ${REMOVED_FILE_COLUMNS}
+               FROM files
+               WHERE removed_at IS NOT NULL AND path IN (${placeholders})`,
+            )
+            .all(...chunk) as RemovedFileRow[]),
+        );
+      }
+    } else {
+      removedFiles.push(
+        ...(context.sqlite
+          .prepare(`SELECT ${REMOVED_FILE_COLUMNS} FROM files WHERE removed_at IS NOT NULL`)
+          .all() as RemovedFileRow[]),
+      );
+    }
+
+    if (removedFiles.length === 0) return 0;
 
     const findActiveMatch = context.sqlite.prepare(
       `SELECT id

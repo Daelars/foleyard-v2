@@ -136,6 +136,38 @@ describe("dossier schema migration", () => {
     ).toBeUndefined();
   });
 
+  it("keeps an unchanged filename out of the FTS index but rewrites a rename", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    const upsert = sqlite.prepare(
+      `INSERT INTO files (id, path, filename) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET filename = excluded.filename`,
+    );
+    // total_changes counts the trigger's shadow-table writes too, so a
+    // same-filename upsert that fires the trigram delete+insert is visible.
+    const totalChanges = () =>
+      (sqlite.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
+    const search = (query: string) =>
+      sqlite
+        .prepare("SELECT filename FROM files_fts WHERE files_fts MATCH ?")
+        .all(query) as Array<{ filename: string }>;
+
+    upsert.run("file-a", "/library/kick.wav", "kick.wav");
+
+    let before = totalChanges();
+    upsert.run("file-b", "/library/kick.wav", "kick.wav");
+    expect(
+      totalChanges() - before,
+      "an unchanged filename must not rewrite the trigram postings",
+    ).toBe(1);
+
+    before = totalChanges();
+    upsert.run("file-b", "/library/kick.wav", "snare.wav");
+    expect(totalChanges() - before).toBeGreaterThan(1);
+    expect(search("snare")).toEqual([{ filename: "snare.wav" }]);
+    expect(search("kick")).toEqual([]);
+  });
+
   it("copies a file database before a pending migration runs", () => {
     const { dir, sqlite } = openFileDatabase();
     // A database as an older build left it: current tables, ledger at 2.

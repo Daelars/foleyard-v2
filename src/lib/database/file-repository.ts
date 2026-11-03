@@ -45,8 +45,32 @@ batchUpdateFileMetadata(
   ): void { return batch.batchUpdateFileMetadata({ sqlite: this.sqlite, db: this.db }, records, now); }
 markFileRemoved(pathValue: string, removedAt: string) { return writes.markFileRemoved({ sqlite: this.sqlite, db: this.db }, pathValue, removedAt); }
 batchMarkRemoved(paths: string[], removedAt: string, now: string): void { return batch.batchMarkRemoved({ sqlite: this.sqlite, db: this.db }, paths, removedAt, now); }
-reconcileMovedFiles(): number { return batch.reconcileMovedFiles({ sqlite: this.sqlite, db: this.db }); }
-analyzeStatistics(): void { this.sqlite.exec("ANALYZE"); }
+reconcileMovedFiles(removedPaths?: string[]): number { return batch.reconcileMovedFiles({ sqlite: this.sqlite, db: this.db }, removedPaths); }
+  /**
+   * Refresh SQLite query statistics. With change counts the scan gets a full
+   * `ANALYZE` only when the write path moved enough rows to matter (first scan,
+   * or more than 10% of the index); otherwise `PRAGMA optimize` decides for
+   * itself and a no-change rescan writes nothing. Called with no counts it
+   * keeps the unconditional `ANALYZE` for import/migration callers.
+   */
+  analyzeStatistics(options?: { changedRows?: number; totalRows?: number }): void {
+    if (!options) {
+      this.sqlite.exec("ANALYZE");
+      return;
+    }
+
+    const changedRows = options.changedRows ?? 0;
+    const totalRows = options.totalRows ?? 0;
+    // Nothing was written, so no statistic can have changed.
+    if (totalRows > 0 && changedRows === 0) return;
+    // A cold scan (changed === total) rebuilds everything; a large change set
+    // would make the old statistics wrong, so it does too.
+    if (totalRows === 0 || changedRows >= totalRows || changedRows / totalRows > 0.1) {
+      this.sqlite.exec("ANALYZE");
+      return;
+    }
+    this.sqlite.exec("PRAGMA optimize");
+  }
 toggleFavorite(id: string): boolean { return writes.toggleFavorite({ sqlite: this.sqlite, db: this.db }, id); }
 setFavorites(ids: string[], isFavorite: boolean): void { return writes.setFavorites({ sqlite: this.sqlite, db: this.db }, ids, isFavorite); }
 setFileTagBatch(fileIds: string[], tagId: string, attached: boolean): void { return writes.setFileTagBatch({ sqlite: this.sqlite, db: this.db }, fileIds, tagId, attached); }
@@ -79,8 +103,8 @@ export const batchUpsertFiles = (records: ScanFileRecord[], now: string) => getF
 export const batchUpdateFileMetadata = (...args: Parameters<SqliteAudioFileRepository["batchUpdateFileMetadata"]>) => getFileRepo().batchUpdateFileMetadata(...args);
 export const markFileRemoved = (path: string, removed: string) => getFileRepo().markFileRemoved(path, removed);
 export const batchMarkRemoved = (paths: string[], removed: string, now: string) => getFileRepo().batchMarkRemoved(paths, removed, now);
-export const reconcileMovedFiles = () => getFileRepo().reconcileMovedFiles();
-export const analyzeStatistics = () => getFileRepo().analyzeStatistics();
+export const reconcileMovedFiles = (removedPaths?: string[]) => getFileRepo().reconcileMovedFiles(removedPaths);
+export const analyzeStatistics = (options?: { changedRows?: number; totalRows?: number }) => getFileRepo().analyzeStatistics(options);
 export const toggleFavorite = (id: string) => getFileRepo().toggleFavorite(id);
 export const setFavorites = (ids: string[], isFavorite: boolean) => getFileRepo().setFavorites(ids, isFavorite);
 export const setFileTagBatch = (fileIds: string[], tagId: string, attached: boolean) =>

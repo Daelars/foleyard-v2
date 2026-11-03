@@ -279,11 +279,16 @@ export class ScanRunner implements ScannerService {
         this.refreshAllMetadata = false;
       }
       // Refresh SQLite query statistics after the import so browse queries
-      // get the ordered index plans the statistics were measured for. This
-      // runs outside the interactive request path; a failure is not worth
-      // failing the scan over.
+      // get the ordered index plans the statistics were measured for. A full
+      // ANALYZE only when the run moved enough rows (first scan or >10% of the
+      // index); a small or empty rescan stays on `PRAGMA optimize` so it writes
+      // nothing to the WAL. This runs outside the interactive request path; a
+      // failure is not worth failing the scan over.
       try {
-        this.fileRepo.analyzeStatistics();
+        this.fileRepo.analyzeStatistics({
+          changedRows: this.status.added + this.status.updated + this.status.removed,
+          totalRows: this.status.indexed,
+        });
       } catch (error) {
         console.warn("Could not refresh query statistics after scan", error);
       }

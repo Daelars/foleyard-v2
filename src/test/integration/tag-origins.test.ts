@@ -40,7 +40,7 @@ describe("tag origin storage", () => {
       expect.arrayContaining(["tag_aliases", "file_embeddings"]),
     );
 
-    expect(CURRENT_SCHEMA_VERSION).toBe(3);
+    expect(CURRENT_SCHEMA_VERSION).toBe(4);
     expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(
       CURRENT_SCHEMA_VERSION,
     );

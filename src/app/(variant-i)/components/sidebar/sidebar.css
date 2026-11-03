@@ -57,9 +57,21 @@
   max-height: 60%;
   flex-direction: column;
   margin-top: auto;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 4px 6px 4px;
   scrollbar-width: none;
+}
+
+/* The head stays put; only the rows under it scroll. */
+.v8sb-base > .v8sb-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.v8sb-base > .v8sb-list::-webkit-scrollbar {
+  display: none;
 }
 
 .v8sb-top::-webkit-scrollbar,
@@ -67,15 +79,6 @@
   display: none;
 }
 
-/* The Extensions head stays put while its shelf scrolls underneath it. */
-.v8sb-base > .v8sb-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin-top: -4px;
-  padding-top: 4px;
-  background: var(--fy-canvas);
-}
 
 .v8sb-list {
   display: flex;

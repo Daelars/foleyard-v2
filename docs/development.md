@@ -49,6 +49,14 @@ checks the docs bundle (`prepare-docs` + `check-docs`, so a stale or missing
 `dist-electron/`. The release workflow packages through the same chain and
 asserts the staged manifest carries the build id.
 
+`bun install` also applies the committed dependency patches in `patches/`,
+declared under `patchedDependencies` in `package.json`. Today that is
+`music-metadata@11.12.3.patch`: it reuses one `CombinedTagMapper` per process
+instead of rebuilding its tag mappers for every parsed file, which costs about
+0.16 ms of CPU per 32 KiB header parse. Parsed output is unchanged. Drop the
+patch once music-metadata shares the mapper upstream; `patches/README.md`
+holds the parity numbers and the upstream issue/PR text.
+
 Fixture isolation: `src/test/fixtures.ts` builds throwaway libraries and
 databases per test; integration tests live in `src/test/integration/`.
 `vitest.config.ts` points every test file at its own temporary database
@@ -111,6 +119,7 @@ thresholds and `bun run test:coverage` are the source of truth.
 ## Source map (real file paths)
 
 - `package.json` — scripts (`dev`, `dev:desktop`, `typecheck`, `lint`, `test`, `test:coverage`, `build`)
+- `patches/` — committed dependency patches applied by `bun install`; `patches/README.md` documents each one
 - `vitest.config.ts` — suite + coverage thresholds
 - `src/test/fixtures.ts` — fixture isolation
 - `src/test/integration/` — integration suite incl. `it.fails` ledger tests

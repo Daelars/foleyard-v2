@@ -79,7 +79,13 @@ change, both files `music-metadata` mis-parses and the probe reads correctly
 (see the comment on the constant).
 
 The scan metadata-queue (concurrency 16, write batches of 250) persists
-results through the file repository writes.
+results through the file repository writes. Extraction itself runs in the
+scan's worker-thread pool (`src/lib/scanner/metadata-pool.ts`, worker entry
+`src/lib/metadata-worker.ts`): each worker calls this module, so the values
+are identical to an in-process call. Workers start on the first scan, stop
+after 30 s idle, and restart after a crash; `FOLEYARD_METADATA_WORKERS`
+sets the count and `0` disables the pool. This changes where extraction
+runs, not what it produces, so `METADATA_EXTRACTION_VERSION` is unaffected.
 
 ## Contracts
 
@@ -94,6 +100,11 @@ results through the file repository writes.
 - Unparseable or partially-tagged files yield `null` fields rather than
   errors; the scan counts the file as processed with nulls, or as
   `failed` when extraction throws — the run continues.
+- Worker failures degrade rather than abort: a crashed worker's in-flight
+  files count as extraction errors and the pool replaces it; if a worker
+  cannot be started at all (for example a build that is missing the worker
+  chunk), the pool logs one warning and the scan extracts in-process, with
+  the same values.
 - A duration the parser cannot derive stays `null` (shown as unknown)
   instead of being estimated from a partial read.
 - Block-based compressed WAV variants without a `fact` chunk (the library
@@ -117,6 +128,8 @@ results through the file repository writes.
 - `src/lib/metadata.ts` — probe-first extraction, music-metadata fallback,
   `AudioMetadata`, `METADATA_EXTRACTION_VERSION`
 - `src/lib/metadata-probe.ts` — synchronous RIFF/RF64 and MPEG header probe
+- `src/lib/metadata-worker.ts` — worker-thread entry for scan extraction
+- `src/lib/scanner/metadata-pool.ts` — worker pool, lifecycle, fallback
 - `src/lib/__fixtures__/audio-fixtures.ts` — ffmpeg-generated and hand-built
   test files for the probe
 - `src/lib/scanner/metadata-queue.ts` — queued extraction during scans

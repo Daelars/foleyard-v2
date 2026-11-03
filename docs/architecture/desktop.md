@@ -56,12 +56,25 @@ drives manual checks.
 
 Drag-out: `startDragFile` sends the whole selection in one
 `drop-rules-v2.prepare-drag` execute (selection `fileIds` + `dropFileCount`,
-input `fileIds` + a staging grant the app mints for its temp staging folder)
-and gets one drag path per file back. Anything Drop Rules did not prepare —
-disabled extension, unapproved permissions, a failed stage — is resolved in
-one batched `/api/files?ids=` read instead of one request per file. Missing
-ids or files gone from disk emit `desktop:action-error` instead of starting
-a drag.
+input `fileIds`) and gets one drag path per file back. Anything Drop Rules
+did not prepare — disabled extension, unapproved permissions, a
+failed stage — is resolved in one batched `/api/files?ids=` read
+(200 ids per request) instead of one request per file. Missing ids or
+files gone from disk emit `desktop:action-error` instead of starting a
+drag.
+
+Staging for drag-out is app-owned and granted once per session: the
+first execute runs without staging, Drop Rules reports
+`needsStaging: true`, and only then does the app create
+`<temp>/foleyard-drag-staging` and mint one grant for it
+(`electron/main/drag-staging.cjs`). Each drag stages into its own
+`drag-*` subfolder under that root and passes it as
+`stagingSubdirectory`, so the grant store and its token map never grow
+per drag. A drag that cannot run Drop Rules creates neither a folder
+nor a grant. Subfolders older than 24 h are swept when the next drag
+stages; the sweep skips any folder a drag is staging into, only
+touches real directories with the `drag-` prefix directly below that
+root, and leaves links and other folders alone.
 
 Trash: before the packaged Next server starts in the main process,
 `desktop-service.cjs` installs `shell.trashItem` on a main-process global
@@ -109,7 +122,7 @@ under `resources/` outside the archive, readable without extracting app code.
 
 ## Source map (real file paths)
 
-- `electron/main.cjs`, `electron/main/{window,ipc,ipc-channels,desktop-service,auto-updater,runtime-info,errors,database,next-server,next-server-adapter,server-url,constants}.cjs`
+- `electron/main.cjs`, `electron/main/{window,ipc,ipc-channels,desktop-service,drag-staging,auto-updater,runtime-info,errors,database,next-server,next-server-adapter,server-url,constants}.cjs`
 - `electron/preload.cjs` — bridge surface
 - `src/lib/desktop.ts` — renderer wrapper + late-injection trap
 - `src/lib/desktop-channels.ts` — renderer-side channel constants

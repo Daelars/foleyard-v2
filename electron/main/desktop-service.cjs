@@ -1,6 +1,7 @@
 const { app, clipboard, nativeImage, shell } = require("electron");
 
 const { CHANNELS } = require("./ipc-channels.cjs");
+const { DRAG_STAGING_DIRECTORY, createDragStaging } = require("./drag-staging.cjs");
 
 const { randomBytes } = require("node:crypto");
 const fs = require("node:fs");
@@ -8,16 +9,6 @@ const path = require("node:path");
 const { getDesktopServerUrl } = require("./server-url.cjs");
 
 process.env.FOLEYARD_GRANT_SECRET ||= randomBytes(32).toString("hex");
-
-const DROP_RULES_EXTENSION_ID = "drop-rules-v2";
-const DROP_RULES_PREPARE_DRAG = "drop-rules-v2.prepare-drag";
-/** Name of the app-owned staging folder grants cover for drag-out copies. */
-const DRAG_STAGING_DIRECTORY = "foleyard-drag-staging";
-/** Per-drag subfolder prefix; only these are swept. */
-const DRAG_STAGING_PREFIX = "drag-";
-const DRAG_STAGING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-/** `/api/files?ids=` accepts at most this many ids per request. */
-const MAX_FALLBACK_IDS = 1000;
 
 async function grantDirectoryPath(directoryPath) {
   const response = await fetch(`${getDesktopServerUrl()}/api/desktop/grants`, {
@@ -49,180 +40,33 @@ async function resolveIndexedFile(fileId) {
   }
 }
 
-/** Folder that receives staged drag-out copies; inside the app's temp dir. */
-function dragStagingRoot() {
-  return path.join(app.getPath("temp"), DRAG_STAGING_DIRECTORY);
-}
-
 /**
- * Remove whole per-drag staging folders older than a day. Only entries with
- * our own prefix that are real directories are touched: a link or a user's
- * folder dropped in the temp root is left alone.
+ * Drag-out staging state for this app session. Created on first use so a
+ * build without the desktop runtime never touches the temp directory.
  */
-async function sweepDragStagingRoot(root) {
-  let entries = [];
-  try {
-    entries = await fs.promises.readdir(root, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  const cutoff = Date.now() - DRAG_STAGING_MAX_AGE_MS;
-  await Promise.all(
-    entries
-      .filter(
-        (entry) => entry.isDirectory() && entry.name.startsWith(DRAG_STAGING_PREFIX),
-      )
-      .map(async (entry) => {
-        const target = path.join(root, entry.name);
-        try {
-          const stat = await fs.promises.stat(target);
-          if (stat.mtimeMs < cutoff) {
-            await fs.promises.rm(target, { recursive: true, force: true });
-          }
-        } catch {
-          // A folder another drag already cleaned up is already gone.
-        }
-      }),
-  );
-}
+let dragStaging = null;
 
-/**
- * Grant Drop Rules a fresh per-drag staging folder. Each drag gets its own
- * directory, so rename-pattern names never collide with an earlier drag, and
- * the grant is the same mechanism the desktop folder picker uses.
- */
-async function createDragStagingGrant() {
-  const root = dragStagingRoot();
-  await fs.promises.mkdir(root, { recursive: true });
-  // Sweep in the background: a drag must not wait on old staging cleanup.
-  void sweepDragStagingRoot(root);
-  const directory = path.join(
-    root,
-    `${DRAG_STAGING_PREFIX}${Date.now().toString(36)}-${randomBytes(4).toString("hex")}`,
-  );
-  await fs.promises.mkdir(directory, { recursive: true });
-  const response = await fetch(
-    `${getDesktopServerUrl()}/api/extensions-v2/grants`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        extensionId: DROP_RULES_EXTENSION_ID,
-        directoryPath: directory,
-      }),
-    },
-  );
-  const data = await response.json();
-  if (!response.ok || !data?.ok || typeof data.grantId !== "string") {
-    throw new Error(
-      data?.error?.message ?? "Could not grant the drag staging folder",
-    );
-  }
-  return data.grantId;
+function getDragStaging() {
+  dragStaging ??= createDragStaging({
+    baseUrl: getDesktopServerUrl,
+    stagingRoot: path.join(app.getPath("temp"), DRAG_STAGING_DIRECTORY),
+  });
+  return dragStaging;
 }
 
 /**
  * One execute prepares the whole drag. Drop Rules stages copies for the
- * configured rules and returns one drag path per file; a disabled or
- * unapproved extension fails the preflight and the caller falls back to the
- * raw indexed paths.
+ * configured rules and returns one drag path per file; a disabled,
+ * unapproved, or unconfigured extension hands back what it can and the
+ * caller resolves the rest through the batched fallback.
  */
 async function prepareDropRulesDrag(fileIds) {
-  try {
-    let stagingGrantId = null;
-    try {
-      stagingGrantId = await createDragStagingGrant();
-    } catch {
-      // Without a grant the prepare-drag call still reports the typed reason;
-      // the drag falls back to indexed paths.
-    }
-
-    const response = await fetch(
-      `${getDesktopServerUrl()}/api/extensions-v2/execute`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extensionId: DROP_RULES_EXTENSION_ID,
-          commandId: DROP_RULES_PREPARE_DRAG,
-          selection: { fileIds, dropFileCount: fileIds.length },
-          input: { fileIds, ...(stagingGrantId ? { stagingGrantId } : {}) },
-        }),
-      },
-    );
-    const data = await response.json();
-    const value = data?.outcome?.value;
-    const paths = new Map();
-
-    if (
-      response.ok &&
-      data?.ok &&
-      Array.isArray(value?.fileIds) &&
-      Array.isArray(value?.dragPaths)
-    ) {
-      value.fileIds.forEach((fileId, index) => {
-        const dragPath = value.dragPaths[index];
-        if (typeof fileId === "string" && typeof dragPath === "string") {
-          paths.set(fileId, dragPath);
-        }
-      });
-      return { ok: true, paths };
-    }
-
-    const message = data?.error?.message;
-    return {
-      ok: false,
-      error: message ?? "Drop Rules did not prepare the drag",
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to prepare the Drop Rules drag",
-    };
-  }
+  return getDragStaging().prepareDrag(fileIds);
 }
 
-/**
- * Batched fallback: resolve all remaining ids through the existing
- * ids-hydration route instead of one desktop-file request per file.
- */
+/** Batched fallback for ids Drop Rules did not prepare. */
 async function resolveIndexedFiles(fileIds) {
-  const paths = [];
-  for (let start = 0; start < fileIds.length; start += MAX_FALLBACK_IDS) {
-    const batch = fileIds.slice(start, start + MAX_FALLBACK_IDS);
-    try {
-      const response = await fetch(
-        `${getDesktopServerUrl()}/api/files?ids=${batch
-          .map((id) => encodeURIComponent(id))
-          .join(",")}`,
-      );
-      const data = await response.json();
-      if (!response.ok || !Array.isArray(data?.files)) {
-        return {
-          ok: false,
-          error: data?.error ?? "Failed to resolve files",
-        };
-      }
-      const byId = new Map(data.files.map((file) => [file.id, file.path]));
-      for (const fileId of batch) {
-        const resolved = byId.get(fileId);
-        if (typeof resolved !== "string" || resolved.length === 0) {
-          return { ok: false, error: "File is not indexed" };
-        }
-        paths.push(resolved);
-      }
-    } catch (error) {
-      return {
-        ok: false,
-        error:
-          error instanceof Error ? error.message : "Failed to resolve files",
-      };
-    }
-  }
-  return { ok: true, paths };
+  return getDragStaging().resolveIndexedFiles(fileIds);
 }
 
 /** True when every drag path still exists on disk. */

@@ -43,7 +43,10 @@ import {
  *   misleading success.
  * - `prepare-drag` stages the dragged sounds into the staging grant for
  *   drag-out, in one batch; when no copy or rename is needed for a file
- *   it hands back the Library path unstaged.
+ *   it hands back the Library path unstaged, and when staging is needed
+ *   but no grant arrived it reports `needsStaging` so the caller can
+ *   mint one and retry. One grant can serve many drags: each drag names
+ *   its own `stagingSubdirectory` folder inside the granted root.
  * - `open-settings` settles immediately with the settings surface.
  * - `list-shelf` reads the bounded recent-drop history as a
  *   `V2ShelfPage`; `undo-drop` deletes one copy the tool made through
@@ -77,6 +80,13 @@ export type DropRulesV2PrepareDragResult = {
   dragPaths: string[];
   /** How many drag paths are staged copies; the rest are Library sources. */
   staged: number;
+  /**
+   * True only when the configured rules would stage copies and the call
+   * carried no staging grant: nothing was prepared, and the caller retries
+   * with `stagingGrantId` (plus `stagingSubdirectory` for its own folder).
+   * A drag that needs no staging, or that staged, reports false.
+   */
+  needsStaging: boolean;
   missing: string[];
   failed: string[];
   failedReasons: string[];
@@ -499,6 +509,12 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
     typeof raw.stagingGrantId === "string" && raw.stagingGrantId.trim().length > 0
       ? raw.stagingGrantId
       : null;
+  // Optional single folder inside the staging grant, so one session grant can
+  // hold one folder per drag and staged names never collide across drags.
+  const stagingSubdirectory =
+    typeof raw.stagingSubdirectory === "string" && raw.stagingSubdirectory.trim().length > 0
+      ? raw.stagingSubdirectory.trim()
+      : null;
   const stored = readSettings(ctx);
   const settings: DropRuleSettings = {
     copyOnDrop: typeof raw.copyOnDrop === "boolean" ? raw.copyOnDrop : stored.copyOnDrop,
@@ -525,12 +541,23 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
     settings,
   );
   // The unstaged fast path copies nothing, so a staging grant is only
-  // required when at least one file needs a stage.
+  // required when at least one file needs a stage. Without one, report that
+  // need as a result so a caller that can mint a grant (the desktop app)
+  // retries instead of treating a normal drag as an error.
   const needsStaging = planned.some(
     (file) => settings.copyOnDrop || file.outputName !== file.filename,
   );
   if (needsStaging && !stagingGrantId) {
-    failInvalid("Choose a staging folder for the drag-out: run again with a staging grant.");
+    return immediateV2Result({
+      fileIds: [],
+      outputNames: [],
+      dragPaths: [],
+      staged: 0,
+      needsStaging: true,
+      missing,
+      failed: [],
+      failedReasons: [],
+    } satisfies DropRulesV2PrepareDragResult);
   }
 
   const prepared: DropRulesV2PrepareDragResult = {
@@ -538,6 +565,7 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
     outputNames: [],
     dragPaths: [],
     staged: 0,
+    needsStaging: false,
     missing,
     failed: [],
     failedReasons: [],
@@ -556,6 +584,7 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
         file.fileId,
         file.outputName,
         stagingGrantId!,
+        stagingSubdirectory ? { subdirectory: stagingSubdirectory } : undefined,
       );
       prepared.fileIds.push(file.fileId);
       prepared.outputNames.push(file.outputName);

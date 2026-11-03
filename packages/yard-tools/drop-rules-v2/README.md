@@ -46,7 +46,13 @@ mark sounds as used.
   that needs no copy or rename hands back its Library path unstaged.
   A failed stage reports that file and its reason without stranding
   the rest; the desktop app falls back to the raw indexed path for
-  just those files. Failures never strand files silently.
+  just those files. Failures never strand files silently. When the
+  rules would stage copies but the call carried no staging grant, the
+  result is `needsStaging: true` with no paths: the caller mints a
+  grant and retries, so a client without a grant never looks like a
+  broken drag. Optional `stagingSubdirectory` names one folder inside
+  the granted root, so a single session grant serves many drags and
+  staged names never collide across them.
 - **open-settings** - immediate. Returns the five setting IDs so the
   settings surface can open.
 - **list-shelf** - immediate. Reads the bounded, persisted recent-drop
@@ -69,7 +75,12 @@ mark sounds as used.
   still process. Unrelated destination contents are never deleted.
 - **Staging is grant-scoped.** Drag-out copies land in the staging
   grant via the copy op — never a raw configured path, and only owned
-  job output is ever disposed on cancellation.
+  job output is ever disposed on cancellation. One grant covers one
+  staging root for the app session; each drag writes into its own
+  `stagingSubdirectory` folder inside that root, still authorized
+  against the grant root. The app mints the grant only when a drag
+  needs staging, so a disabled or unapproved Drop Rules never creates
+  a directory or a grant.
 - **Used report is bookkeeping.** `foleyard-used.json` is written
   through the output-text op; if a previous report already occupies
   the name, the drop still succeeds and the collision is recorded as a

@@ -448,6 +448,69 @@ describe("drop-rules-v2 prepare-drag", () => {
     ]);
   });
 
+  it("reports that staging is needed instead of failing when no grant was supplied", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a"] },
+      selection: dropSelection(["a"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value).toMatchObject({
+      needsStaging: true,
+      staged: 0,
+      fileIds: [],
+      dragPaths: [],
+    });
+    // Nothing was copied, and no id is reported as missing or failed.
+    expect(w.bytes.has("/stage/001-a.mp3")).toBe(false);
+    expect(value.missing).toEqual([]);
+    expect(value.failed).toEqual([]);
+  });
+
+  it("stages into one subfolder of the granted root so one grant serves many drags", async () => {
+    const w = world();
+    const first = immediateValue<DropRulesV2PrepareDragResult>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: DROP_RULES_V2_PREPARE_DRAG,
+        input: { fileIds: ["a"], stagingGrantId: w.stagingGrantId, stagingSubdirectory: "drag-1" },
+        selection: dropSelection(["a"]),
+      }),
+    );
+    const second = immediateValue<DropRulesV2PrepareDragResult>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: DROP_RULES_V2_PREPARE_DRAG,
+        input: { fileIds: ["a"], stagingGrantId: w.stagingGrantId, stagingSubdirectory: "drag-2" },
+        selection: dropSelection(["a"]),
+      }),
+    );
+    expect(first.dragPaths).toEqual(["/stage/drag-1/001-a.mp3"]);
+    expect(second.dragPaths).toEqual(["/stage/drag-2/001-a.mp3"]);
+    expect(first.needsStaging).toBe(false);
+    expect(new TextDecoder().decode(w.bytes.get("/stage/drag-2/001-a.mp3"))).toBe("aaa");
+  });
+
+  it("rejects a subdirectory that tries to escape the staging grant", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: {
+        fileIds: ["a"],
+        stagingGrantId: w.stagingGrantId,
+        stagingSubdirectory: "../escape",
+      },
+      selection: dropSelection(["a"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value.failed).toEqual(["a"]);
+    expect(value.failedReasons[0]).toMatch(/single folder name/);
+    expect(value.staged).toBe(0);
+  });
+
   it("reports a failed stage without stranding the rest of the drag", async () => {
     const w = world({ bytes: [["/stage/001-a.mp3", "TAKEN"]] });
     const result = await w.host.execute({

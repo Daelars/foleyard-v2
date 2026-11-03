@@ -67,6 +67,16 @@
   display: none;
 }
 
+/* The Extensions head stays put while its shelf scrolls underneath it. */
+.v8sb-base > .v8sb-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-top: -4px;
+  padding-top: 4px;
+  background: var(--fy-canvas);
+}
+
 .v8sb-list {
   display: flex;
   flex-direction: column;

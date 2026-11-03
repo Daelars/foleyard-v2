@@ -5,6 +5,7 @@ import {
   reviewV2Result,
   V2OperationError,
   type ExtensionV2Host,
+  type IndexedAudioFile,
   type V2HandlerContext,
   type V2ShelfItem,
   type V2ShelfPage,
@@ -36,6 +37,7 @@ import {
   type JanitorIssue,
   type JanitorIssueKind,
   type JanitorRecord,
+  type ShelfFindingKind,
 } from "./policy";
 
 /**
@@ -255,6 +257,10 @@ async function collectRecords(
  * folder with no files and only empty subfolders is itself empty.
  * Returns whether the subtree held any file. Bounded by a listing
  * budget so a pathological tree cannot run forever.
+ *
+ * The walk never reads `size`, so it asks the listing op for names and
+ * kinds only (`withSizes: false`): sizing every file would add one stat
+ * per file to a scan that does not show byte counts.
  */
 async function walkFolder(
   ctx: V2HandlerContext,
@@ -279,7 +285,7 @@ async function walkFolder(
     ctx.operations.jobs.throwIfCancelled();
     let page;
     try {
-      page = await folders.listFolder({ path: folderPath, cursor });
+      page = await folders.listFolder({ path: folderPath, cursor, withSizes: false });
     } catch {
       // An unreadable/vanished folder is not walked; the missing-file
       // pass reports its indexed contents instead.
@@ -405,6 +411,13 @@ function readInputRecord(ctx: V2HandlerContext): Record<string, unknown> {
  * live finding count, so the badge and "Show N more" agree when `limit`
  * caps the page. Listing never writes.
  *
+ * Every finding id is resolved in one batched `library.getFiles` call
+ * rather than one `getFile` per stored id: the shelf lists on mount and
+ * on every v2 event, so a 200-finding scan used to cost 200 index
+ * queries per render. The page is sliced after liveness is known (a
+ * finding whose sounds left the index is not a row), and only that page
+ * builds shelf items.
+ *
  * Empty folders, duplicates and missing files stay out of the shelf:
  * deleting a folder must go through the reviewed plan, a duplicate
  * needs a keep-one decision, and a missing file has nothing to remove.
@@ -416,16 +429,30 @@ export function runListShelf(ctx: V2HandlerContext) {
     Math.min(100, typeof raw.limit === "number" ? Math.floor(raw.limit) : 100),
   );
   const stored = readLatestScan(ctx);
-  const items: V2ShelfItem[] = [];
-  for (const finding of stored?.findings ?? []) {
-    if (!isShelfFindingKind(finding.kind)) continue;
-    const live = finding.fileIds.flatMap((id) => {
-      const record = ctx.operations.library.getFile(id);
-      return record && record.removedAt === null ? [record] : [];
+  const findings = (stored?.findings ?? []).filter(
+    (finding): finding is JanitorIssue & { kind: ShelfFindingKind } =>
+      isShelfFindingKind(finding.kind),
+  );
+  // One batch read for every stored id (deduplicated; the op chunks a
+  // long list and drops removed records).
+  const ids = [...new Set(findings.flatMap((finding) => finding.fileIds))];
+  const liveById = new Map(
+    (ids.length > 0 ? ctx.operations.library.getFiles(ids) : []).map((record) => [
+      record.id,
+      record,
+    ]),
+  );
+  const live: Array<{ finding: JanitorIssue & { kind: ShelfFindingKind }; files: IndexedAudioFile[] }> = [];
+  for (const finding of findings) {
+    const files = finding.fileIds.flatMap((id) => {
+      const record = liveById.get(id);
+      return record ? [record] : [];
     });
-    if (live.length === 0) continue;
-    const first = live[0]!;
-    items.push({
+    if (files.length > 0) live.push({ finding, files });
+  }
+  const items: V2ShelfItem[] = live.slice(0, limit).map(({ finding, files }) => {
+    const first = files[0]!;
+    return {
       id: `${finding.kind}:${normalizePath(finding.path)}:${first.id}`,
       label: first.filename || finding.path,
       status: { tone: "warn", label: shelfFindingLabel(finding.kind) },
@@ -441,14 +468,14 @@ export function runListShelf(ctx: V2HandlerContext) {
       verbs: [
         {
           commandId: FOLDER_JANITOR_V2_REMOVE_FINDING,
-          input: { fileIds: live.map((record) => record.id) },
+          input: { fileIds: files.map((record) => record.id) },
         },
       ],
-    });
-  }
+    };
+  });
   return immediateV2Result({
-    items: items.slice(0, limit),
-    total: items.length,
+    items,
+    total: live.length,
   } satisfies V2ShelfPage);
 }
 

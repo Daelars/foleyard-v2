@@ -35,6 +35,7 @@ export {
   getFilesByIds,
   getFilesByIdsRaw,
   getFilesByPaths,
+  getScanExistingRows,
   getFileCount,
   getFiles,
   markFileRemoved,

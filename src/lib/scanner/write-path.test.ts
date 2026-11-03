@@ -172,4 +172,68 @@ describe("scan write path", () => {
       sqlite.close();
     }
   });
+
+  it("settles a file that yields no duration and retries only when its identity or the extractor changes", async () => {
+    const filePath = path.join(ROOT, "odd.mp3");
+    const files = new Map([[filePath, { size: 1_024, mtimeMs: 1_700_000_000_000 }]]);
+    const arrivals: string[][] = [];
+    // A file the extractor can never measure: a duration-less result, not an
+    // error. Before the recorded outcome this was "changed" on every scan,
+    // re-upserted, re-parsed and reported as an arrival forever.
+    const { sqlite, fileRepo, runner } = createRunner(
+      files,
+      async (p) => metadataResult(p, { duration: null }),
+      arrivals,
+    );
+
+    try {
+      const first = await runToIdle(runner);
+      expect(first.added).toBe(1);
+      expect(first.metadataProcessed).toBe(1);
+
+      const settled = sqlite
+        .prepare(
+          "SELECT metadata_outcome_size AS size, metadata_outcome_mtime_ms AS mtime, metadata_outcome_version AS version FROM files WHERE path = ?",
+        )
+        .get(filePath) as { size: number; mtime: number; version: number };
+      expect(settled).toEqual({ size: 1_024, mtime: 1_700_000_000_000, version: 2 });
+
+      // A plain rescan leaves it completely alone: no extraction, no write,
+      // no arrival (so no phantom Auto Tag job).
+      arrivals.length = 0;
+      const upserts = vi.spyOn(fileRepo, "batchUpsertFiles");
+      const updates = vi.spyOn(fileRepo, "batchUpdateFileMetadata");
+      const rescan = await runToIdle(runner);
+      expect(rescan.skippedUnchanged).toBe(1);
+      expect(rescan.updated).toBe(0);
+      expect(rescan.metadataProcessed).toBe(0);
+      expect(arrivals).toEqual([[]]);
+      expect(upserts).toHaveBeenCalledTimes(0);
+      expect(updates).toHaveBeenCalledTimes(0);
+
+      // A touch retries it: size or mtime moving means the file really changed.
+      files.set(filePath, { size: 1_024, mtimeMs: 1_700_000_500_000 });
+      arrivals.length = 0;
+      const touched = await runToIdle(runner);
+      expect(touched.updated).toBe(1);
+      expect(touched.metadataProcessed).toBe(1);
+      expect(arrivals).toHaveLength(1);
+      expect(arrivals[0]).toHaveLength(1);
+
+      // So does an extractor upgrade: an outcome recorded by an older version
+      // no longer accounts for the row.
+      sqlite
+        .prepare("UPDATE files SET metadata_outcome_version = 1 WHERE path = ?")
+        .run(filePath);
+      const bumped = await runToIdle(runner);
+      expect(bumped.updated).toBe(1);
+      expect(bumped.metadataProcessed).toBe(1);
+      const reRecorded = sqlite
+        .prepare("SELECT metadata_outcome_version AS version FROM files WHERE path = ?")
+        .get(filePath) as { version: number };
+      expect(reRecorded.version).toBe(2);
+    } finally {
+      sqlite.close();
+    }
+  });
 });

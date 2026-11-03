@@ -1,6 +1,6 @@
 import type { AudioFile, IndexedAudioFile } from "../domain/audio-file";
 import type { FileSearchQuery } from "../domain/search";
-import type { ScanFileRecord } from "../services/library/scan-types";
+import type { ScanExistingFileRow, ScanFileRecord } from "../services/library/scan-types";
 
 export interface AudioFileTouchEntry {
   path: string;
@@ -21,6 +21,12 @@ export interface AudioFileRepository {
   getFileById(id: string): IndexedAudioFile | null;
   getFileByPath(filePath: string): IndexedAudioFile | null;
   getFilesByPaths(paths: string[]): IndexedAudioFile[];
+  /**
+   * Narrow projection reconcile consults before deciding a discovered file is
+   * unchanged: identity columns plus the recorded metadata outcome, without
+   * the full-record mapping. Callers chunk large path lists themselves.
+   */
+  getScanExistingRows(paths: string[]): ScanExistingFileRow[];
   upsertFile(record: ScanFileRecord): void;
   batchTouchFiles(entries: AudioFileTouchEntry[], now: string): void;
   /**
@@ -35,7 +41,14 @@ export interface AudioFileRepository {
     records: Array<
       Pick<
         ScanFileRecord,
-        "path" | "codec" | "duration" | "sampleRate" | "bitDepth" | "channels" | "fileSize"
+        | "path"
+        | "codec"
+        | "duration"
+        | "sampleRate"
+        | "bitDepth"
+        | "channels"
+        | "fileSize"
+        | "metadataOutcome"
       >
     >,
     now: string,

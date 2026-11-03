@@ -21,6 +21,13 @@ export const files = sqliteTable('files', {
   channels: integer('channels'),
   fileSize: integer('file_size'),
   mtimeMs: integer('mtime_ms'),
+  /**
+   * Identity of the extraction attempt that last failed or found no duration,
+   * written by the scanner. Null means the last extraction produced metadata.
+   */
+  metadataOutcomeSize: integer('metadata_outcome_size'),
+  metadataOutcomeMtimeMs: integer('metadata_outcome_mtime_ms'),
+  metadataOutcomeVersion: integer('metadata_outcome_version'),
   isFavorite: integer('is_favorite', { mode: 'boolean' }).default(false),
   removedAt: text('removed_at'),
   lastScannedAt: text('last_scanned_at'),

@@ -15,7 +15,8 @@ import type {
 import type { FileSystemSeam, MetadataSeam, MetadataUpdateRecord, PendingFileRow, ScanCleanupRow } from "./types";
 export type { FileSystemSeam, MetadataSeam } from "./types";
 import { createMetadataQueue } from "./metadata-queue";
-import type { ScanFileRecord } from "@yard-core";
+import { METADATA_EXTRACTION_VERSION } from "@/lib/metadata";
+import type { MetadataOutcomeIdentity, ScanFileRecord } from "@yard-core";
 
 const METADATA_CONCURRENCY = 16;
 const METADATA_WRITE_BATCH_SIZE = 250;
@@ -23,10 +24,13 @@ const METADATA_WRITE_BATCH_SIZE = 250;
 /**
  * The row a deferred file write persists: the stat identity reconcile measured
  * plus whatever extraction produced (null when it failed or found nothing).
+ * An attempt that yields no duration records the identity it ran against so
+ * the next scan leaves the settled row alone.
  */
 function toScanFileRecord(
   row: PendingFileRow,
   metadata: Pick<MetadataUpdateRecord, "codec" | "duration" | "sampleRate" | "bitDepth" | "channels"> | null,
+  outcome: MetadataOutcomeIdentity | null,
 ): ScanFileRecord {
   return {
     id: row.id,
@@ -46,6 +50,7 @@ function toScanFileRecord(
     mtimeMs: row.mtimeMs,
     removedAt: null,
     lastScannedAt: row.lastScannedAt,
+    metadataOutcome: metadata?.duration == null ? outcome : null,
   };
 }
 
@@ -144,7 +149,7 @@ export class ScanRunner implements ScannerService {
   }
 
   private phaseContext() {
-    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, refreshAllMetadata: this.refreshAllMetadata, pendingRows: this.pendingRows, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
+    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, refreshAllMetadata: this.refreshAllMetadata, metadataExtractionVersion: METADATA_EXTRACTION_VERSION, pendingRows: this.pendingRows, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
   }
 
   private emitProgress() {
@@ -214,7 +219,7 @@ export class ScanRunner implements ScannerService {
             // Changed or new file: the single write happens here, once
             // extraction has produced the metadata.
             this.pendingRows.delete(record.path);
-            fileWrites.push(toScanFileRecord(row, record));
+            fileWrites.push(toScanFileRecord(row, record, task.outcome));
             if (fileWrites.length >= METADATA_WRITE_BATCH_SIZE) {
               this.flushFileWrites(fileWrites, lastScannedAt);
             }
@@ -223,7 +228,11 @@ export class ScanRunner implements ScannerService {
 
           // Unchanged row during the extractor refresh sweep: metadata columns
           // only, and only where a value actually differs.
-          metadataUpdates.push({ ...record, fileSize: task.fileSize });
+          metadataUpdates.push({
+            ...record,
+            fileSize: task.fileSize,
+            metadataOutcome: record.duration == null ? task.outcome : null,
+          });
           if (metadataUpdates.length >= METADATA_WRITE_BATCH_SIZE) {
             this.flushMetadataUpdates(metadataUpdates);
           }
@@ -239,7 +248,7 @@ export class ScanRunner implements ScannerService {
             // metadata, so discovery never silently drops it.
             if (!task.row) return;
             this.pendingRows.delete(task.filePath);
-            fileWrites.push(toScanFileRecord(task.row, null));
+            fileWrites.push(toScanFileRecord(task.row, null, task.outcome));
             if (fileWrites.length >= METADATA_WRITE_BATCH_SIZE) {
               this.flushFileWrites(fileWrites, lastScannedAt);
             }
@@ -283,9 +292,10 @@ export class ScanRunner implements ScannerService {
       metadataQueue?.cancel();
       // Files whose row write was deferred must still be indexed even when the
       // run aborts: a discovered file never disappears because its extraction
-      // never ran.
+      // never ran. No metadata outcome is recorded here, because no extraction
+      // ran: the next scan retries the file.
       for (const row of this.pendingRows.values()) {
-        fileWrites.push(toScanFileRecord(row, null));
+        fileWrites.push(toScanFileRecord(row, null, null));
       }
       this.pendingRows.clear();
       try { this.flushFileWrites(fileWrites, lastScannedAt); } catch (flushError) { console.error("Could not persist buffered scan rows", flushError); }

@@ -27,6 +27,7 @@ getScanCleanupRows(): Array<{ path: string; libraryRoot: string | null; removedA
 getFileById(id: string): IndexedAudioFile | null { return reads.getFileById({ sqlite: this.sqlite, db: this.db }, id); }
 getFileByPath(filePath: string): IndexedAudioFile | null { return reads.getFileByPath({ sqlite: this.sqlite, db: this.db }, filePath); }
 getFilesByPaths(paths: string[]): IndexedAudioFile[] { return reads.getFilesByPaths({ sqlite: this.sqlite, db: this.db }, paths); }
+getScanExistingRows(paths: string[]) { return reads.getScanExistingRows({ sqlite: this.sqlite, db: this.db }, paths); }
 getFilesByIds(ids: string[]): IndexedAudioFile[] { return reads.getFilesByIds({ sqlite: this.sqlite, db: this.db }, ids); }
 getFileIdsScannedSince(sinceIso: string): string[] { return reads.getFileIdsScannedSince({ sqlite: this.sqlite, db: this.db }, sinceIso); }
 upsertFile(record: ScanFileRecord): void { return writes.upsertFile({ sqlite: this.sqlite, db: this.db }, record); }
@@ -68,6 +69,7 @@ export const getScanCleanupRows = () => getFileRepo().getScanCleanupRows();
 export const getFileById = (id: string) => getFileRepo().getFileById(id);
 export const getFileByPath = (filePath: string) => getFileRepo().getFileByPath(filePath);
 export const getFilesByPaths = (paths: string[]) => getFileRepo().getFilesByPaths(paths);
+export const getScanExistingRows = (paths: string[]) => getFileRepo().getScanExistingRows(paths);
 export const getFilesByIds = (ids: string[]) => getFileRepo().getFilesByIds(ids);
 export { getFilesByIdsRaw } from "./files/by-ids";
 export const getFileIdsScannedSince = (sinceIso: string) => getFileRepo().getFileIdsScannedSince(sinceIso);

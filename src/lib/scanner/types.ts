@@ -60,6 +60,8 @@ export type MetadataUpdateRecord = {
   bitDepth: number | null;
   channels: number | null;
   fileSize: number | null;
+  /** Set when extraction failed or found no duration (see `MetadataTask.outcome`). */
+  metadataOutcome?: import("@yard-core").MetadataOutcomeIdentity | null;
 };
 
 /**
@@ -92,6 +94,11 @@ export type MetadataTask = {
    * refresh sweep, which re-reads an unchanged row's metadata in place.
    */
   row?: PendingFileRow;
+  /**
+   * Identity this attempt runs against, recorded when it fails or finds no
+   * duration so the next scan can leave the settled row alone.
+   */
+  outcome: import("@yard-core").MetadataOutcomeIdentity;
 };
 
 /** Narrow scan-cleanup projection consumed by removal reconciliation. */
@@ -112,6 +119,8 @@ export type ScanPhaseContext = {
    * without rewriting the file rows themselves.
    */
   refreshAllMetadata: boolean;
+  /** Extractor version this run writes into rows it settles without metadata. */
+  metadataExtractionVersion: number;
   /**
    * Rows this scan admitted to the metadata queue whose write has not landed
    * yet, keyed by path. Discovery can see the same path twice across

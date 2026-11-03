@@ -28,6 +28,8 @@ function releaseAll(gates: Map<string, () => void>) {
   for (const release of [...gates.values()]) release();
 }
 
+const OUTCOME = { size: 1, mtimeMs: 1, version: 1 };
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 describe("createMetadataQueue", () => {
@@ -41,7 +43,7 @@ describe("createMetadataQueue", () => {
 
     let maxPending = 0;
     for (let i = 0; i < 20; i++) {
-      await queue.enqueue({ filePath: `f${i}.wav`, fileSize: 1, mtimeMs: 1, filename: `f${i}.wav`, format: "wav" });
+      await queue.enqueue({ filePath: `f${i}.wav`, fileSize: 1, mtimeMs: 1, filename: `f${i}.wav`, format: "wav", outcome: OUTCOME });
       const { pending, active } = queue.getCounts();
       maxPending = Math.max(maxPending, pending + active);
     }
@@ -57,10 +59,10 @@ describe("createMetadataQueue", () => {
     const { extract, gates } = gateExtractor();
     const queue = createMetadataQueue(1, () => {}, { extract }, () => {}, { capacity: 1 });
 
-    await queue.enqueue({ filePath: "a.wav", fileSize: 1, mtimeMs: 1, filename: "a.wav", format: "wav" });
-    await queue.enqueue({ filePath: "b.wav", fileSize: 1, mtimeMs: 1, filename: "b.wav", format: "wav" });
+    await queue.enqueue({ filePath: "a.wav", fileSize: 1, mtimeMs: 1, filename: "a.wav", format: "wav", outcome: OUTCOME });
+    await queue.enqueue({ filePath: "b.wav", fileSize: 1, mtimeMs: 1, filename: "b.wav", format: "wav", outcome: OUTCOME });
 
-    const blocked = queue.enqueue({ filePath: "c.wav", fileSize: 1, mtimeMs: 1, filename: "c.wav", format: "wav" });
+    const blocked = queue.enqueue({ filePath: "c.wav", fileSize: 1, mtimeMs: 1, filename: "c.wav", format: "wav", outcome: OUTCOME });
     const outcome = await Promise.race([
       blocked.then(() => "admitted" as const),
       new Promise<"waiting">((resolve) => setTimeout(() => resolve("waiting"), 50)),
@@ -76,8 +78,8 @@ describe("createMetadataQueue", () => {
     const { extract, gates } = gateExtractor();
     const queue = createMetadataQueue(1, () => {}, { extract }, () => {}, { capacity: 4 });
 
-    await queue.enqueue({ filePath: "a.wav", fileSize: 1, mtimeMs: 1, filename: "a.wav", format: "wav" });
-    await queue.enqueue({ filePath: "b.wav", fileSize: 1, mtimeMs: 1, filename: "b.wav", format: "wav" });
+    await queue.enqueue({ filePath: "a.wav", fileSize: 1, mtimeMs: 1, filename: "a.wav", format: "wav", outcome: OUTCOME });
+    await queue.enqueue({ filePath: "b.wav", fileSize: 1, mtimeMs: 1, filename: "b.wav", format: "wav", outcome: OUTCOME });
     expect(queue.getCounts()).toEqual({ active: 1, pending: 1 });
 
     while (queue.getCounts().pending + queue.getCounts().active > 0) {
@@ -98,8 +100,8 @@ describe("createMetadataQueue", () => {
     };
     const results: string[] = [];
     const queue = createMetadataQueue(2, (record) => results.push(record.path), failing, onError, { capacity: 4 });
-    await queue.enqueue({ filePath: "bad.wav", fileSize: 1, mtimeMs: 1, filename: "bad.wav", format: "wav" });
-    await queue.enqueue({ filePath: "good.wav", fileSize: 1, mtimeMs: 1, filename: "good.wav", format: "wav" });
+    await queue.enqueue({ filePath: "bad.wav", fileSize: 1, mtimeMs: 1, filename: "bad.wav", format: "wav", outcome: OUTCOME });
+    await queue.enqueue({ filePath: "good.wav", fileSize: 1, mtimeMs: 1, filename: "good.wav", format: "wav", outcome: OUTCOME });
     await queue.onIdle();
     expect(onError).toHaveBeenCalledTimes(1);
     expect(results).toEqual(["good.wav"]);

@@ -1,6 +1,7 @@
 import { mapConcurrent } from "@yard-core";
 import path from "node:path";
 import { v4 as uuid } from "uuid";
+import type { MetadataOutcomeIdentity, ScanExistingFileRow } from "@yard-core";
 import type { MetadataTask, PendingFileRow, ScanCleanupRow, ScanPhaseContext } from "./types";
 import type { createMetadataQueue } from "./metadata-queue";
 
@@ -13,9 +14,28 @@ function normalizeStoredDirectory(directory: string | null | undefined) {
   return directory == null ? null : directory.replace(/\\/g, "/");
 }
 
+/**
+ * True when the last extraction attempt for this row ran against exactly this
+ * file identity with this extractor version and found nothing. Such a row is
+ * settled: re-reading it cannot produce a duration, so a rescan must not touch
+ * it, re-upsert it or report it as an arrival.
+ */
+function metadataOutcomeSettled(
+  row: ScanExistingFileRow,
+  size: number,
+  mtimeMs: number,
+  version: number,
+) {
+  return (
+    row.metadataOutcomeSize === size &&
+    row.metadataOutcomeMtimeMs === mtimeMs &&
+    row.metadataOutcomeVersion === version
+  );
+}
+
 export async function processDiscoveredBatch(context: ScanPhaseContext, filePaths: string[], normalizedRoot: string, lastScannedAt: string, seenPaths: Set<string>, metadataQueue: ReturnType<typeof createMetadataQueue>, arrivals: string[]) {
     const existingByPath = new Map(
-      context.fileRepo.getFilesByPaths(filePaths).map((file) => [file.path, file]),
+      context.fileRepo.getScanExistingRows(filePaths).map((file) => [file.path, file]),
     );
     // Metadata refreshes to queue for files whose row itself is unchanged.
     const refreshTasks: MetadataTask[] = [];
@@ -47,13 +67,19 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
       const format = path.extname(filePath).toLowerCase().slice(1) || null;
       const mtimeMs = Math.trunc(stats.mtimeMs);
       const directory = normalizeDirectory(normalizedRoot, filePath);
+      const outcome: MetadataOutcomeIdentity = {
+        size: stats.size,
+        mtimeMs,
+        version: context.metadataExtractionVersion,
+      };
       const changed =
         !stored ||
-        // A row with no duration that no extraction outcome accounts for is
-        // still unread; a recorded outcome means extraction already tried and
-        // found nothing, so the row is settled until size, mtime or the
-        // extractor version changes.
-        existing?.duration === null ||
+        // A row with no duration is only "unread" while no recorded outcome
+        // accounts for it. Once extraction has run and found nothing at this
+        // identity, the row is settled until size, mtime or the extractor
+        // version changes.
+        (existing?.duration === null &&
+          !metadataOutcomeSettled(existing, stats.size, mtimeMs, context.metadataExtractionVersion)) ||
         stored.fileSize !== stats.size ||
         stored.mtimeMs !== mtimeMs ||
         (existing?.removedAt ?? null) !== null ||
@@ -79,6 +105,7 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
             filename,
             format,
             fullParse: true,
+            outcome,
           });
         }
         continue;
@@ -120,6 +147,7 @@ export async function processDiscoveredBatch(context: ScanPhaseContext, filePath
         format,
         fullParse: !existing || existing.duration === null || context.refreshAllMetadata,
         row,
+        outcome,
       });
     }
 

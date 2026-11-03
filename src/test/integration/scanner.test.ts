@@ -59,6 +59,7 @@ vi.mock("@/lib/db", () => ({
   getFileById: (id: string) => state.files!.getFileById(id),
   getFileByPath: (path: string) => state.files!.getFileByPath(path),
   getFilesByPaths: (paths: string[]) => state.files!.getFilesByPaths(paths),
+  getScanExistingRows: (paths: string[]) => state.files!.getScanExistingRows(paths),
   upsertFile: (record: never) => state.files!.upsertFile(record),
   batchTouchFiles: (entries: never, now: string) => state.files!.batchTouchFiles(entries, now),
   batchTouchActiveFiles: (paths: string[], now: string) => state.files!.batchTouchActiveFiles(paths, now),

@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
-import type { AudioFile, IndexedAudioFile, FileSearchQuery, TagOrigin } from "@yard-core";
+import type { AudioFile, IndexedAudioFile, FileSearchQuery, ScanExistingFileRow, TagOrigin } from "@yard-core";
 import { normalizeDirectoryPath } from "@yard-core";
 import { decodeFileCursor, fileKeysetFilter } from "../file-cursor";
 import { filenameSearch } from "../filename-search";
@@ -295,6 +295,39 @@ export function getScanCleanupRows(context: FileRepositoryContext): Array<{
       .prepare("SELECT path, library_root AS libraryRoot, removed_at AS removedAt FROM files")
       .all() as Array<{ path: string; libraryRoot: string | null; removedAt: string | null }>;
   }
+
+/**
+ * Narrow scan projection for reconcile: identity, removal state and the
+ * recorded metadata outcome. Raw select without Drizzle mapping, chunked under
+ * the bind-variable ceiling.
+ */
+export function getScanExistingRows(
+  context: FileRepositoryContext,
+  paths: string[],
+): ScanExistingFileRow[] {
+  if (paths.length === 0) {
+    return [];
+  }
+
+  const rows: ScanExistingFileRow[] = [];
+  const chunkSize = Math.max(1, SQLITE_MAX_VARIABLES - 1);
+
+  for (const chunk of chunkArray(paths, chunkSize)) {
+    const placeholders = chunk.map(() => "?").join(", ");
+    const statement = context.sqlite.prepare(
+      `SELECT id, path, library_root AS libraryRoot, directory, duration,
+              file_size AS fileSize, mtime_ms AS mtimeMs, removed_at AS removedAt,
+              metadata_outcome_size AS metadataOutcomeSize,
+              metadata_outcome_mtime_ms AS metadataOutcomeMtimeMs,
+              metadata_outcome_version AS metadataOutcomeVersion
+       FROM files
+       WHERE path IN (${placeholders})`,
+    );
+    rows.push(...(statement.all(...chunk) as ScanExistingFileRow[]));
+  }
+
+  return rows;
+}
 
 export function getFileById(context: FileRepositoryContext, id: string): IndexedAudioFile | null {
   return (context.db.select().from(schema.files).where(eq(schema.files.id, id)).get() ?? null) as IndexedAudioFile | null;

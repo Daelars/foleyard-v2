@@ -1,8 +1,11 @@
-const { clipboard, nativeImage, shell } = require("electron");
+const { app, clipboard, nativeImage, shell } = require("electron");
 
 const { CHANNELS } = require("./ipc-channels.cjs");
+const { DRAG_STAGING_DIRECTORY, createDragStaging } = require("./drag-staging.cjs");
 
 const { randomBytes } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
 const { getDesktopServerUrl } = require("./server-url.cjs");
 
 process.env.FOLEYARD_GRANT_SECRET ||= randomBytes(32).toString("hex");
@@ -37,40 +40,48 @@ async function resolveIndexedFile(fileId) {
   }
 }
 
-async function prepareDropRulesFile(fileId) {
-  try {
-    const response = await fetch(
-      `${getDesktopServerUrl()}/api/extensions-v2/execute`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          extensionId: "drop-rules-v2",
-          commandId: "drop-rules-v2.prepare-drag",
-          selection: { fileIds: [fileId] },
-        }),
-      },
-    );
-    const data = await response.json();
-    const value = data?.outcome?.value;
+/**
+ * Drag-out staging state for this app session. Created on first use so a
+ * build without the desktop runtime never touches the temp directory.
+ */
+let dragStaging = null;
 
-    if (!response.ok || !data?.ok || typeof value?.dragPath !== "string") {
-      return {
-        ok: false,
-        error: data?.error?.message ?? "Drop Rules did not prepare a file",
-      };
-    }
+function getDragStaging() {
+  dragStaging ??= createDragStaging({
+    baseUrl: getDesktopServerUrl,
+    stagingRoot: path.join(app.getPath("temp"), DRAG_STAGING_DIRECTORY),
+  });
+  return dragStaging;
+}
 
-    return { ok: true, file: { path: value.dragPath } };
-  } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Error
-          ? error.message
-          : "Failed to prepare Drop Rules file",
-    };
-  }
+/**
+ * One execute prepares the whole drag. Drop Rules stages copies for the
+ * configured rules and returns one drag path per file; a disabled,
+ * unapproved, or unconfigured extension hands back what it can and the
+ * caller resolves the rest through the batched fallback.
+ */
+async function prepareDropRulesDrag(fileIds) {
+  return getDragStaging().prepareDrag(fileIds);
+}
+
+/** Batched fallback for ids Drop Rules did not prepare. */
+async function resolveIndexedFiles(fileIds) {
+  return getDragStaging().resolveIndexedFiles(fileIds);
+}
+
+/** True when every drag path still exists on disk. */
+async function allPathsExist(paths) {
+  const checks = await Promise.all(
+    paths.map(async (candidate) => {
+      try {
+        await fs.promises.access(candidate);
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return checks.every(Boolean);
 }
 
 function createDragIcon() {
@@ -98,14 +109,36 @@ async function startDragFile(event, payload) {
   }
 
   const files = [];
-  for (const fileId of fileIds) {
-    const prepared = await prepareDropRulesFile(fileId);
-    const resolved = prepared.ok ? prepared : await resolveIndexedFile(fileId);
+  const prepared = await prepareDropRulesDrag(fileIds);
+  const pathsById = prepared.ok ? prepared.paths : new Map();
+  const remaining = fileIds.filter((fileId) => !pathsById.has(fileId));
+
+  if (remaining.length > 0) {
+    const resolved = await resolveIndexedFiles(remaining);
     if (!resolved.ok) {
       event.sender.send(CHANNELS["desktop:action-error"], resolved.error);
       return;
     }
-    files.push(resolved.file.path);
+    remaining.forEach((fileId, index) => {
+      pathsById.set(fileId, resolved.paths[index]);
+    });
+  }
+
+  for (const fileId of fileIds) {
+    const dragPath = pathsById.get(fileId);
+    if (typeof dragPath !== "string") {
+      event.sender.send(CHANNELS["desktop:action-error"], "File is not indexed");
+      return;
+    }
+    files.push(dragPath);
+  }
+
+  if (!(await allPathsExist(files))) {
+    event.sender.send(
+      CHANNELS["desktop:action-error"],
+      "File no longer exists on disk",
+    );
+    return;
   }
 
   event.sender.startDrag({

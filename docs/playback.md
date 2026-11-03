@@ -59,6 +59,21 @@ The library table's row waveforms read this route through
 renderer via `computeAndCachePeaks`, and a deck file above 32 MB reads the
 server peaks instead of streaming a prefix.
 
+Waveform generation is admission-bounded: `withGenerationSlot` allows two
+concurrent generations and hands a released slot straight to the longest
+waiter, so queueing can never over-admit. A valid disk cache hit returns
+before admission, so a cached row never waits behind an uncached long file.
+`generateWaveform` produces 512 mean-absolute-amplitude peaks normalized to
+the loudest one. Wave-compressed sources are decoded once by FFmpeg as
+`f32le` at their native rate and channel count and reduced as they stream
+(`decodeWaveform`): each pipe chunk is read through a `Float32Array` view
+with at most three bytes carried across a boundary, and samples are summed
+into at most 1024 blocks that coarsen by two as duration grows. Nothing
+concatenates whole chunks and no file is buffered in memory. WAV files skip
+FFmpeg: `generateWaveform` walks the RIFF chunks, then reads bounded 64 KiB
+blocks of the `data` chunk and reduces 8/16/24/32-bit PCM and 32/64-bit
+float through typed-array views (24-bit through three byte loads).
+
 Format matrix (`SUPPORTED_AUDIO_EXTENSIONS` in
 `packages/yard-core/src/services/library/scan-types.ts`:
 `.mp3 .wav .ogg .flac .aiff .m4a .aac`):
@@ -91,6 +106,18 @@ must not be read as a playback guarantee for every browser.
   per `parseByteRange` outcome; unsatisfiable starts return null.
 - Waveform failure logs server-side and returns 500
   (`Failed to generate waveform`); the player still streams audio.
+- Peaks are cached on disk as one JSON per file path, keyed by
+  size + modification time (`identity` prefix `2`); a changed or corrupt
+  entry is regenerated. The renderer's in-memory peak cache is bounded to
+  `PEAK_MEMORY_ENTRIES` (200) entries, so a long browsing session cannot
+  retain peaks for the whole library. The on-disk cache has no eviction;
+  it grows by one small JSON per previewed file.
+- Waveforms deliberately decode at the file's native rate and channel
+  count. Downsampling to 22.05/11.025/8 kHz or downmixing to mono changes
+  real peaks: measured against the native decode on 30 library files, the
+  worst per-peak difference was 0.30 even at 44.1 kHz, 0.39 for mono, and
+  0.78 at 11.025 kHz, against a 0.02 tolerance. Transient-heavy SFX are
+  the worst case. A cheaper reduction must keep the native rate.
 - `/api/audio` only records a recent Make Pack entry for an explicit
   `POST` from a play action; plain streaming GETs cannot opt in, so a fresh
   session shows no "Recently previewed" entries until something plays.
@@ -113,6 +140,8 @@ must not be read as a playback guarantee for every browser.
 - `src/lib/waveform-cache.ts`, `src/lib/waveform-generator.ts`,
   `src/lib/waveform-decoder.ts`, `src/lib/client-waveform.ts` — cache, FFmpeg
   generation, decoding, client fetch
+- `src/lib/waveform-generator.test.ts`, `src/lib/waveform-decoder.test.ts` —
+  per-format peak parity and chunk-boundary tests
 - `packages/yard-core/src/services/library/scan-types.ts` — `SUPPORTED_AUDIO_EXTENSIONS`
 - `src/lib/extensions-v2/recent-source-store.ts` — recent side effect store
 

@@ -46,6 +46,19 @@ bundle rewrites `@/lib/db` to `db-instrumented.ts`, which re-exports the real
 module and times the calls the scanner makes; the timers are diagnostic only
 and end-to-end numbers never depend on them.
 
+Metadata extraction runs in the scanner's `worker_threads` pool, so the same
+build step (`build.mjs`) also bundles `src/lib/metadata-worker.ts` and the
+launcher passes it through `FOLEYARD_METADATA_WORKER_PATH` - the override the
+pool uses outside Next. `bench:scan` therefore measures the pool production
+runs, including worker startup and thread CPU, instead of its in-process
+fallback. Each run records the worker count actually used and the jobs served
+in-process (the pool's `getStats()`), and the timing table shows both.
+`--workers N` sets `FOLEYARD_METADATA_WORKERS` for comparisons (`0` is the
+in-process control arm; the default is the pool's `clamp(cores - 2, 2, 4)`).
+If workers were requested and the pool fell back, the benchmark exits
+non-zero. CPU is `process.cpuUsage()`, which is process-wide and includes
+worker-thread time; event-loop delay is the main thread's.
+
 | Scenario | What it measures |
 |---|---|
 | `cold` | Full scan into an empty database (default root `P:\SoundLibary`) |
@@ -56,14 +69,15 @@ and end-to-end numbers never depend on them.
 
 Each measured run records wall time, CPU user/sys, peak RSS (10 ms samples
 and `process.resourceUsage().maxRSS`), files/sec, event-loop delay
-p50/p99/max, database and WAL bytes before/after (WAL peak is reported because
+p50/p99/max, the metadata pool's worker count and in-process job count,
+database and WAL bytes before/after (WAL peak is reported because
 SQLite checkpoints), the scan counters (discovered, indexed, skipped,
 metadata, added, updated, removed, failed) and the arrivals handed to
 `onComplete`/Auto Tag. `--runs N` (default 3) prints each run and the median.
 `--verify-durations N` (default 200) compares stored duration, sample rate and
 channels with `music-metadata` `parseFile(path, { duration: true })` and
 always checks the 96 kHz Designed Kick loops (about 8.0 s after a current
-scan).
+scan). `--workers N` sets the pool size (see above).
 
 Scans write settings, rows and WAL, so the benchmark only ever opens a
 throwaway copy under ignored `benchmarks/scan/`. It refuses

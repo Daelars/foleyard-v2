@@ -1,31 +1,59 @@
+import { spawn } from "node:child_process";
+
+import { resolveFfmpegExecutable } from "./ffmpeg";
+
 /**
- * EBU R128 / ITU-R BS.1770 measurement for locally decoded Library audio.
+ * EBU R128 / ITU-R BS.1770 measurement for Library audio, run by the FFmpeg
+ * that already ships with the app.
  *
- * The implementation is deliberately dependency-free so it can be unit
- * tested against synthetic reference signals: K-weighting biquads derived
- * for the actual sample rate, 400 ms gating blocks with 100 ms hop, the
- * absolute (-70 LUFS) and relative (-10 LU) gates, and a 4x oversampled
- * true-peak estimate. Audio is decoded to stereo 48 kHz by `decode.ts`
- * before this runs.
+ * Measurement used to be a hand-written TypeScript DSP pass over the whole
+ * decoded file: one 60-minute MP3 cost about 70 s of the server's CPU, peaked
+ * near 4 GB of RSS, and blocked its event loop for the length of the
+ * measurement. FFmpeg's `ebur128` filter is the same standard, natively
+ * implemented and streaming, so it measures the same numbers without decoding
+ * into JavaScript at all.
  *
- * Known approximation: true peak uses 4x cubic (Catmull-Rom) interpolation
- * rather than the longer FIR mandated for a certified BS.1770 meter. It is
- * an audition aid, not a broadcast compliance measurement.
+ * The chain mirrors the decode convention the old implementation relied on:
+ * every file is resampled to stereo at {@link ANALYSIS_SAMPLE_RATE} first, so
+ * the K-weighting coefficients are the fixed 48 kHz set and stereo summation
+ * is the standard two-channel sum.
+ *
+ * Two details make FFmpeg's summary match the old numbers rather than only
+ * approximating them:
+ *
+ * - `apad` guarantees at least one 400 ms gating block. BS.1770 measures
+ *   complete blocks only, so a 200 ms one-shot would otherwise report "no
+ *   loudness". Padding with silence instead of measuring the signal over its
+ *   own length would read low by `10*log10(block/samples)`, so that factor is
+ *   added back for short files (see {@link correctedIntegrated}).
+ * - `astats` runs before `apad`, so it reports the real sample count and the
+ *   real sample peak. `ebur128` supplies the true peak and loudness.
+ *
+ * Known differences from the retired TypeScript implementation, both inside
+ * the tolerances this module is tested against:
+ *
+ * - True peak comes from FFmpeg's 4x polyphase interpolator (the BS.1770
+ *   method) instead of a 16-tap cubic estimate, so clipped material can read
+ *   up to a few tenths of a dB higher.
+ * - A file shorter than one gating block whose level is below the -70 LUFS
+ *   absolute gate reports no loudness. The old code measured such a file over
+ *   its own length and reported the value, but a signal that quiet is not
+ *   audible and the difference only spans the few dB the padding dilutes.
  */
 
-/** Bumped when the measurement algorithm changes; invalidates cached rows. */
-export const ANALYZER_VERSION = 1;
+/** Bumped when the measurement changes; invalidates cached rows. */
+export const ANALYZER_VERSION = 2;
 
-/** Analysis always decodes to this rate so the standard coefficients apply. */
+/** Analysis always measures this rate so the standard coefficients apply. */
 export const ANALYSIS_SAMPLE_RATE = 48_000;
 
+/** EBU R128 gating block length. */
 export const R128_BLOCK_SECONDS = 0.4;
-export const R128_HOP_SECONDS = 0.1;
+
+/** Absolute gate: blocks quieter than this never contribute. */
 export const R128_ABSOLUTE_GATE_LUFS = -70;
-export const R128_RELATIVE_GATE_LU = 10;
-export const TRUE_PEAK_OVERSAMPLE = 4;
-const TRUE_PEAK_HALF_TAPS = 8;
-const TRUE_PEAK_TAPS = TRUE_PEAK_HALF_TAPS * 2;
+
+const ANALYSIS_BLOCK_SAMPLES = Math.round(R128_BLOCK_SECONDS * ANALYSIS_SAMPLE_RATE);
 
 export type LoudnessMeasurement = {
   samplePeakDb: number | null;
@@ -34,257 +62,194 @@ export type LoudnessMeasurement = {
   durationSeconds: number;
 };
 
-type Biquad = {
-  b0: number;
-  b1: number;
-  b2: number;
-  a1: number;
-  a2: number;
+export type FileLoudnessMeasurement = LoudnessMeasurement & {
+  /**
+   * EBU Tech 3342 loudness range, in LU. Parsed from the same summary but not
+   * persisted yet: no column or UI reads it.
+   */
+  loudnessRangeLu: number | null;
 };
 
-function toDb(amplitude: number): number | null {
-  return amplitude > 0 ? 20 * Math.log10(amplitude) : null;
-}
+export type FileLoudnessOptions = {
+  /** Hard stop for a stuck decoder. Defaults to five minutes. */
+  timeoutMs?: number;
+};
 
 /**
- * Stage 1 K-weighting: the high shelf from ITU-R BS.1770-4. The analog
- * prototype constants are the ones libebur128/pyloudnorm publish; deriving
- * them per rate keeps the function honest if a caller measures at 44.1 kHz.
+ * Keep the last stretch of stderr: FFmpeg writes its summary at shutdown, and
+ * an unbounded buffer would grow with decoder warnings on a long file.
  */
-export function kWeightingShelf(sampleRate: number): Biquad {
-  const f0 = 1681.974450955533;
-  const gainDb = 3.999843853973347;
-  const q = 0.7071752369554196;
-  const k = Math.tan((Math.PI * f0) / sampleRate);
-  const vh = 10 ** (gainDb / 20);
-  const vb = vh ** 0.4996667741545416;
-  const a0 = 1 + k / q + k * k;
-  return {
-    b0: (vh + (vb * k) / q + k * k) / a0,
-    b1: (2 * (k * k - vh)) / a0,
-    b2: (vh - (vb * k) / q + k * k) / a0,
-    a1: (2 * (k * k - 1)) / a0,
-    a2: (1 - k / q + k * k) / a0,
-  };
+const STDERR_LIMIT = 256 * 1024;
+
+function analyseArguments(filePath: string): string[] {
+  const chain = [
+    // Same input convention as the retired decode-then-measure path.
+    `aformat=sample_fmts=flt:sample_rates=${ANALYSIS_SAMPLE_RATE}:channel_layouts=stereo`,
+    "astats=measure_perchannel=none:measure_overall=Peak_level+Number_of_samples",
+    `apad=whole_dur=${R128_BLOCK_SECONDS}`,
+    "ebur128=peak=true:framelog=quiet:metadata=0",
+  ].join(",");
+
+  return [
+    "-hide_banner",
+    "-nostdin",
+    "-nostats",
+    "-loglevel",
+    "info",
+    "-threads",
+    "1",
+    "-i",
+    filePath,
+    "-map",
+    "0:a:0",
+    "-vn",
+    "-sn",
+    "-dn",
+    "-af",
+    chain,
+    "-threads",
+    "1",
+    "-f",
+    "null",
+    "-",
+  ];
 }
 
-/** Stage 2 K-weighting: the RLB high-pass from ITU-R BS.1770-4. */
-export function kWeightingHighPass(sampleRate: number): Biquad {
-  const f0 = 38.13547087602444;
-  const q = 0.5003270373238773;
-  const k = Math.tan((Math.PI * f0) / sampleRate);
-  const a0 = 1 + k / q + k * k;
-  return {
-    b0: 1,
-    b1: -2,
-    b2: 1,
-    a1: (2 * (k * k - 1)) / a0,
-    a2: (1 - k / q + k * k) / a0,
-  };
+function parseNumber(raw: string | undefined): number | null {
+  if (raw == null) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
 }
 
-/** Direct-form-II-transposed biquad. Returns a new array; input is untouched. */
-export function applyBiquad(input: Float32Array, coeffs: Biquad): Float32Array {
-  const output = new Float32Array(input.length);
-  let z1 = 0;
-  let z2 = 0;
-  for (let index = 0; index < input.length; index++) {
-    const sample = input[index]!;
-    const value = coeffs.b0 * sample + z1;
-    z1 = coeffs.b1 * sample - coeffs.a1 * value + z2;
-    z2 = coeffs.b2 * sample - coeffs.a2 * value;
-    output[index] = value;
-  }
-  return output;
-}
+export type FfmpegLoudnessReport = {
+  /** Integrated loudness in LUFS, or null when no gating block qualified. */
+  integratedLufs: number | null;
+  loudnessRangeLu: number | null;
+  truePeakDb: number | null;
+  samplePeakDb: number | null;
+  /** Decoded samples per channel, before the `apad` block fill. */
+  sampleCount: number;
+};
 
-/** Apply both K-weighting stages. */
-export function kWeight(channel: Float32Array, sampleRate: number): Float32Array {
-  return applyBiquad(
-    applyBiquad(channel, kWeightingShelf(sampleRate)),
-    kWeightingHighPass(sampleRate),
+/**
+ * Read the `ebur128` summary and the `astats` tail out of FFmpeg's stderr.
+ *
+ * Extracted from {@link measureFileLoudness} so the parsing can be tested
+ * against recorded output without spawning a decoder.
+ */
+export function parseLoudnessReport(stderr: string): FfmpegLoudnessReport {
+  const integratedMatch = stderr.match(
+    /Integrated loudness:\s*\n\s*I:\s*(-?inf|-?[0-9.]+) LUFS\s*\n\s*Threshold:\s*(-?inf|-?[0-9.]+) LUFS/,
   );
-}
-
-/**
- * Windowed-sinc phase kernels for 4x oversampling. Each phase interpolates
- * one quarter-sample step; the kernels are normalised to unity DC gain.
- */
-function buildTruePeakKernels(): Float64Array[] {
-  const kernels: Float64Array[] = [];
-  for (let phase = 0; phase < TRUE_PEAK_OVERSAMPLE; phase++) {
-    const offset = phase / TRUE_PEAK_OVERSAMPLE;
-    const kernel = new Float64Array(TRUE_PEAK_TAPS);
-    let sum = 0;
-    for (let tap = 0; tap < TRUE_PEAK_TAPS; tap++) {
-      const distance = tap - TRUE_PEAK_HALF_TAPS + 1 - offset;
-      const sinc =
-        distance === 0
-          ? 1
-          : Math.sin(Math.PI * distance) / (Math.PI * distance);
-      const normalized = distance / TRUE_PEAK_HALF_TAPS;
-      const window =
-        Math.abs(normalized) >= 1
-          ? 0
-          : 0.42 +
-            0.5 * Math.cos(Math.PI * normalized) +
-            0.08 * Math.cos(2 * Math.PI * normalized);
-      const coefficient = sinc * window;
-      kernel[tap] = coefficient;
-      sum += coefficient;
-    }
-    if (sum !== 0) {
-      for (let tap = 0; tap < TRUE_PEAK_TAPS; tap++) {
-        kernel[tap] = kernel[tap]! / sum;
-      }
-    }
-    kernels.push(kernel);
+  if (!integratedMatch) {
+    throw new Error("FFmpeg reported no loudness summary");
   }
-  return kernels;
-}
+  const integratedValue = parseNumber(integratedMatch[1]);
+  const integratedThreshold = parseNumber(integratedMatch[2]);
+  // libebur128 leaves both fields at zero when no block passed the absolute
+  // gate; a real measurement always has a negative threshold.
+  const hasBlocks =
+    integratedValue != null && integratedThreshold != null && integratedThreshold < 0;
 
-const TRUE_PEAK_KERNELS = buildTruePeakKernels();
+  const rangeMatch = stderr.match(/LRA:\s*(-?inf|-?[0-9.]+) LU\b/);
+  const truePeakMatch = stderr.match(/True peak:\s*\n\s*Peak:\s*(-?inf|-?[0-9.]+) dBFS/);
 
-/**
- * 4x oversampled peak estimate per channel. A windowed-sinc interpolator
- * recovers the inter-sample crest; the raw samples are always included, so
- * the result can never read below sample peak.
- */
-export function truePeakOfChannel(channel: Float32Array): number {
-  let maximum = 0;
-  const length = channel.length;
-  for (let index = 0; index < length; index++) {
-    const sample = Math.abs(channel[index]!);
-    if (sample > maximum) maximum = sample;
-  }
-  if (length < 2) return maximum;
-
-  for (let index = 0; index < length; index++) {
-    for (let phase = 1; phase < TRUE_PEAK_OVERSAMPLE; phase++) {
-      const kernel = TRUE_PEAK_KERNELS[phase]!;
-      let value = 0;
-      for (let tap = 0; tap < TRUE_PEAK_TAPS; tap++) {
-        const source = index + tap - TRUE_PEAK_HALF_TAPS + 1;
-        if (source >= 0 && source < length) {
-          value += channel[source]! * kernel[tap]!;
-        }
-      }
-      const absolute = Math.abs(value);
-      if (absolute > maximum) maximum = absolute;
-    }
-  }
-  return maximum;
-}
-
-function meanSquareOfBlock(
-  channels: Float32Array[],
-  start: number,
-  length: number,
-): number {
-  let energy = 0;
-  for (const channel of channels) {
-    let sum = 0;
-    const end = Math.min(channel.length, start + length);
-    for (let index = start; index < end; index++) {
-      const value = channel[index]!;
-      sum += value * value;
-    }
-    energy += sum;
-  }
-  return energy / length;
-}
-
-/**
- * Measure sample peak, true peak and gated integrated loudness from decoded
- * channels. Mono input is measured as one channel; callers that decode to
- * stereo get the standard stereo summation.
- */
-export function measureLoudness(
-  channels: Float32Array[],
-  sampleRate: number,
-): LoudnessMeasurement {
-  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
-    throw new Error("Sample rate must be a positive number");
-  }
-  if (channels.length === 0) {
-    throw new Error("At least one channel is required");
+  const samplePeaks = [...stderr.matchAll(/Peak level dB:\s*(-?inf|-?[0-9.]+)/g)].map(
+    (match) => parseNumber(match[1]),
+  );
+  let samplePeakDb: number | null = null;
+  for (const peak of samplePeaks) {
+    if (peak != null && (samplePeakDb == null || peak > samplePeakDb)) samplePeakDb = peak;
   }
 
-  let durationSamples = 0;
-  let samplePeak = 0;
-  let truePeak = 0;
-  for (const channel of channels) {
-    durationSamples = Math.max(durationSamples, channel.length);
-    for (let index = 0; index < channel.length; index++) {
-      const absolute = Math.abs(channel[index]!);
-      if (absolute > samplePeak) samplePeak = absolute;
-    }
-    const channelTruePeak = truePeakOfChannel(channel);
-    if (channelTruePeak > truePeak) truePeak = channelTruePeak;
-  }
-
-  const weighted = channels.map((channel) => kWeight(channel, sampleRate));
-  const blockSamples = Math.max(1, Math.round(R128_BLOCK_SECONDS * sampleRate));
-  const hopSamples = Math.max(1, Math.round(R128_HOP_SECONDS * sampleRate));
-
-  const blockEnergies: number[] = [];
-  const blockLevels: number[] = [];
-  if (durationSamples <= blockSamples) {
-    // SFX shorter than one gating block: measure the whole signal rather
-    // than padding it with silence, so a 200 ms one-shot keeps its level.
-    const length = Math.max(1, durationSamples);
-    const energy = meanSquareOfBlock(weighted, 0, length);
-    if (energy > 0) {
-      blockEnergies.push(energy);
-      blockLevels.push(-0.691 + 10 * Math.log10(energy));
-    }
-  } else {
-    for (let start = 0; start + blockSamples <= durationSamples; start += hopSamples) {
-      const energy = meanSquareOfBlock(weighted, start, blockSamples);
-      // Gating blocks in digital silence carry no loudness and are dropped
-      // before the absolute gate; keeping -Infinity would poison the mean.
-      if (energy > 0) {
-        blockEnergies.push(energy);
-        blockLevels.push(-0.691 + 10 * Math.log10(energy));
-      }
-    }
-  }
-
-  let integratedLufs: number | null = null;
-  if (blockEnergies.length > 0) {
-    let absoluteEnergy = 0;
-    let absoluteCount = 0;
-    for (let index = 0; index < blockLevels.length; index++) {
-      if (blockLevels[index]! >= R128_ABSOLUTE_GATE_LUFS) {
-        absoluteEnergy += blockEnergies[index]!;
-        absoluteCount++;
-      }
-    }
-    if (absoluteCount > 0) {
-      const absoluteMean = absoluteEnergy / absoluteCount;
-      const relativeGate =
-        -0.691 + 10 * Math.log10(absoluteMean) - R128_RELATIVE_GATE_LU;
-      let gatedEnergy = 0;
-      let gatedCount = 0;
-      for (let index = 0; index < blockLevels.length; index++) {
-        if (
-          blockLevels[index]! >= R128_ABSOLUTE_GATE_LUFS &&
-          blockLevels[index]! >= relativeGate
-        ) {
-          gatedEnergy += blockEnergies[index]!;
-          gatedCount++;
-        }
-      }
-      if (gatedCount > 0) {
-        integratedLufs = -0.691 + 10 * Math.log10(gatedEnergy / gatedCount);
-      }
-    }
-  }
+  const sampleCounts = [...stderr.matchAll(/Number of samples:\s*(\d+)/g)].map((match) =>
+    Number(match[1]),
+  );
+  const sampleCount = sampleCounts.length > 0 ? Math.max(...sampleCounts) : 0;
 
   return {
-    samplePeakDb: toDb(samplePeak),
-    truePeakDb: toDb(truePeak),
-    integratedLufs,
-    durationSeconds: durationSamples / sampleRate,
+    integratedLufs: hasBlocks ? integratedValue : null,
+    loudnessRangeLu: parseNumber(rangeMatch?.[1]),
+    truePeakDb: parseNumber(truePeakMatch?.[1]),
+    samplePeakDb,
+    sampleCount,
   };
+}
+
+/**
+ * Undo the `apad` dilution for a file shorter than one gating block.
+ *
+ * The block energy is the sum of squares over `blockSamples`; the retired
+ * implementation divided the same sum by the file's own sample count, so the
+ * padding reads low by exactly this factor.
+ */
+function correctedIntegrated(
+  report: FfmpegLoudnessReport,
+  blockSamples: number,
+): number | null {
+  const { integratedLufs, sampleCount } = report;
+  if (integratedLufs == null) return null;
+  if (sampleCount <= 0) return null;
+  if (sampleCount >= blockSamples) return integratedLufs;
+  const value = integratedLufs + 10 * Math.log10(blockSamples / sampleCount);
+  // A sub-block file is measured over its own length, so the absolute gate is
+  // applied to the corrected level rather than to the diluted block.
+  return value >= R128_ABSOLUTE_GATE_LUFS ? value : null;
+}
+
+/**
+ * Measure sample peak, true peak and gated integrated loudness of a Library
+ * file. Runs one streaming FFmpeg process: memory stays flat regardless of
+ * file length, and nothing but the summary parsing touches the event loop.
+ */
+export async function measureFileLoudness(
+  filePath: string,
+  options: FileLoudnessOptions = {},
+): Promise<FileLoudnessMeasurement> {
+  const executable = resolveFfmpegExecutable();
+  const decoder = spawn(executable, analyseArguments(filePath), {
+    windowsHide: true,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+
+  let stderr = "";
+  decoder.stderr?.setEncoding("utf8");
+  decoder.stderr?.on("data", (chunk: string) => {
+    stderr += chunk;
+    if (stderr.length > STDERR_LIMIT) stderr = stderr.slice(-STDERR_LIMIT);
+  });
+
+  const exited = new Promise<{ code: number | null; error?: Error }>((resolve) => {
+    decoder.once("error", (error) => resolve({ code: null, error }));
+    decoder.once("close", (code) => resolve({ code }));
+  });
+  const timeout = setTimeout(() => decoder.kill(), options.timeoutMs ?? 300_000);
+  timeout.unref();
+
+  try {
+    const result = await exited;
+    if (result.error) throw result.error;
+    if (result.code !== 0) {
+      throw new Error(
+        `Could not decode ${filePath} for analysis (ffmpeg exited ${result.code})`,
+      );
+    }
+
+    const report = parseLoudnessReport(stderr);
+    if (report.sampleCount <= 0) {
+      throw new Error(`Could not decode ${filePath} for analysis (no audio)`);
+    }
+
+    return {
+      samplePeakDb: report.samplePeakDb,
+      truePeakDb: report.truePeakDb,
+      integratedLufs: correctedIntegrated(report, ANALYSIS_BLOCK_SAMPLES),
+      durationSeconds: report.sampleCount / ANALYSIS_SAMPLE_RATE,
+      loudnessRangeLu: report.loudnessRangeLu,
+    };
+  } finally {
+    clearTimeout(timeout);
+    if (decoder.exitCode === null) decoder.kill();
+    await exited;
+  }
 }

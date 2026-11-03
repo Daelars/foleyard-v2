@@ -26,6 +26,7 @@ import { sqlite } from "@/lib/db";
 import { __benchDb, type BenchDbTimer } from "./db-instrumented";
 import { getAppV2Host, getV2Registry, setV2ExtensionEnabled } from "@/lib/extensions-v2/host";
 import { setV2Approval } from "@/lib/extensions-v2/policy";
+import { defaultMetadataWorkerCount, getMetadataPool } from "@/lib/scanner/metadata-pool";
 import { getScanStatus, saveLibraryRoot, startScan } from "@/lib/scanner/run-scan";
 
 type Scenario = "cold" | "nochange" | "touch50" | "flat10k" | "autotag";
@@ -43,6 +44,28 @@ type CpuSnapshot = { user: number; system: number };
 
 type PhaseTiming = { phase: string; wallMs: number; cpuMs: number };
 
+/**
+ * What the scan metadata pool (`src/lib/scanner/metadata-pool.ts`) did during
+ * this scan. The deltas are taken around the scan so a rescan that extracts
+ * nothing reports zeros instead of the process-wide totals.
+ */
+type PoolMeasurement = {
+  /** Workers the pool was asked to start: FOLEYARD_METADATA_WORKERS or the default. */
+  requestedWorkers: number;
+  /** Live worker threads when the scan ended. */
+  workers: number;
+  /** Pool mode when the scan ended: "workers", "in-process" or "unstarted". */
+  mode: string;
+  /** Jobs this scan's workers completed or failed. */
+  workerJobs: number;
+  /** Jobs this scan served in-process (no worker available, or a fallback). */
+  inProcessJobs: number;
+  /** Jobs a worker reported as failed. */
+  failedJobs: number;
+  /** Worker replacements during this scan. */
+  restarts: number;
+};
+
 type ScanMeasurement = {
   label: string;
   wallMs: number;
@@ -57,6 +80,7 @@ type ScanMeasurement = {
   maxRssMb: number;
   heapAfterGcMb: number;
   eventLoop: { p50: number; p99: number; max: number };
+  pool: PoolMeasurement;
   dbBytesBefore: number;
   dbBytesAfter: number;
   walBytesBefore: number;
@@ -230,6 +254,26 @@ function round(value: number, digits = 1) {
   return Math.round(value * factor) / factor;
 }
 
+/**
+ * Pool state at a point in time. `getMetadataPool()` is the same singleton
+ * `run-scan.ts` wires into the scanner, so these are the production counters.
+ */
+function poolSnapshot() {
+  return getMetadataPool().getStats();
+}
+
+function diffPool(before: ReturnType<typeof poolSnapshot>, after: ReturnType<typeof poolSnapshot>): PoolMeasurement {
+  return {
+    requestedWorkers: defaultMetadataWorkerCount(),
+    workers: after.workers,
+    mode: after.mode,
+    workerJobs: after.completed + after.failed - (before.completed + before.failed),
+    inProcessJobs: after.fallbackJobs - before.fallbackJobs,
+    failedJobs: after.failed - before.failed,
+    restarts: after.restarts - before.restarts,
+  };
+}
+
 async function measureScan(label: string): Promise<ScanRun> {
   const walFile = `${options.dbPath}-wal`;
   // Start from an empty WAL so the run's WAL volume is attributable to the
@@ -265,6 +309,7 @@ async function measureScan(label: string): Promise<ScanRun> {
 
   const cpuStart = process.cpuUsage();
   const rssStart = process.memoryUsage().rss;
+  const poolBefore = poolSnapshot();
   const startedAt = performance.now();
 
   const started = startScan();
@@ -302,6 +347,8 @@ async function measureScan(label: string): Promise<ScanRun> {
 
   clearInterval(sampler);
   histogram.disable();
+
+  const pool = diffPool(poolBefore, poolSnapshot());
 
   const cpu = cpuMsBetween(endCpu, cpuStart);
   const wallMs = endAt - startedAt;
@@ -347,6 +394,7 @@ async function measureScan(label: string): Promise<ScanRun> {
       p99: round(histogram.percentile(99) / 1e6),
       max: round(histogram.max / 1e6),
     },
+    pool,
     dbBytesBefore,
     dbBytesAfter,
     walBytesBefore,
@@ -379,7 +427,9 @@ async function measureScan(label: string): Promise<ScanRun> {
     `[scan-bench] ${label}: ${measurement.wallMs.toFixed(0)} ms, ` +
       `${measurement.cpuMs.toFixed(0)} ms CPU, ${measurement.filesPerSec.toFixed(0)} files/s, ` +
       `${measurement.status.discovered} discovered, ${measurement.arrivals} arrivals, ` +
-      `phase ${measurement.status.phase}`,
+      `phase ${measurement.status.phase}, ` +
+      `pool ${pool.mode} ${pool.workers}w ${pool.workerJobs} worker jobs ` +
+      `${pool.inProcessJobs} in-process`,
   );
 
   return { measurement, endAt, endCpu };
@@ -643,7 +693,10 @@ async function main(opts: CliOptions) {
     autoTag: null,
     verify: null,
     metadataExtractionVersion: null,
-    notes: [],
+    notes: [
+      "CPU is process-wide (process.cpuUsage()) and includes metadata worker-thread time; event-loop delay is the main thread's.",
+      "pool.workers/inProcessJobs come from the scanner's metadata pool getStats(), differenced across the scan.",
+    ],
   };
 
   if (opts.scenario === "cold") {

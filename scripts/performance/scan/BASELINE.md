@@ -121,3 +121,52 @@ seeded random active files each, compared with `music-metadata`
   (about 0.2–0.5 s of `getLibraryStats` work on a cold scan). The end time
   and CPU come from the scan's last repository call, so polling cannot make
   the scan look shorter.
+
+## Metadata worker pool: choosing the default count (`perf/pool-bench`)
+
+Measured 2026-11-03 11:00–11:30 UTC on the machine above, after the benchmark
+was changed to measure the pool itself: `scripts/performance/scan/build.mjs`
+now also bundles `src/lib/metadata-worker.ts` next to the driver, and the
+launcher passes that bundle through `FOLEYARD_METADATA_WORKER_PATH` (the
+override the pool uses outside Next). Every row below reports `workers = N`
+and 0 in-process jobs; the launcher exits non-zero if a requested pool falls
+back, so a row cannot silently be the in-process arm. `--workers 0` is that
+in-process arm, kept for comparison.
+
+`cold` is a full scan of `P:\SoundLibary` (15,877 files) into an empty
+database, median of 3 runs per count, all counts in one continuous batch.
+`flat10k` is the generated 10,000-WAV library on the local disk, median of 5
+runs (`flat10k.cold` plus the `flat10k.rescan` wall and RSS). CPU is
+`process.cpuUsage()`, which is process-wide and includes worker-thread time;
+event-loop delay is the main thread's.
+
+| workers | cold wall ms | vs best | cold CPU ms | cold peak RSS MB | cold files/s | cold el p99/max ms | flat10k wall ms | vs best | flat10k CPU ms | flat10k peak RSS MB | flat10k files/s | flat10k el p99/max ms | flat10k rescan wall ms / RSS MB |
+|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---:|
+| 0 (in-process) | 9,381 | +161.5 % | 4,125 | 212.9 | 1,693 | 402 / 514 | 5,327 | +157.7 % | 2,718 | 213.9 | 1,877 | 352 / 352 | 188 / 205 |
+| 2 | 5,466 | +52.4 % | 5,922 | 248.7 | 2,905 | 45 / 54 | 3,182 | +54.0 % | 3,484 | 232.5 | 3,143 | 35 / 72 | 188 / 236 |
+| 3 | 4,194 | +16.9 % | 6,125 | 270.6 | 3,786 | 48 / 124 | 2,541 | +23.0 % | 3,906 | 252.7 | 3,935 | 35 / 163 | 192 / 256 |
+| 4 | **3,587** | **0 %** | 6,672 | 290.0 | 4,426 | 45 / 53 | 2,167 | +4.8 % | 4,235 | 272.3 | 4,616 | 32 / 126 | 191 / 276 |
+| 6 | 3,898 | +8.7 % | 7,673 | 325.8 | 4,073 | 48 / 252 | **2,067** | **0 %** | 4,657 | 306.0 | 4,839 | 27 / 31 | 191 / 310 |
+| 8 | 3,697 | +3.0 % | 7,562 | 359.5 | 4,295 | 47 / 59 | 2,103 | +1.8 % | 5,016 | 339.0 | 4,754 | 28 / 37 | 193 / 343 |
+
+Each worker thread costs roughly 19–23 MB of peak RSS (the ~200 MB module
+baseline is shared; the worker loads its own copy of the bundled extractor and
+`music-metadata`). Worker CPU is higher than in-process CPU because every
+worker holds that duplicate and because parallel extraction contends for
+memory bandwidth, but it buys 2.6× the wall throughput and moves the
+event-loop p99 from ~400 ms to ~45 ms.
+
+Decision: the default is `clamp(usable cores - 2, 2, 4)`, i.e. a cap of 4.
+4 workers have the best `cold` wall time and are within 5 % of the best
+`flat10k` wall time, at the lowest CPU and RSS of any count above 3.
+6 and 8 workers buy 0–9 % wall (noise-level on `cold`, which is I/O-bound on
+`P:`) for +36 MB / +70 MB RSS and +1.0 s / +1.3 s CPU on `flat10k`; 3 workers
+are 17–23 % slower. Cores still set the floor: 8 or more usable cores give 4,
+5 cores give 3, 4 or fewer give 2.
+
+`cold` wall is I/O-dominated on `P:`: the in-process arm measured 3.1 s in one
+batch and 9.4 s in another at similar CPU, which is why the `flat10k` column
+(local disk) is the stable wall signal and the table above is one batch so its
+rows are comparable. Re-run with
+`bun run bench:scan -- --scenario flat10k --runs 5 --workers N` to reproduce.
+

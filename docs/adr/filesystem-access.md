@@ -4,7 +4,7 @@ Library reads resolve canonical paths under configured Library roots. The server
 
 The shared implementation is src/lib/filesystem-boundary.ts. Extension services receive the same checks through the host context, including generated output paths. Drop Rules apply/preview through the execute route now resolve via `resolveDropRuleCommand` (target authorized against the destination grant, sources against Library roots); direct service calls without the route remain unguarded (finding E04 class, expected-to-fail). Desktop reveal uses the server's grants. Restarting the app expires all tokens.
 
-Drop Rules stages drag copies in owned directories under its configured staging directory. Later drags remove owned stages older than 24 hours. User directories and directory links are excluded from cleanup.
+Drop Rules stages drag copies in owned directories under its configured staging directory. The desktop app grants that staging root once per app session and gives each drag its own subfolder, so grants never accumulate per drag. Later drags remove owned stages older than 24 hours; a folder a drag is staging into, and user directories and directory links, are excluded from cleanup.
 
 The app retains its unauthenticated loopback-server trust model. The folder-grant endpoint additionally authenticates the desktop process. Filesystem checks do not provide atomic protection against another local process replacing directories between validation and use.
 

@@ -41,9 +41,12 @@ import {
  *   report when `mark-used` is on. Cancellation disposes job-owned
  *   partials and rethrows so the job settles cancelled, never as a
  *   misleading success.
- * - `prepare-drag` stages one sound into the staging grant for
- *   drag-out; when no copy or rename is needed it hands back the
- *   Library path unstaged.
+ * - `prepare-drag` stages the dragged sounds into the staging grant for
+ *   drag-out, in one batch; when no copy or rename is needed for a file
+ *   it hands back the Library path unstaged, and when staging is needed
+ *   but no grant arrived it reports `needsStaging` so the caller can
+ *   mint one and retry. One grant can serve many drags: each drag names
+ *   its own `stagingSubdirectory` folder inside the granted root.
  * - `open-settings` settles immediately with the settings surface.
  * - `list-shelf` reads the bounded recent-drop history as a
  *   `V2ShelfPage`; `undo-drop` deletes one copy the tool made through
@@ -71,10 +74,22 @@ export type DropRulesV2ApplyResult = {
 };
 
 export type DropRulesV2PrepareDragResult = {
-  fileId: string;
-  outputName: string;
-  dragPath: string;
-  staged: boolean;
+  /** Prepared file ids, in drag order; `dragPaths` and `outputNames` align by index. */
+  fileIds: string[];
+  outputNames: string[];
+  dragPaths: string[];
+  /** How many drag paths are staged copies; the rest are Library sources. */
+  staged: number;
+  /**
+   * True only when the configured rules would stage copies and the call
+   * carried no staging grant: nothing was prepared, and the caller retries
+   * with `stagingGrantId` (plus `stagingSubdirectory` for its own folder).
+   * A drag that needs no staging, or that staged, reports false.
+   */
+  needsStaging: boolean;
+  missing: string[];
+  failed: string[];
+  failedReasons: string[];
 };
 
 function readSettings(ctx: V2HandlerContext): DropRuleSettings {
@@ -462,18 +477,43 @@ export async function runApply(ctx: V2HandlerContext) {
   }
 }
 
+/** One prepare-drag run: batch `fileIds`, or the legacy single `fileId`. */
+function readPrepareDragFileIds(raw: Record<string, unknown>): string[] {
+  const seen = new Set<string>();
+  const fileIds: string[] = [];
+  const push = (id: unknown): void => {
+    if (typeof id === "string" && id.length > 0 && !seen.has(id)) {
+      seen.add(id);
+      fileIds.push(id);
+    }
+  };
+  if (Array.isArray(raw.fileIds)) {
+    for (const id of raw.fileIds) push(id);
+  }
+  push(raw.fileId);
+  return fileIds;
+}
+
 export async function runPrepareDrag(ctx: V2HandlerContext) {
-  const raw =
-    typeof ctx.invocation.input === "object" && ctx.invocation.input !== null
-      ? (ctx.invocation.input as Record<string, unknown>)
-      : {};
-  const fileId = typeof raw.fileId === "string" ? raw.fileId : "";
-  if (!fileId) {
+  const raw = inputRecord(ctx);
+  const fileIds = readPrepareDragFileIds(raw);
+  if (fileIds.length === 0) {
     failInvalid("No sound was provided for drag-out; drop a sound onto the target and retry.");
+  }
+  if (fileIds.length > MAX_DROP_FILES) {
+    failInvalid(
+      `This drag holds ${fileIds.length} sounds; the limit is ${MAX_DROP_FILES}. Drag fewer sounds and retry.`,
+    );
   }
   const stagingGrantId =
     typeof raw.stagingGrantId === "string" && raw.stagingGrantId.trim().length > 0
       ? raw.stagingGrantId
+      : null;
+  // Optional single folder inside the staging grant, so one session grant can
+  // hold one folder per drag and staged names never collide across drags.
+  const stagingSubdirectory =
+    typeof raw.stagingSubdirectory === "string" && raw.stagingSubdirectory.trim().length > 0
+      ? raw.stagingSubdirectory.trim()
       : null;
   const stored = readSettings(ctx);
   const settings: DropRuleSettings = {
@@ -485,42 +525,86 @@ export async function runPrepareDrag(ctx: V2HandlerContext) {
         : stored.renamePattern,
     markUsed: typeof raw.markUsed === "boolean" ? raw.markUsed : stored.markUsed,
   };
-  const record = ctx.operations.library.getFile(fileId);
-  if (!record) {
-    failInvalid(`Sound "${fileId}" is no longer in the Library; refresh the drop and retry.`);
+  const { live, missing } = resolveLiveFiles(ctx, fileIds);
+  if (live.length === 0) {
+    failInvalid(
+      `None of the dragged sounds are still in the Library (${missing.length} missing); refresh the selection and retry.`,
+    );
   }
-  const filename = record!.filename || `${record!.id}.bin`;
-  const [planned] = planDropNames(
-    [{ fileId: record!.id, sourcePath: record!.path, filename, format: record!.format ?? null }],
+  const planned = planDropNames(
+    live.map((file) => ({
+      fileId: file.fileId,
+      sourcePath: file.sourcePath,
+      filename: file.filename,
+      format: file.format,
+    })),
     settings,
   );
-  const needsStage = settings.copyOnDrop || planned.outputName !== filename;
-  if (!needsStage) {
+  // The unstaged fast path copies nothing, so a staging grant is only
+  // required when at least one file needs a stage. Without one, report that
+  // need as a result so a caller that can mint a grant (the desktop app)
+  // retries instead of treating a normal drag as an error.
+  const needsStaging = planned.some(
+    (file) => settings.copyOnDrop || file.outputName !== file.filename,
+  );
+  if (needsStaging && !stagingGrantId) {
     return immediateV2Result({
-      fileId: record!.id,
-      outputName: filename,
-      dragPath: record!.path,
-      staged: false,
+      fileIds: [],
+      outputNames: [],
+      dragPaths: [],
+      staged: 0,
+      needsStaging: true,
+      missing,
+      failed: [],
+      failedReasons: [],
     } satisfies DropRulesV2PrepareDragResult);
   }
-  if (!stagingGrantId) {
-    failInvalid("Choose a staging folder for the drag-out: run again with a staging grant.");
-  }
-  try {
-    ctx.operations.jobs.throwIfCancelled();
-    const created = await ctx.operations.files.copyToOutput(record!.id, planned.outputName, stagingGrantId);
-    return immediateV2Result({
-      fileId: record!.id,
-      outputName: planned.outputName,
-      dragPath: created.path,
-      staged: true,
-    } satisfies DropRulesV2PrepareDragResult);
-  } catch (error) {
-    if (isV2JobCancellation(error)) {
-      await ctx.operations.workspace.dispose();
+
+  const prepared: DropRulesV2PrepareDragResult = {
+    fileIds: [],
+    outputNames: [],
+    dragPaths: [],
+    staged: 0,
+    needsStaging: false,
+    missing,
+    failed: [],
+    failedReasons: [],
+  };
+
+  for (const [index, file] of planned.entries()) {
+    const source = live[index]!;
+    if (!settings.copyOnDrop && file.outputName === source.filename) {
+      prepared.fileIds.push(file.fileId);
+      prepared.outputNames.push(file.outputName);
+      prepared.dragPaths.push(file.sourcePath);
+      continue;
     }
-    throw error;
+    try {
+      const created = await ctx.operations.files.copyToOutput(
+        file.fileId,
+        file.outputName,
+        stagingGrantId!,
+        stagingSubdirectory ? { subdirectory: stagingSubdirectory } : undefined,
+      );
+      prepared.fileIds.push(file.fileId);
+      prepared.outputNames.push(file.outputName);
+      prepared.dragPaths.push(created.path);
+      prepared.staged += 1;
+    } catch (error) {
+      if (isV2JobCancellation(error)) {
+        await ctx.operations.workspace.dispose();
+        throw error;
+      }
+      // One failed stage never strands the drag: the caller falls back to
+      // the raw indexed path for this file and still drags every other one.
+      prepared.failed.push(file.fileId);
+      prepared.failedReasons.push(
+        `"${file.filename}": ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
+
+  return immediateV2Result(prepared);
 }
 
 export type DropRulesV2UndoDropResult = {

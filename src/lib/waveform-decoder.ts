@@ -1,6 +1,50 @@
 import { spawn } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
 
+/**
+ * Feed raw byte chunks to `onSamples` in 4-byte little-endian float order,
+ * carrying at most three bytes across chunk boundaries. A chunk that starts on
+ * a 4-byte address with no carry is read through a `Float32Array` view; every
+ * other chunk is copied once into one reused buffer (a memcpy, never a fresh
+ * allocation per chunk) so a pipe's arbitrary framing costs no `Buffer.concat`.
+ * Exported for the chunk-boundary tests.
+ */
+export function createSampleReader(onSamples: (samples: Float32Array) => void) {
+  let carry: Buffer = Buffer.alloc(0);
+  let scratch: Buffer | null = null;
+
+  /** Reused, address-aligned staging buffer: allocUnsafeSlow is never pooled. */
+  const ensureScratch = (size: number) => {
+    if (!scratch || scratch.length < size) scratch = Buffer.allocUnsafeSlow(size);
+    return scratch;
+  };
+
+  return {
+    push(chunk: Buffer) {
+      if (!carry.length && chunk.byteOffset % 4 === 0) {
+        const usable = chunk.length & ~3;
+        if (usable >= 4) onSamples(new Float32Array(chunk.buffer, chunk.byteOffset, usable >>> 2));
+        carry = Buffer.from(chunk.subarray(usable));
+        return;
+      }
+      const prefix = carry.length;
+      const total = prefix + chunk.length;
+      const usable = total & ~3;
+      if (usable === 0) {
+        carry = Buffer.concat([carry, chunk]);
+        return;
+      }
+      const staging = ensureScratch(usable);
+      if (prefix) carry.copy(staging, 0, 0, prefix);
+      chunk.copy(staging, prefix, 0, usable - prefix);
+      onSamples(new Float32Array(staging.buffer, 0, usable >>> 2));
+      carry = Buffer.from(chunk.subarray(usable - prefix));
+    },
+    /** Bytes that never formed a complete word: a truncated stream, not silence. */
+    get remainder() { return carry.length; },
+  };
+}
+
 /** Decode compressed audio once, retaining only bounded amplitude summaries. */
 export async function decodeWaveform(filePath: string, peakCount: number): Promise<number[] | null> {
   if (!ffmpegPath) throw new Error("Waveform decoder is unavailable on this platform");
@@ -23,37 +67,42 @@ export async function decodeWaveform(filePath: string, peakCount: number): Promi
   let sum = 0;
   let count = 0;
   let total = 0;
-  let remainder = Buffer.alloc(0);
-  try {
-    for await (const chunk of decoder.stdout) {
-      const bytes = Buffer.concat([remainder, chunk]);
-      const end = bytes.length - bytes.length % 4;
-      for (let offset = 0; offset < end; offset += 4) {
-        const sample = bytes.readFloatLE(offset);
+  const reader = createSampleReader((samples) => {
+    let index = 0;
+    while (index < samples.length) {
+      // Fill the current block in one run instead of testing the boundary per
+      // sample. Summation order (and so the result) is unchanged.
+      const take = Math.min(blockSize - count, samples.length - index);
+      for (let end = index + take; index < end; index++) {
+        const sample = samples[index]!;
         sum += Number.isFinite(sample) ? Math.min(1, Math.abs(sample)) : 0;
-        count++;
-        total++;
-        if (count === blockSize) {
-          bins.push({ sum, count });
-          sum = 0;
-          count = 0;
-          // Coarsen adjacent summaries as duration grows. All channels count;
-          // mixing to mono would erase audio with opposite stereo phases.
-          if (bins.length === peakCount * 2) {
-            bins = Array.from({ length: peakCount }, (_, i) => ({
-              sum: bins[i * 2].sum + bins[i * 2 + 1].sum,
-              count: bins[i * 2].count + bins[i * 2 + 1].count,
-            }));
-            blockSize *= 2;
-          }
+      }
+      count += take;
+      total += take;
+      if (count === blockSize) {
+        bins.push({ sum, count });
+        sum = 0;
+        count = 0;
+        // Coarsen adjacent summaries as duration grows. All channels count;
+        // mixing to mono would erase audio with opposite stereo phases.
+        if (bins.length === peakCount * 2) {
+          bins = Array.from({ length: peakCount }, (_, i) => ({
+            sum: bins[i * 2]!.sum + bins[i * 2 + 1]!.sum,
+            count: bins[i * 2]!.count + bins[i * 2 + 1]!.count,
+          }));
+          blockSize *= 2;
         }
       }
-      remainder = Buffer.from(bytes.subarray(end));
+    }
+  });
+  try {
+    for await (const chunk of decoder.stdout) {
+      reader.push(chunk as Buffer);
     }
     const result = await exited;
     if (result.error) throw result.error;
     if (timedOut) throw new Error("Waveform decoding timed out");
-    if (result.code !== 0 || remainder.length) return null;
+    if (result.code !== 0 || reader.remainder) return null;
     if (count) bins.push({ sum, count });
     if (!total) return Array<number>(peakCount).fill(0);
     const peaks = Array.from({ length: peakCount }, (_, index) => {
@@ -61,8 +110,8 @@ export async function decodeWaveform(filePath: string, peakCount: number): Promi
       const end = (index + 1) * total / peakCount;
       let amplitude = 0;
       for (let bin = Math.floor(start / blockSize); bin < bins.length && bin * blockSize < end; bin++) {
-        const overlap = Math.min(end, bin * blockSize + bins[bin].count) - Math.max(start, bin * blockSize);
-        amplitude += bins[bin].sum / bins[bin].count * Math.max(0, overlap);
+        const overlap = Math.min(end, bin * blockSize + bins[bin]!.count) - Math.max(start, bin * blockSize);
+        amplitude += bins[bin]!.sum / bins[bin]!.count * Math.max(0, overlap);
       }
       return amplitude / (end - start);
     });

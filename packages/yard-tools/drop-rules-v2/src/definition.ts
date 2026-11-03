@@ -97,12 +97,25 @@ function prepareDragResultSchema(): ExtensionV2ValueSchema {
   return {
     kind: "object",
     properties: {
-      fileId: { kind: "string" },
-      outputName: { kind: "string" },
-      dragPath: { kind: "string" },
-      staged: { kind: "boolean" },
+      fileIds: { kind: "string-array" },
+      outputNames: { kind: "string-array" },
+      dragPaths: { kind: "string-array" },
+      staged: { kind: "number", integer: true, min: 0 },
+      needsStaging: { kind: "boolean" },
+      missing: { kind: "string-array" },
+      failed: { kind: "string-array" },
+      failedReasons: { kind: "string-array" },
     },
-    required: ["fileId", "outputName", "dragPath", "staged"],
+    required: [
+      "fileIds",
+      "outputNames",
+      "dragPaths",
+      "staged",
+      "needsStaging",
+      "missing",
+      "failed",
+      "failedReasons",
+    ],
   };
 }
 
@@ -168,20 +181,24 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
       {
         id: DROP_RULES_V2_PREPARE_DRAG,
         title: "Prepare Drag",
-        description: "Prepare one sound for drag-out using the configured rules.",
+        description:
+          "Prepare dragged sounds for drag-out using the configured rules, in one batch.",
         scope: "drop",
         requiredCapabilities: ["desktop.native"],
         input: {
           kind: "object",
           properties: {
+            // Batch input for a whole drag; `fileId` stays for single-sound callers.
+            fileIds: { kind: "string-array", minItems: 1 },
             fileId: { kind: "string", minLength: 1 },
             stagingGrantId: { kind: "string", minLength: 1 },
+            // One drag's own folder inside the staging grant root.
+            stagingSubdirectory: { kind: "string", minLength: 1, maxLength: 128 },
             copyOnDrop: { kind: "boolean" },
             renameOnDrop: { kind: "boolean" },
             renamePattern: { kind: "string" },
             markUsed: { kind: "boolean" },
           },
-          required: ["fileId"],
         },
         result: prepareDragResultSchema(),
         docsId: "commands",

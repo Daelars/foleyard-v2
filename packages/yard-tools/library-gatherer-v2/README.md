@@ -62,6 +62,11 @@ into one main Foleyard library.
 - **Conflicts fail with reasons, never overwrite.** Planned names
   dedupe case-insensitively within the run; destination collisions
   skip (when `skip-duplicates`) or fail with a reason.
+- **Listing cost.** The source walk asks the folder-listing op for byte
+  sizes (`withSizes`) because the preview reports each file's size; the
+  op fills them with a bounded stat fan-out. One authorized listing per
+  folder is reused across the walk's pages, so a 10k-file folder is
+  read and sized once instead of once per 500-entry page.
 
 ## Shelf (`library-gatherer-v2.shelf-sources`)
 

@@ -54,6 +54,11 @@ Collection-branch queries join
 route also returns `total`, the scope's whole population under the same
 filters (`getFileCount`), so the library header can show the real count
 instead of the loaded page length, plus `favoritesTotal` for the sidebar.
+List rows carry the columns the table renders (including `path` for Copy
+path and the Dossier sleeve); `createdAt` is never sent on a list page, and
+`removedAt` is sent only when the request passes `showRemoved=true`. The
+`ids` hydration path still returns the full record (`createdAt`,
+`removedAt`, `path`) for the Dossier and shelf.
 
 ### Cursor pagination
 

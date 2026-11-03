@@ -36,7 +36,11 @@ the roots; its table-head folder toggle instead lists the library root
 (and, per folder, its subfolders) through `/api/directories`, which
 derives folders from the files' paths. A file page also carries each
 file's tag attachments and regular-collection membership (`collections`)
-so the Dossier can render the selected row without extra requests.
+so the Dossier can render the selected row without extra requests. The
+page is a row projection: `createdAt` is not sent, `removedAt` only
+accompanies `showRemoved=true`, and `path` remains for the row's Copy path
+action and the Dossier sleeve. Opening a file that is not on the page (a
+Similar match) hydrates the full record through `/api/files?ids=`.
 Removal is soft by default (`removedAt` set); permanent delete disposes of the
 file through the OS Recycle Bin / Trash where the runtime provides one and
 unlinks otherwise (see `docs/filesystem.md`), then marks it removed. A scan only

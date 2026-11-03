@@ -143,6 +143,33 @@ function buildFileOrderBy(options: FileSearchQuery) {
   ];
 }
 
+/**
+ * List-row projection. A browse page does not read `created_at`, so it stays
+ * out of the wire payload, and `removed_at` is always null unless the request
+ * asks for removed files. Both are still present on the single-record
+ * hydration path (`getFilesByIds` → `/api/files?ids=`), which the Dossier and
+ * the shelf use. `path` stays: the row's Copy path action and the Dossier
+ * sleeve read it from the row itself.
+ */
+function fileListColumns(includeRemovedAt: boolean) {
+  return {
+    id: schema.files.id,
+    path: schema.files.path,
+    filename: schema.files.filename,
+    libraryRoot: schema.files.libraryRoot,
+    directory: schema.files.directory,
+    format: schema.files.format,
+    duration: schema.files.duration,
+    sampleRate: schema.files.sampleRate,
+    bitDepth: schema.files.bitDepth,
+    channels: schema.files.channels,
+    fileSize: schema.files.fileSize,
+    mtimeMs: schema.files.mtimeMs,
+    isFavorite: schema.files.isFavorite,
+    ...(includeRemovedAt ? { removedAt: schema.files.removedAt } : {}),
+  };
+}
+
 export function getFiles(context: FileRepositoryContext, options?: FileSearchQuery): AudioFile[] {
     const {
       query,
@@ -173,23 +200,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
       });
 
       const rows = context.db
-        .select({
-          id: schema.files.id,
-          path: schema.files.path,
-          filename: schema.files.filename,
-          libraryRoot: schema.files.libraryRoot,
-          directory: schema.files.directory,
-          format: schema.files.format,
-          duration: schema.files.duration,
-          sampleRate: schema.files.sampleRate,
-          bitDepth: schema.files.bitDepth,
-          channels: schema.files.channels,
-          fileSize: schema.files.fileSize,
-          mtimeMs: schema.files.mtimeMs,
-          isFavorite: schema.files.isFavorite,
-          removedAt: schema.files.removedAt,
-          createdAt: schema.files.createdAt,
-        })
+        .select(fileListColumns(showRemoved === true))
         .from(schema.fileCollections)
         .innerJoin(schema.files, eq(schema.fileCollections.fileId, schema.files.id))
         .where(and(...collectionFilters))
@@ -216,23 +227,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
     });
 
     return context.db
-      .select({
-        id: schema.files.id,
-        path: schema.files.path,
-        filename: schema.files.filename,
-        libraryRoot: schema.files.libraryRoot,
-        directory: schema.files.directory,
-        format: schema.files.format,
-        duration: schema.files.duration,
-        sampleRate: schema.files.sampleRate,
-        bitDepth: schema.files.bitDepth,
-        channels: schema.files.channels,
-        fileSize: schema.files.fileSize,
-        mtimeMs: schema.files.mtimeMs,
-        isFavorite: schema.files.isFavorite,
-        removedAt: schema.files.removedAt,
-        createdAt: schema.files.createdAt,
-      })
+      .select(fileListColumns(showRemoved === true))
       .from(schema.files)
       .where(filters.length ? and(...filters) : undefined)
       .orderBy(...orderBy)

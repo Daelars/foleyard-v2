@@ -5,6 +5,13 @@ export interface FileCollectionRecord {
   name: string;
 }
 
+/**
+ * A Library file as the renderer consumes it. List pages (`/api/files` with no
+ * `ids`) return the row projection: no `createdAt`, and `removedAt` only when
+ * the request asks for removed files. The single-file hydration path
+ * (`/api/files?ids=`) returns the full record, which is what the Dossier and
+ * shelf use when a row is not already on screen.
+ */
 export interface FileRecord {
   id: string;
   filename: string;
@@ -18,7 +25,10 @@ export interface FileRecord {
   fileSize: number | null;
   mtimeMs?: number | null;
   isFavorite: boolean;
-  /** Set when the last scan no longer found the file on disk (soft removal). */
+  /**
+   * Set when the last scan no longer found the file on disk (soft removal).
+   * Absent from list rows unless the request passed `showRemoved=true`.
+   */
   removedAt?: string | null;
   tags: { id: string; name: string; origin?: TagOrigin; confidence?: number | null }[];
   /** Regular-collection membership, returned by `/api/files`. */

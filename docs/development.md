@@ -83,6 +83,20 @@ repository calls) are measured automatically. The bundle rewrites `@/lib/db`
 to `scripts/performance/scan/db-instrumented.ts` for per-call timers; no
 product file changes and end-to-end numbers never depend on the timers.
 
+Metadata extraction runs in the scanner's `worker_threads` pool, and the
+benchmark measures that pool rather than its in-process fallback: the same
+`bun build` step also bundles `src/lib/metadata-worker.ts` to
+`benchmarks/scan/generated/metadata-worker.mjs` and the launcher points
+`FOLEYARD_METADATA_WORKER_PATH` at it, which is the override the pool uses
+outside Next. Each run records the worker count actually used and the jobs
+served in-process (from the pool's `getStats()`), and both appear in the
+timing table. `--workers N` sets `FOLEYARD_METADATA_WORKERS` (`0` extracts
+in-process as a control arm; the default is the pool's own
+`clamp(cores - 2, 2, 4)`). If workers were requested and the pool fell back
+to in-process extraction, the benchmark exits non-zero instead of reporting a
+worker-less number as the pool's. Reported CPU is `process.cpuUsage()`, which
+is process-wide and therefore includes worker-thread time.
+
 Scenarios: `cold` (empty DB, full scan), `nochange` (copy brought current,
 then a rescan), `touch50` (50 rows' `mtime_ms` changed in the database only,
 then a rescan), `flat10k` (10,000 generated WAVs: cold and rescan) and
@@ -165,8 +179,9 @@ thresholds and `bun run test:coverage` are the source of truth.
 - `scripts/check-expected-failures.cjs` — ledger count check (CI)
 - `scripts/dev-desktop.cjs`, `scripts/verify-workspace-root.cjs`,
   `scripts/rebuild-traced.cjs`, `scripts/clean-binary.cjs` — dev/build tooling
-- `scripts/performance/scan/` — scan/index benchmark (`run.mjs` launcher,
-  `driver.ts`, `db-instrumented.ts`, `fixtures.mjs`, `BASELINE.md`)
+- `scripts/performance/scan/` - scan/index benchmark (`run.mjs` launcher,
+  `build.mjs` driver + metadata-worker bundler, `driver.ts`,
+  `db-instrumented.ts`, `fixtures.mjs`, `BASELINE.md`)
 
 ## Examples
 

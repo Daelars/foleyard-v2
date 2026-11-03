@@ -62,16 +62,26 @@ phases:
    the first scan, stop after 30 s idle, and are replaced after a crash (the
    crashed worker's in-flight files count as extraction errors, not a fatal
    scan error), up to four replacements. The count is
-   `clamp(usable cores - 2, 2, 8)`; `FOLEYARD_METADATA_WORKERS` overrides
-   it and `0` disables the pool. If workers cannot start at all, the pool
-   logs once and extracts in-process, so a scan never fails for that reason.
+   `clamp(usable cores - 2, 2, 4)`; `FOLEYARD_METADATA_WORKERS` overrides
+   it and `0` disables the pool. The cap is 4 rather than the core count
+   because the 16-thread reference machine's 15,877-file cold scan had its best
+   wall time at 4 workers, the 10,000-file local-disk scan was within 5 % of
+   the best, and each further worker cost ~20 MB RSS for 0–9 % wall (the
+   measured table is in `scripts/performance/scan/BASELINE.md`).
+   If workers cannot start at all, the pool logs once and extracts in-process,
+   so a scan never fails for that reason.
    The worker is a Turbopack worker chunk compiled from the
    project-root-relative entry `new Worker("src/lib/metadata-worker.ts")`
-   (Next 16.2 resolves a `new URL(..., import.meta.url)` worker entry
-   against the project directory, not the importing module), emitted into
-   `.next/server/chunks/` and loaded through `__dirname`. That is the same
-   file under `next dev`, `next start` and the packaged app's ASAR, so it
-   needs no extra output tracing or `asarUnpack` rule.
+   (Turbopack 16.2.6 resolves a worker entry against the project directory,
+   not the importing module, so the `new URL(..., import.meta.url)` form does
+   not resolve — vercel/next.js#93427), emitted into `.next/server/chunks/`
+   and loaded through `__dirname`. That is the same file under `next dev`,
+   `next start` and the packaged app's ASAR, so it needs no extra output
+   tracing or `asarUnpack` rule.
+   The scan benchmark runs this pool rather than a stand-in: it bundles the
+   same worker entry and passes it through `FOLEYARD_METADATA_WORKER_PATH`
+   (`scripts/performance/scan/build.mjs`), reports the worker count and
+   in-process jobs per run, and exits non-zero if a requested pool falls back.
 5. **Progress** — `progress.ts` (`createScanStatus`/`finishScanStatus`)
    maintains `ScanStatus { running, phase, discovered, indexed,
    skippedUnchanged, metadataProcessed, added, updated, removed, failed,

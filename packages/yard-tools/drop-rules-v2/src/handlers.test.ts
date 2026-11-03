@@ -373,7 +373,30 @@ describe("drop-rules-v2 apply", () => {
 });
 
 describe("drop-rules-v2 prepare-drag", () => {
-  it("stages a renamed copy into the staging grant", async () => {
+  it("stages a whole drag of renamed copies into the staging grant in order", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a", "b"], stagingGrantId: w.stagingGrantId },
+      selection: dropSelection(["a", "b"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value.staged).toBe(2);
+    expect(value.fileIds).toEqual(["a", "b"]);
+    expect(value.outputNames).toEqual(["001-a.mp3", "002-b.mp3"]);
+    expect(value.dragPaths).toEqual(["/stage/001-a.mp3", "/stage/002-b.mp3"]);
+    expect(value.missing).toEqual([]);
+    expect(value.failed).toEqual([]);
+    expect(new TextDecoder().decode(w.bytes.get("/stage/001-a.mp3"))).toBe("aaa");
+    expect(new TextDecoder().decode(w.bytes.get("/stage/002-b.mp3"))).toBe("bbb");
+    const command = w.definition.commands.find(
+      (entry) => entry.id === DROP_RULES_V2_PREPARE_DRAG,
+    )!;
+    expect(validateV2Value(command.result!, value, "result")).toBeNull();
+  });
+
+  it("still prepares one file for the single-sound palette entry", async () => {
     const w = world();
     const result = await w.host.execute({
       extensionId: DROP_RULES_V2_ID,
@@ -382,14 +405,12 @@ describe("drop-rules-v2 prepare-drag", () => {
       selection: dropSelection(["a"]),
     });
     const value = immediateValue<DropRulesV2PrepareDragResult>(result);
-    expect(value.staged).toBe(true);
-    expect(value.outputName).toBe("001-a.mp3");
-    expect(value.dragPath).toBe("/stage/001-a.mp3");
-    expect(new TextDecoder().decode(w.bytes.get("/stage/001-a.mp3"))).toBe("aaa");
-    const command = w.definition.commands.find(
-      (entry) => entry.id === DROP_RULES_V2_PREPARE_DRAG,
-    )!;
-    expect(validateV2Value(command.result!, value, "result")).toBeNull();
+    expect(value).toMatchObject({
+      staged: 1,
+      fileIds: ["a"],
+      outputNames: ["001-a.mp3"],
+      dragPaths: ["/stage/001-a.mp3"],
+    });
   });
 
   it("hands back the Library path unstaged when no copy or rename is needed", async () => {
@@ -397,11 +418,139 @@ describe("drop-rules-v2 prepare-drag", () => {
     const result = await w.host.execute({
       extensionId: DROP_RULES_V2_ID,
       commandId: DROP_RULES_V2_PREPARE_DRAG,
-      input: { fileId: "a", stagingGrantId: w.stagingGrantId, copyOnDrop: false, renameOnDrop: false },
+      input: {
+        fileIds: ["a"],
+        stagingGrantId: w.stagingGrantId,
+        copyOnDrop: false,
+        renameOnDrop: false,
+      },
       selection: dropSelection(["a"]),
     });
     const value = immediateValue<DropRulesV2PrepareDragResult>(result);
-    expect(value).toMatchObject({ staged: false, dragPath: "/lib/a.mp3", outputName: "a.mp3" });
+    expect(value).toMatchObject({
+      staged: 0,
+      fileIds: ["a"],
+      outputNames: ["a.mp3"],
+      dragPaths: ["/lib/a.mp3"],
+    });
+  });
+
+  it("needs no staging grant when nothing would be copied", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a"], copyOnDrop: false, renameOnDrop: false },
+      selection: dropSelection(["a"]),
+    });
+    expect(immediateValue<DropRulesV2PrepareDragResult>(result).dragPaths).toEqual([
+      "/lib/a.mp3",
+    ]);
+  });
+
+  it("reports that staging is needed instead of failing when no grant was supplied", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a"] },
+      selection: dropSelection(["a"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value).toMatchObject({
+      needsStaging: true,
+      staged: 0,
+      fileIds: [],
+      dragPaths: [],
+    });
+    // Nothing was copied, and no id is reported as missing or failed.
+    expect(w.bytes.has("/stage/001-a.mp3")).toBe(false);
+    expect(value.missing).toEqual([]);
+    expect(value.failed).toEqual([]);
+  });
+
+  it("stages into one subfolder of the granted root so one grant serves many drags", async () => {
+    const w = world();
+    const first = immediateValue<DropRulesV2PrepareDragResult>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: DROP_RULES_V2_PREPARE_DRAG,
+        input: { fileIds: ["a"], stagingGrantId: w.stagingGrantId, stagingSubdirectory: "drag-1" },
+        selection: dropSelection(["a"]),
+      }),
+    );
+    const second = immediateValue<DropRulesV2PrepareDragResult>(
+      await w.host.execute({
+        extensionId: DROP_RULES_V2_ID,
+        commandId: DROP_RULES_V2_PREPARE_DRAG,
+        input: { fileIds: ["a"], stagingGrantId: w.stagingGrantId, stagingSubdirectory: "drag-2" },
+        selection: dropSelection(["a"]),
+      }),
+    );
+    expect(first.dragPaths).toEqual(["/stage/drag-1/001-a.mp3"]);
+    expect(second.dragPaths).toEqual(["/stage/drag-2/001-a.mp3"]);
+    expect(first.needsStaging).toBe(false);
+    expect(new TextDecoder().decode(w.bytes.get("/stage/drag-2/001-a.mp3"))).toBe("aaa");
+  });
+
+  it("rejects a subdirectory that tries to escape the staging grant", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: {
+        fileIds: ["a"],
+        stagingGrantId: w.stagingGrantId,
+        stagingSubdirectory: "../escape",
+      },
+      selection: dropSelection(["a"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value.failed).toEqual(["a"]);
+    expect(value.failedReasons[0]).toMatch(/single folder name/);
+    expect(value.staged).toBe(0);
+  });
+
+  it("reports a failed stage without stranding the rest of the drag", async () => {
+    const w = world({ bytes: [["/stage/001-a.mp3", "TAKEN"]] });
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a", "b"], stagingGrantId: w.stagingGrantId },
+      selection: dropSelection(["a", "b"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value.fileIds).toEqual(["b"]);
+    expect(value.dragPaths).toEqual(["/stage/002-b.mp3"]);
+    expect(value.staged).toBe(1);
+    expect(value.failed).toEqual(["a"]);
+    expect(value.failedReasons).toHaveLength(1);
+    expect(new TextDecoder().decode(w.bytes.get("/stage/001-a.mp3"))).toBe("TAKEN");
+  });
+
+  it("reports unknown ids as missing and keeps the rest", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ["a", "gone"], stagingGrantId: w.stagingGrantId },
+      selection: dropSelection(["a", "gone"]),
+    });
+    const value = immediateValue<DropRulesV2PrepareDragResult>(result);
+    expect(value.fileIds).toEqual(["a"]);
+    expect(value.missing).toEqual(["gone"]);
+  });
+
+  it("rejects a drag over the drop bound with a reason", async () => {
+    const w = world();
+    const ids = Array.from({ length: 101 }, (_, index) => `f${index}`);
+    const result = await w.host.execute({
+      extensionId: DROP_RULES_V2_ID,
+      commandId: DROP_RULES_V2_PREPARE_DRAG,
+      input: { fileIds: ids, stagingGrantId: w.stagingGrantId },
+      selection: { fileIds: [], dropFileCount: ids.length },
+    });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
   });
 });
 

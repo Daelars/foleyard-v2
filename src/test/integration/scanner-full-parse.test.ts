@@ -11,9 +11,11 @@ import { RealFileSystemSeam } from "@/lib/scanner/filesystem";
 import { ScanRunner } from "@/lib/scanner/scan-runner";
 
 // Area: scanner (B05), with the real extractor instead of the mocked one.
-// A WAV whose fmt/data chunks sit behind 64 KiB of JUNK is blind to the
-// 32 KiB header parse; the first scan must still resolve its duration via
-// the same-job full-parse escalation.
+// A WAV whose fmt/data chunks sit behind 64 KiB of JUNK must resolve its
+// duration on the first scan. The header pass now seeks past the padding
+// (the tokenizer knows the real file size and skips chunk payloads), so the
+// same-job full-parse escalation stays a safety net instead of being the only
+// way to see the header at all.
 function writeWavWithLeadingJunk(target: string, seconds = 1, sampleRate = 22050) {
   const frames = seconds * sampleRate;
   const data = Buffer.alloc(frames * 2);
@@ -57,7 +59,7 @@ it("resolves duration past the header window on the first scan", { timeout: 6000
     writeWavWithLeadingJunk(target);
 
     const headerOnly = await extractMetadata(target, { fullParse: false }).catch(() => null);
-    expect(headerOnly?.duration ?? null, "the 32 KiB window cannot see past the JUNK").toBeNull();
+    expect(headerOnly?.duration ?? null, "the header pass seeks past the JUNK").toBeCloseTo(1, 1);
 
     const files = new SqliteAudioFileRepository(sqlite);
     const settings = new SqliteSettingsRepository(sqlite);

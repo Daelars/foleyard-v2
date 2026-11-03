@@ -249,6 +249,47 @@ describe("v2 file operations and grants", () => {
     );
   });
 
+  it("copies into one subfolder of the grant root without widening it", async () => {
+    const { grants, grant, ports } = grantedSetup();
+    const { ports: withSubdirectory } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant", "/grant/drag-1"],
+      initialText: { "/lib/a.mp3": "audio-a" },
+    });
+    void ports;
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: withSubdirectory, library: libraryFake([record("a")]) }),
+    );
+    const copied = await services.files.copyToOutput("a", "001-a.mp3", grant.grantId, {
+      subdirectory: "drag-1",
+    });
+    expect(copied.path).toBe("/grant/drag-1/001-a.mp3");
+    // The subdirectory is one folder segment under the same grant root, so a
+    // second grant is never needed per operation.
+    for (const escape of ["../outside", "drag-1/../../outside", "..", "."]) {
+      await expect(
+        services.files.copyToOutput("a", "001-a.mp3", grant.grantId, { subdirectory: escape }),
+      ).rejects.toThrowError(/single folder name/);
+    }
+  });
+
+  it("denies a subfolder that is a link out of the grant root", async () => {
+    const grants = new V2GrantStore(() => "2026-09-06T00:00:00.000Z");
+    const grant = grants.issue("fixture-greeter", "/grant");
+    const { ports } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant", "/outside"],
+      links: { "/grant/drag-1": "/outside" },
+      initialText: { "/lib/a.mp3": "audio-a" },
+    });
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: ports, library: libraryFake([record("a")]) }),
+    );
+    await expect(
+      services.files.copyToOutput("a", "001-a.mp3", grant.grantId, { subdirectory: "drag-1" }),
+    ).rejects.toThrowError(/not writable/);
+  });
+
   it("denies traversal and junction escapes on output", async () => {
     const grants = new V2GrantStore(() => "2026-09-06T00:00:00.000Z");
     const grant = grants.issue("fixture-greeter", "/grant");

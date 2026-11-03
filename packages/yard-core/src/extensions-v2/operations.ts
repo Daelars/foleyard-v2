@@ -191,7 +191,18 @@ export type V2SelectionOperations = {
 
 export type V2FileOperations = {
   readFile(fileId: string): Promise<Uint8Array>;
-  copyToOutput(fileId: string, outputName: string, grantId: string): Promise<{ path: string }>;
+  /**
+   * Copy one Library file into a destination grant. `options.subdirectory`
+   * names a single existing folder below the grant root (never more than one
+   * segment, and still authorized against the grant root), so one grant can
+   * hold a folder per operation without widening what it covers.
+   */
+  copyToOutput(
+    fileId: string,
+    outputName: string,
+    grantId: string,
+    options?: { subdirectory?: string },
+  ): Promise<{ path: string }>;
   createOutputText(grantId: string, name: string, text: string): Promise<{ path: string }>;
   /**
    * Copy a file from a readable source grant into a writable destination
@@ -284,6 +295,22 @@ function checkOutputName(name: string): void {
   }
 }
 
+/** One folder segment below a grant root; never a path, never a traversal. */
+function checkOutputSubdirectory(directory: string): void {
+  checkKey(directory, "Output subdirectory");
+  if (
+    directory.includes("/") ||
+    directory.includes("\\") ||
+    directory === "." ||
+    directory === ".."
+  ) {
+    throw new V2OperationError(
+      "input-invalid",
+      `Output subdirectory ${JSON.stringify(directory)} must be a single folder name without path separators or "..".`,
+    );
+  }
+}
+
 function assertSerializable(value: unknown, label: string): void {
   try {
     const text = JSON.stringify(value);
@@ -368,12 +395,19 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
     return authorized.canonicalPath;
   };
 
-  const writableDestination = async (grantId: string, name: string): Promise<string> => {
+  const writableDestination = async (
+    grantId: string,
+    name: string,
+    subdirectory?: string,
+  ): Promise<string> => {
     const authorized = grants.authorize(grantId, extensionId, args.now);
     if (!authorized.ok) {
       throw new V2OperationError("permission-denied", authorized.message);
     }
-    const candidate = `${authorized.grant.rootPath.replace(/[\\/]+$/, "")}/${name}`;
+    const root = authorized.grant.rootPath.replace(/[\\/]+$/, "");
+    const candidate = subdirectory
+      ? `${root}/${subdirectory}/${name}`
+      : `${root}/${name}`;
     const resolved = await authorizeV2WritablePath(candidate, authorized.grant.rootPath, files.pathIo());
     if (!resolved.ok) {
       throw new V2OperationError("permission-denied", `Output ${JSON.stringify(name)} is not writable: ${resolved.message}`);
@@ -467,12 +501,19 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         const canonical = await readableSource(liveRecord(fileId));
         return files.readFileBytes(canonical);
       },
-      async copyToOutput(fileId: string, outputName: string, grantId: string): Promise<{ path: string }> {
+      async copyToOutput(
+        fileId: string,
+        outputName: string,
+        grantId: string,
+        options?: { subdirectory?: string },
+      ): Promise<{ path: string }> {
         require("files:copy");
         jobs.throwIfCancelled();
         checkOutputName(outputName);
+        const subdirectory = options?.subdirectory;
+        if (subdirectory !== undefined) checkOutputSubdirectory(subdirectory);
         const canonical = await readableSource(liveRecord(fileId));
-        const dest = await writableDestination(grantId, outputName);
+        const dest = await writableDestination(grantId, outputName, subdirectory);
         await files.copyFile(canonical, dest);
         track(dest);
         return { path: dest };

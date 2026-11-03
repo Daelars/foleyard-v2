@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { AudioFile, IndexedAudioFile, FileSearchQuery, ScanExistingFileRow, TagOrigin } from "@yard-core";
 import { normalizeDirectoryPath } from "@yard-core";
 import { decodeFileCursor, fileKeysetFilter } from "../file-cursor";
@@ -17,13 +17,26 @@ function tagIdSubselect(context: FileRepositoryContext, tagId: string) {
   );
 }
 
-function tagOriginSubselect(context: FileRepositoryContext, origin: TagOrigin) {
-  return inArray(
-    schema.files.id,
+/**
+ * A file belongs to an origin when it has any attachment of that origin.
+ * `EXISTS` probes the attachments of one candidate file through the
+ * `file_tags` primary key `(file_id, tag_id)` and stops at the first match.
+ * The previous `id IN (SELECT file_id FROM file_tags WHERE origin = ?)`
+ * materialized the whole origin population for every count and page. The
+ * probe needs no origin index: it is an equality lookup on `file_id`, and the
+ * origin column is read once per candidate row.
+ */
+function tagOriginFilter(context: FileRepositoryContext, origin: TagOrigin) {
+  return exists(
     context.db
       .select({ fileId: schema.fileTags.fileId })
       .from(schema.fileTags)
-      .where(eq(schema.fileTags.origin, origin)),
+      .where(
+        and(
+          eq(schema.fileTags.fileId, schema.files.id),
+          eq(schema.fileTags.origin, origin),
+        ),
+      ),
   );
 }
 
@@ -86,7 +99,7 @@ function buildFileFilters(context: FileRepositoryContext, options: FileSearchQue
   }
 
   if (tagOrigin) {
-    filters.push(tagOriginSubselect(context, tagOrigin));
+    filters.push(tagOriginFilter(context, tagOrigin));
   }
 
   if (query) {
@@ -132,6 +145,33 @@ function buildFileOrderBy(options: FileSearchQuery) {
   ];
 }
 
+/**
+ * List-row projection. A browse page does not read `created_at`, so it stays
+ * out of the wire payload, and `removed_at` is always null unless the request
+ * asks for removed files. Both are still present on the single-record
+ * hydration path (`getFilesByIds` → `/api/files?ids=`), which the Dossier and
+ * the shelf use. `path` stays: the row's Copy path action and the Dossier
+ * sleeve read it from the row itself.
+ */
+function fileListColumns(includeRemovedAt: boolean) {
+  return {
+    id: schema.files.id,
+    path: schema.files.path,
+    filename: schema.files.filename,
+    libraryRoot: schema.files.libraryRoot,
+    directory: schema.files.directory,
+    format: schema.files.format,
+    duration: schema.files.duration,
+    sampleRate: schema.files.sampleRate,
+    bitDepth: schema.files.bitDepth,
+    channels: schema.files.channels,
+    fileSize: schema.files.fileSize,
+    mtimeMs: schema.files.mtimeMs,
+    isFavorite: schema.files.isFavorite,
+    ...(includeRemovedAt ? { removedAt: schema.files.removedAt } : {}),
+  };
+}
+
 export function getFiles(context: FileRepositoryContext, options?: FileSearchQuery): AudioFile[] {
     const {
       query,
@@ -162,23 +202,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
       });
 
       const rows = context.db
-        .select({
-          id: schema.files.id,
-          path: schema.files.path,
-          filename: schema.files.filename,
-          libraryRoot: schema.files.libraryRoot,
-          directory: schema.files.directory,
-          format: schema.files.format,
-          duration: schema.files.duration,
-          sampleRate: schema.files.sampleRate,
-          bitDepth: schema.files.bitDepth,
-          channels: schema.files.channels,
-          fileSize: schema.files.fileSize,
-          mtimeMs: schema.files.mtimeMs,
-          isFavorite: schema.files.isFavorite,
-          removedAt: schema.files.removedAt,
-          createdAt: schema.files.createdAt,
-        })
+        .select(fileListColumns(showRemoved === true))
         .from(schema.fileCollections)
         .innerJoin(schema.files, eq(schema.fileCollections.fileId, schema.files.id))
         .where(and(...collectionFilters))
@@ -205,23 +229,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
     });
 
     return context.db
-      .select({
-        id: schema.files.id,
-        path: schema.files.path,
-        filename: schema.files.filename,
-        libraryRoot: schema.files.libraryRoot,
-        directory: schema.files.directory,
-        format: schema.files.format,
-        duration: schema.files.duration,
-        sampleRate: schema.files.sampleRate,
-        bitDepth: schema.files.bitDepth,
-        channels: schema.files.channels,
-        fileSize: schema.files.fileSize,
-        mtimeMs: schema.files.mtimeMs,
-        isFavorite: schema.files.isFavorite,
-        removedAt: schema.files.removedAt,
-        createdAt: schema.files.createdAt,
-      })
+      .select(fileListColumns(showRemoved === true))
       .from(schema.files)
       .where(filters.length ? and(...filters) : undefined)
       .orderBy(...orderBy)

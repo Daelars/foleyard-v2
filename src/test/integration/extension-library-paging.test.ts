@@ -111,12 +111,11 @@ describe("active paging query plan", () => {
     expect(details).not.toContain("TEMP B-TREE");
 
     const repository = new SqliteAudioFileRepository(sqlite);
-    expect(repository.getFiles({ limit: 5, offset: 0, showRemoved: false })).toHaveLength(5);
-    expect(
-      repository
-        .getFiles({ limit: 5, offset: 0, showRemoved: false })
-        .every((file) => file.removedAt === null),
-    ).toBe(true);
+    const page = repository.getFiles({ limit: 5, offset: 0, showRemoved: false });
+    expect(page).toHaveLength(5);
+    // A default page omits `removedAt` entirely (only `showRemoved` requests
+    // carry it), so "no removed rows" reads as null-or-absent.
+    expect(page.every((file) => (file.removedAt ?? null) === null)).toBe(true);
 
     sqlite.close();
     // 50k inserts also populate the trigram FTS index (#251), so the fixture

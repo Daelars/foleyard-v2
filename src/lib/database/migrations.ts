@@ -70,7 +70,7 @@ function backfillLibraryRoots(sqlite: Database.Database) {
   apply();
 }
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export type DatabaseVersionInfo = {
   state: "ready" | "not-initialized" | "unavailable";
@@ -368,7 +368,29 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   // Model-first vector reads for similarity search (#233).
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_embeddings_model ON file_embeddings(model, file_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_tag_id ON file_tags(tag_id)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_origin ON file_tags(origin)`);
+  // Origin filters need no index of their own. The list filter is a correlated
+  // `EXISTS` that reaches the attachments of one file through the primary key
+  // `(file_id, tag_id)`, and the origin aggregates group a full `file_tags`
+  // scan that neither index could cover. Keeping an origin index therefore
+  // buys no read plan while taxing every attachment write: the composite
+  // `idx_file_tags_origin_file (origin, file_id)` roughly doubled per-row
+  // write cost and grew the database by ~14 MiB for the same plans the primary
+  // key already serves. Both are dropped; `idx_file_tags_origin` is the
+  // pre-#193 index, and `idx_file_tags_origin_file` is an unreleased draft of
+  // this migration that a development database may still carry.
+  const hadOriginIndex = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('idx_file_tags_origin', 'idx_file_tags_origin_file')",
+    )
+    .get();
+  sqlite.exec(`DROP INDEX IF EXISTS idx_file_tags_origin_file`);
+  sqlite.exec(`DROP INDEX IF EXISTS idx_file_tags_origin`);
+  // Dropping an index deletes its `sqlite_stat1` row, so a database whose
+  // statistics were written while the origin index existed is left describing
+  // a different row count. With a stale count the coverage member queries
+  // stop driving from `files` and scan `file_tags` instead (~100 ms instead of
+  // ~40 ms). Refresh this one table once, only when the index set changed.
+  if (hadOriginIndex) sqlite.exec(`ANALYZE file_tags`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tag_aliases_tag_id ON tag_aliases(tag_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_id ON file_collections(collection_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_file_id ON file_collections(file_id)`);

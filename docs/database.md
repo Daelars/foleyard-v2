@@ -11,7 +11,7 @@ A single SQLite file (better-sqlite3 + Drizzle) stores the library index,
 organization data, and settings. Schema is created and evolved by hand-rolled
 SQL in `src/lib/database/migrations.ts`; there is no drizzle-kit workflow
 (the config would point at a nonexistent `./foleyard.db`, so it stays
-unwired by design). `CURRENT_SCHEMA_VERSION = 4` with a `schema_migrations`
+unwired by design). `CURRENT_SCHEMA_VERSION = 5` with a `schema_migrations`
 ledger records what was applied.
 
 Two release guards run before any migration statement: a file-backed
@@ -67,16 +67,28 @@ plus `ensureColumn` backfills (`mtime_ms`, `metadata_outcome_size`,
 roots, then records `CURRENT_SCHEMA_VERSION` in `schema_migrations`. Version 3
 adds `file_analysis` and `file_regions`; version 4 adds the metadata outcome
 columns, drops the now-unused `idx_files_last_scanned_at`, and recreates
-`files_fts_au` with a filename-change guard. All statements are additive or
-idempotent and safe to re-run.
+`files_fts_au` with a filename-change guard. Version 5 drops the `file_tags`
+origin indexes: the list origin filter is an `EXISTS` probe that reaches one
+file's attachments through the primary key `(file_id, tag_id)`, and the
+origin aggregates group over the whole attachment table, so no origin index
+reached any of those plans. The composite
+`idx_file_tags_origin_file (origin, file_id)` tried in an unreleased draft of
+this migration is dropped as well, so a development database converges on the
+same shape. `file_tags` keeps the primary key and `idx_file_tags_tag_id`;
+dropping the origin index removes work from every attachment write rather
+than adding it. The upgrade refreshes `file_tags` statistics once when it
+drops an origin index: the dropped index takes its `sqlite_stat1` row with
+it, and a stale row count makes the coverage member queries scan `file_tags`
+instead of driving from `files`.
 
 Scan write policy: a new or changed file is written once, after extraction,
 so a row never exists with blanked metadata; unchanged rows are not rewritten
 at all. After a scan, `ANALYZE` runs only for a first scan or when more than
 10% of the index changed, a smaller change set uses `PRAGMA optimize`, and a
 scan that wrote nothing refreshes no statistics. Browse queries keep the plans
-`docs/database.md` indexes were built for (filename and duration order,
-library-root/directory lookups, FTS filename search).
+the indexes above were built for (filename and duration order,
+library-root/directory lookups, FTS filename search, and the tag-origin
+`EXISTS` probe on the `file_tags` primary key).
 
 Baseline behavior: pre-ledger databases are upgraded in place and baselined
 to `CURRENT_SCHEMA_VERSION` without data loss; version recording is wrapped
@@ -120,7 +132,7 @@ Database paths (`src/lib/database-path.ts`):
 
 ## Contracts
 
-- Internal: `CURRENT_SCHEMA_VERSION = 4`; `schema_migrations(version,
+- Internal: `CURRENT_SCHEMA_VERSION = 5`; `schema_migrations(version,
   applied_at)` ledger; `DatabaseVersionInfo { state, migration,
   appliedVersion? }`.
 - `getDatabaseVersionInfo(sqlite?)` is a read-only probe: with no handle it

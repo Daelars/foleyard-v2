@@ -85,7 +85,6 @@ import { useLibraryView } from "../library/use-library-view";
 import { useSelection } from "../library/use-selection";
 import { useBulkActions } from "../library/use-bulk-actions";
 import { useSettingsScan } from "../library/use-settings-scan";
-import { useTypeface } from "../library/use-typeface";
 import { useExtensionUi } from "../library/use-extension-ui";
 import { useTransport } from "../library/use-transport";
 import { usePalette } from "../library/use-palette";
@@ -188,9 +187,6 @@ function AppV3Content() {
   // The V8 library header's 44/60 row-density switch; comfortable is the
   // prototype's default and the app's previous row height.
   const [density, setDensity] = useState<LibraryDensity>("comfortable");
-
-  // UI typeface, swapped from Settings -> Appearance and persisted per device.
-  const { typeface, setTypeface } = useTypeface();
 
   const org = useLibraryOrganization({
     isCollectionSelected: (id) => selectedCollectionMirrorRef.current === id,
@@ -1378,8 +1374,6 @@ function AppV3Content() {
         }
         zoom={settingsScan.zoom}
         onUpdateZoom={settingsScan.handleUpdateZoom}
-        typeface={typeface}
-        onTypefaceChange={setTypeface}
         shortcutBindings={shortcutBindings}
         onRebindShortcut={handleRebindShortcut}
         onResetShortcuts={handleResetShortcuts}

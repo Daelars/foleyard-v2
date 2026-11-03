@@ -22,20 +22,6 @@ export default function RootLayout({
       <head>
         <link
           rel="preload"
-          href="/fonts/tessera.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          href="/fonts/halden.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
           href="/fonts/beacon.woff2"
           as="font"
           type="font/woff2"

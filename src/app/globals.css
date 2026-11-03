@@ -5,22 +5,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The three UI typefaces. One variable file each, 100-900. The active one is
-   swapped by `--font-ui` from Settings -> Appearance. */
-@font-face {
-  font-family: "Tessera";
-  src: url("/fonts/tessera.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Halden";
-  src: url("/fonts/halden.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-
+/* The UI typeface. One variable file, 100-900. */
 @font-face {
   font-family: "Beacon";
   src: url("/fonts/beacon.woff2") format("woff2");
@@ -29,7 +14,7 @@
 }
 
 :root {
-  --font-ui: "Tessera", system-ui, sans-serif;
+  --font-ui: "Beacon", system-ui, sans-serif;
   --sidebar: oklch(0.96 0.0025 228.78);
   --border: oklch(0.9113 0.0052 247.8814);
   --accent: oklch(0.9599 0.0025 228.7845);

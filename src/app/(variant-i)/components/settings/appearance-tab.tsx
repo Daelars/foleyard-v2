@@ -1,18 +1,12 @@
 "use client";
 
-import { Monitor, Type } from "lucide-react";
+import { Monitor } from "lucide-react";
 
 import type { AppearanceTabProps } from "@/components/settings/types";
-import { TYPEFACES } from "@/components/settings/typefaces";
 
 import { Block, Chip, SettingsButton, TabHead } from "./parts";
 
-export function V3SettingsAppearanceTab({
-  zoom = 100,
-  onUpdateZoom,
-  typeface = "tessera",
-  onTypefaceChange,
-}: AppearanceTabProps) {
+export function V3SettingsAppearanceTab({ zoom = 100, onUpdateZoom }: AppearanceTabProps) {
   const handleSliderChange = (value: number) => {
     onUpdateZoom?.(value);
   };
@@ -21,37 +15,9 @@ export function V3SettingsAppearanceTab({
     onUpdateZoom?.(100);
   };
 
-  const typefaceIndex = Math.max(
-    0,
-    TYPEFACES.findIndex((face) => face.id === typeface),
-  );
-  const typefaceLabel = TYPEFACES[typefaceIndex]?.label ?? "Tessera";
-
   return (
     <div className="v8s-tab">
       <TabHead title="Appearance">Customize how Foleyard looks on your display.</TabHead>
-
-      <Block icon={Type} title="Typeface" meta={<Chip>{typefaceLabel}</Chip>}>
-        <p className="v8s-note">The face for the whole interface.</p>
-        <input
-          type="range"
-          className="v8s-slider"
-          aria-label="Typeface"
-          aria-valuetext={typefaceLabel}
-          min={0}
-          max={TYPEFACES.length - 1}
-          step={1}
-          value={typefaceIndex}
-          onChange={(event) =>
-            onTypefaceChange?.(TYPEFACES[Number(event.target.value)].id)
-          }
-        />
-        <div aria-hidden className="v8s-marks mono">
-          {TYPEFACES.map((face) => (
-            <span key={face.id}>{face.label}</span>
-          ))}
-        </div>
-      </Block>
 
       <Block icon={Monitor} title="Interface zoom" meta={<Chip>{zoom}%</Chip>}>
         <p className="v8s-note">Scale the entire UI. Useful for high-DPI screens.</p>

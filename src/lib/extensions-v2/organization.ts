@@ -14,6 +14,7 @@ import {
   getAllTags,
   getCollectionById,
   getSmartCollectionCount,
+  getSmartCollectionCounts,
   getAttachmentsWithTagsForFiles,
   getTagsForFile,
   mergeTags,
@@ -82,6 +83,10 @@ export function createV2CollectionPorts(deps: V2OrganizationDeps = {}): V2Collec
     // ones it renders and the repository resolves the real filename match.
     countSmart: (id) =>
       ports?.countSmart ? ports.countSmart(id) : getSmartCollectionCount(id),
+    // One criteria read plus one count per distinct saved query for the
+    // whole shelf page, instead of two statements per Collection.
+    countSmartMany: (ids) =>
+      ports?.countSmartMany ? ports.countSmartMany(ids) : getSmartCollectionCounts(ids),
     createSmart: (name, filter) => {
       checkedSmartQuery(filter, validate);
       const id = ports ? ports.createSmart(name, filter) : createSmartCollection(name, filter);

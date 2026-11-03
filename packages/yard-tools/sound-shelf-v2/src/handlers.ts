@@ -164,8 +164,14 @@ export function runListShelf(ctx: V2HandlerContext) {
   );
   const { shelf } = extendedOperationsOf(ctx);
   const { ids } = shelf.list();
-  const items = ids.slice(0, limit).flatMap((fileId) => {
-    const file = ctx.operations.library.getFile(fileId);
+  // Only the visible page needs rows: resolve them in one batched read
+  // after the slice, never one point lookup per stored id.
+  const page = ids.slice(0, limit);
+  const byId = new Map(
+    ctx.operations.library.getFiles(page).map((file) => [file.id, file]),
+  );
+  const items = page.flatMap((fileId) => {
+    const file = byId.get(fileId);
     if (!file) return [];
     return [
       {

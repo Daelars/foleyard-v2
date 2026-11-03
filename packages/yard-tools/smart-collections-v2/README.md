@@ -24,10 +24,11 @@ appear automatically.
   into the v1 filter shape (`{"q": query}`) and creates the Collection
   through the v2 collections op (E1 #176). The shelf handler lists
   saved smart Collections with their real matching-file counts
-  (`collections.countSmart`, resolved by the app filter service) and
-  the stored criteria; Delete deletes only smart Collections. No v1
-  imports, no repository access, and no filter evaluation — query
-  validity and matching stay with the app filter service.
+  (`collections.countSmartMany`, one batched read resolved by the app
+  filter service) and the stored criteria; Delete deletes only smart
+  Collections. No v1 imports, no repository access, and no filter
+  evaluation — query validity and matching stay with the app filter
+  service.
 
 ## Run-mode contract
 
@@ -60,9 +61,10 @@ a Collection removes only the saved search, never sounds.
   required; an unauthorized handler stays confined. The shelf list only
   needs `collections:read`.
 - **Real counts, no fake state.** Shelf counts come from the app
-  repository through `collections.countSmart` (the same filename-match
-  count the Collections surface uses). The handler never evaluates the
-  filter itself.
+  repository through `collections.countSmartMany`: one criteria read for
+  the rendered page and one filename count per distinct saved query, so
+  duplicated criteria share a count and every real match is counted once.
+  The handler never evaluates the filter itself.
 - **Only saved searches.** `delete-collection` refuses a regular
   Collection and refuses a missing `confirm`; the shelf only lists rows
   with `isSmart`.

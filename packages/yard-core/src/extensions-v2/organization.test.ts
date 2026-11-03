@@ -107,6 +107,7 @@ describe("v2 organization permission confinement", () => {
     const { collections, tags } = setup({ effectivePermissions: [] });
     expect(() => collections.list()).toThrowError(/"collections:read"/);
     expect(() => collections.countSmart("c1")).toThrowError(/"collections:read"/);
+    expect(() => collections.countSmartMany(["c1"])).toThrowError(/"collections:read"/);
     expect(() => collections.createSmart("Night", "night")).toThrowError(/"collections:write"/);
     expect(() => tags.list()).toThrowError(/"tags:read"/);
     expect(() => tags.create("night")).toThrowError(/"tags:write"/);
@@ -168,6 +169,50 @@ describe("v2 collections", () => {
     const created = collections.createSmart("Night", "night");
     expect(collections.countSmart(created.id)).toBe(2);
     expect(collections.countSmart("missing")).toBeNull();
+  });
+
+  it("counts a whole id set in one batch and keeps nulls for unmeasurable ids", () => {
+    const { collections } = setup();
+    const created = collections.createSmart("Night", "night");
+    const counts = collections.countSmartMany([created.id, "c1", "missing"]);
+    expect(counts.get(created.id)).toBe(2);
+    expect(counts.get("c1")).toBeNull();
+    expect(counts.get("missing")).toBeNull();
+    expect(collections.countSmartMany([]).size).toBe(0);
+  });
+
+  it("uses a host batch count port once instead of per-id counts", () => {
+    const calls = { countSmart: 0, countSmartMany: 0 };
+    const ports: V2CollectionPorts = {
+      list: () => [],
+      get: (id) => ({ id, name: id, isSmart: true, filter: '{"q":"x"}', fileCount: 0 }),
+      countSmart: () => {
+        calls.countSmart += 1;
+        return 3;
+      },
+      countSmartMany: (ids) => {
+        calls.countSmartMany += 1;
+        return new Map(ids.map((id) => [id, id === "empty" ? null : 3]));
+      },
+      createSmart: () => "c",
+      updateSmartFilter: () => {},
+      attachFile: () => {},
+      detachFile: () => {},
+      deleteCollection: () => {},
+    };
+    const operations = createV2CollectionOperations({
+      extensionId: "smart-collections-v2",
+      effectivePermissions: ["collections:read"],
+      collections: ports,
+    });
+    const counts = operations.countSmartMany(["a", "b", "empty"]);
+    expect(calls.countSmartMany).toBe(1);
+    expect(calls.countSmart).toBe(0);
+    expect([...counts.entries()]).toEqual([
+      ["a", 3],
+      ["b", 3],
+      ["empty", null],
+    ]);
   });
 
   it("detaches and deletes with notification after persist", () => {

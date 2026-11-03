@@ -45,6 +45,12 @@ export type V2ShelfFactoryArgs = {
   shelf?: V2ShelfPorts;
   /** Live index lookup used for repair and add validation. */
   isLiveFile?(fileId: string): boolean;
+  /**
+   * Batched live index lookup: one query for the whole shelf instead of a
+   * point lookup per stored id. Hosts that omit it keep the scalar
+   * `isLiveFile` fallback (fixture hosts), so behavior is unchanged.
+   */
+  liveFileIds?(fileIds: string[]): Set<string>;
   /** Called after each persisted change, never before. */
   notify?: (scope: "shelf") => void;
 };
@@ -99,14 +105,31 @@ export function createV2ShelfOperations(args: V2ShelfFactoryArgs): V2ShelfOperat
 
   const live = (fileId: string): boolean => (args.isLiveFile ? args.isLiveFile(fileId) : true);
 
+  /**
+   * Liveness for many ids: one batched lookup when the host supplies the
+   * port, otherwise the scalar fallback. Repair and add validation both
+   * read this one result, so a 2,000-id shelf costs one query, not 2,000.
+   */
+  const liveIds = (ids: readonly string[]): Set<string> => {
+    if (ids.length === 0) return new Set();
+    if (args.liveFileIds) return args.liveFileIds([...ids]);
+    const out = new Set<string>();
+    for (const id of ids) {
+      if (live(id)) out.add(id);
+    }
+    return out;
+  };
+
   return {
     list(): { ids: string[]; repaired: string[] } {
       require("library:read");
       const stored = ports().readIds(args.extensionId);
       const ids = stored.filter((id) => typeof id === "string" && id.length > 0);
-      const repaired = ids.filter((id) => !live(id));
+      if (ids.length === 0) return { ids, repaired: [] };
+      const liveSet = liveIds(ids);
+      const repaired = ids.filter((id) => !liveSet.has(id));
       if (repaired.length > 0) {
-        const kept = ids.filter((id) => live(id));
+        const kept = ids.filter((id) => liveSet.has(id));
         // Persist the repaired list first; only notify after it lands.
         ports().writeIds(args.extensionId, kept);
         args.notify?.("shelf");
@@ -120,7 +143,8 @@ export function createV2ShelfOperations(args: V2ShelfFactoryArgs): V2ShelfOperat
       if (requested.length === 0) {
         throw new V2OperationError("input-invalid", "Add at least one sound to the shelf.");
       }
-      const outside = requested.filter((id) => !live(id));
+      const liveSet = liveIds(requested);
+      const outside = requested.filter((id) => !liveSet.has(id));
       if (outside.length > 0) {
         throw new V2OperationError(
           "input-invalid",

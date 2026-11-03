@@ -60,7 +60,9 @@ invocation; `clear`/`list`/`list-shelf`/`play`/`unshelve` are global.
 - **Self-repair on read.** `list` prunes IDs that left the Library
   index (removed or unknown) and writes the repaired list back, so the
   scratchpad never accumulates dead entries. The pruned IDs are
-  reported as `repaired`.
+  reported as `repaired`. Repair is one batched liveness read for the
+  whole shelf, not a lookup per stored id, and `list-shelf` resolves
+  rows only for the visible page.
 - **Persist before notify.** The op commits the row first and emits
   `state-changed` afterwards, so a subscriber that re-reads on receipt
   always observes the triggering change.

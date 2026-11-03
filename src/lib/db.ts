@@ -16,6 +16,7 @@ export {
   getCollectionById,
   getCollectionsForFiles,
   getSmartCollectionCount,
+  getSmartCollectionCounts,
   renameCollection,
   updateCollectionColor,
   updateCollectionFilter,

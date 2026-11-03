@@ -317,7 +317,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_is_favorite ON files(is_favorite)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_directory ON files(directory)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_library_root ON files(library_root)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_last_scanned_at ON files(last_scanned_at)`);
+  // The scan no longer rewrites last_scanned_at for unchanged rows, so nothing
+  // reads the column in a range scan. Drop the index the touch used to need.
+  sqlite.exec(`DROP INDEX IF EXISTS idx_files_last_scanned_at`);
   // Collection names are unique at the storage layer so create/rename
   // checks cannot race (#252).
   sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name ON collections(name)`);

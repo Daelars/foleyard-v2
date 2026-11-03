@@ -29,7 +29,6 @@ getFileByPath(filePath: string): IndexedAudioFile | null { return reads.getFileB
 getFilesByPaths(paths: string[]): IndexedAudioFile[] { return reads.getFilesByPaths({ sqlite: this.sqlite, db: this.db }, paths); }
 getScanExistingRows(paths: string[]) { return reads.getScanExistingRows({ sqlite: this.sqlite, db: this.db }, paths); }
 getFilesByIds(ids: string[]): IndexedAudioFile[] { return reads.getFilesByIds({ sqlite: this.sqlite, db: this.db }, ids); }
-getFileIdsScannedSince(sinceIso: string): string[] { return reads.getFileIdsScannedSince({ sqlite: this.sqlite, db: this.db }, sinceIso); }
 upsertFile(record: ScanFileRecord): void { return writes.upsertFile({ sqlite: this.sqlite, db: this.db }, record); }
 touchFileAsSeen(pathValue: string, lastScannedAt: string) { return writes.touchFileAsSeen({ sqlite: this.sqlite, db: this.db }, pathValue, lastScannedAt); }
 batchTouchFiles(entries: AudioFileTouchEntry[], now: string): void { return batch.batchTouchFiles({ sqlite: this.sqlite, db: this.db }, entries, now); }
@@ -39,7 +38,7 @@ batchUpdateFileMetadata(
     records: Array<
       Pick<
         ScanFileRecord,
-        "path" | "codec" | "duration" | "sampleRate" | "bitDepth" | "channels" | "fileSize"
+        "path" | "codec" | "duration" | "sampleRate" | "bitDepth" | "channels" | "fileSize" | "metadataOutcome"
       >
     >,
     now: string,
@@ -72,7 +71,6 @@ export const getFilesByPaths = (paths: string[]) => getFileRepo().getFilesByPath
 export const getScanExistingRows = (paths: string[]) => getFileRepo().getScanExistingRows(paths);
 export const getFilesByIds = (ids: string[]) => getFileRepo().getFilesByIds(ids);
 export { getFilesByIdsRaw } from "./files/by-ids";
-export const getFileIdsScannedSince = (sinceIso: string) => getFileRepo().getFileIdsScannedSince(sinceIso);
 export const upsertFile = (record: ScanFileRecord) => getFileRepo().upsertFile(record);
 export const touchFileAsSeen = (path: string, scanned: string) => getFileRepo().touchFileAsSeen(path, scanned);
 export const batchTouchFiles = (entries: AudioFileTouchEntry[], now: string) => getFileRepo().batchTouchFiles(entries, now);

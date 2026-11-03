@@ -173,6 +173,41 @@ describe("scan write path", () => {
     }
   });
 
+  it("leaves an unchanged rescan entirely write-free", async () => {
+    const filePath = path.join(ROOT, "hit.wav");
+    const files = new Map([[filePath, { size: 4096, mtimeMs: 1_700_000_000_000 }]]);
+    const { sqlite, fileRepo, runner } = createRunner(files, async (p) => metadataResult(p));
+
+    try {
+      await runToIdle(runner);
+      const before = sqlite
+        .prepare(
+          "SELECT last_scanned_at AS lastScannedAt, updated_at AS updatedAt FROM files WHERE path = ?",
+        )
+        .get(filePath) as { lastScannedAt: string; updatedAt: string };
+
+      const touches = vi.spyOn(fileRepo, "batchTouchActiveFiles");
+      const upserts = vi.spyOn(fileRepo, "batchUpsertFiles");
+      const updates = vi.spyOn(fileRepo, "batchUpdateFileMetadata");
+      const status = await runToIdle(runner);
+
+      expect(status.skippedUnchanged).toBe(1);
+      expect(status.updated).toBe(0);
+      expect(touches).toHaveBeenCalledTimes(0);
+      expect(upserts).toHaveBeenCalledTimes(0);
+      expect(updates).toHaveBeenCalledTimes(0);
+
+      const after = sqlite
+        .prepare(
+          "SELECT last_scanned_at AS lastScannedAt, updated_at AS updatedAt FROM files WHERE path = ?",
+        )
+        .get(filePath);
+      expect(after).toEqual(before);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("settles a file that yields no duration and retries only when its identity or the extractor changes", async () => {
     const filePath = path.join(ROOT, "odd.mp3");
     const files = new Map([[filePath, { size: 1_024, mtimeMs: 1_700_000_000_000 }]]);

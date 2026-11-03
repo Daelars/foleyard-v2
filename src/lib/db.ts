@@ -31,7 +31,6 @@ export {
   getScanCleanupRows,
   getFileById,
   getFileByPath,
-  getFileIdsScannedSince,
   getFilesByIds,
   getFilesByIdsRaw,
   getFilesByPaths,

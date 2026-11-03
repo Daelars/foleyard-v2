@@ -120,6 +120,22 @@ describe("dossier schema migration", () => {
     ).toBeTruthy();
   });
 
+  it("drops the index the unchanged-row touch used to need", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    sqlite.exec(`CREATE INDEX idx_files_last_scanned_at ON files(last_scanned_at)`);
+
+    initializeDatabaseSchema(sqlite);
+
+    expect(
+      sqlite
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_files_last_scanned_at'",
+        )
+        .get(),
+    ).toBeUndefined();
+  });
+
   it("copies a file database before a pending migration runs", () => {
     const { dir, sqlite } = openFileDatabase();
     // A database as an older build left it: current tables, ledger at 2.

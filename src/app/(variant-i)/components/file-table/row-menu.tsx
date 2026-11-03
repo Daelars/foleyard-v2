@@ -33,6 +33,7 @@ import {
 export function V3RowMenuItems({
   file,
   handleCopyPath,
+  handleCopyName,
   onToggleFavorite,
   makePackEnabled,
   onMakePackFile,
@@ -49,6 +50,8 @@ export function V3RowMenuItems({
 }: {
   file: FileTableFileRecord;
   handleCopyPath: (file: FileTableFileRecord) => Promise<void>;
+  /** Copies the stored filename verbatim; omitted surfaces hide the item. */
+  handleCopyName?: (file: FileTableFileRecord) => Promise<void>;
   onToggleFavorite: (id: string) => Promise<void>;
   makePackEnabled: boolean;
   onMakePackFile?: (file: FileTableFileRecord) => Promise<void>;
@@ -77,6 +80,17 @@ export function V3RowMenuItems({
       >
         Copy path
       </V8MenuItem>
+      {handleCopyName ? (
+        <V8MenuItem
+          icon={<Copy />}
+          onClick={() => {
+            void handleCopyName(file);
+            onClose?.();
+          }}
+        >
+          Copy name
+        </V8MenuItem>
+      ) : null}
       <V8MenuItem
         icon={<Star />}
         onClick={() => {

@@ -2,11 +2,17 @@
 
 // app-v3 adapter for FileTableFileRow: same selection/drag/toggle contract,
 // V8 row treatment (58x42 deterministic artwork tile carrying the real
-// waveform in the tile's ink, 15px title over a dim mono provenance line, a
-// TAGS column of up to two chips that folds away while a file is open, a
-// FORMAT pill, right-aligned mono length, the prototype's red favourite star
-// and the desktop drag handle). A picked row carries an accent edge; a file
+// waveform in the tile's ink, 15px cleaned title over a dim folder line, a
+// TAGS column of up to two chips that folds away while a file is open, the
+// length stacked over its extension, the prototype's red favourite star and
+// the desktop drag handle). A picked row carries an accent edge; a file
 // removed at the last scan reads dim and marked.
+//
+// The title is a display label, not the stored name: extension, library
+// marker and a leading track index are lifted out of the ellipsizing text and
+// the final digit-bearing token (`bpm-01`) is pinned so truncation never hides
+// it. The raw filename stays on the row title, in the dossier, on Copy name
+// and in the drag payload.
 import { memo, type CSSProperties } from "react";
 import { GripVertical } from "lucide-react";
 
@@ -19,6 +25,12 @@ import type {
   SelectModifiers,
 } from "@/components/FileTable/types";
 
+import {
+  cleanFileLabel,
+  folderSegments,
+  formatLength,
+  rowTagPreview,
+} from "./label";
 import { tableGridClass } from "./table-grid";
 
 /**
@@ -53,42 +65,6 @@ function rowTone(file: FileTableFileRecord): { style: ToneStyle; ink: string } {
   return { style: { "--v8t-tone": bg, "--v8t-tone-ink": ink }, ink };
 }
 
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const WEEK = 7 * DAY;
-const MONTH = 30 * DAY;
-const YEAR = 365 * DAY;
-
-/**
- * Compact age from a file's mtime, e.g. "28m ago", "yesterday", "1mo ago".
- * Returns null when the record carries no mtime, so a line never invents one.
- */
-export function relativeAge(
-  mtimeMs: number | null | undefined,
-  now = Date.now(),
-): string | null {
-  if (typeof mtimeMs !== "number" || !Number.isFinite(mtimeMs)) return null;
-  const seconds = Math.max(0, (now - mtimeMs) / 1000);
-  if (seconds < 45) return "just now";
-  if (seconds < HOUR) return `${Math.max(1, Math.round(seconds / MINUTE))}m ago`;
-  if (seconds < DAY) return `${Math.round(seconds / HOUR)}h ago`;
-  if (seconds < 2 * DAY) return "yesterday";
-  if (seconds < WEEK) return `${Math.round(seconds / DAY)}d ago`;
-  if (seconds < MONTH) return `${Math.round(seconds / WEEK)}w ago`;
-  if (seconds < YEAR) return `${Math.round(seconds / MONTH)}mo ago`;
-  return `${Math.round(seconds / YEAR)}y ago`;
-}
-
-/** Zero-padded mm:ss, the prototype's LENGTH column. */
-export function formatLength(seconds: number | null): string {
-  if (!seconds) return "-";
-  const total = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(total / MINUTE)).padStart(2, "0")}:${String(
-    total % MINUTE,
-  ).padStart(2, "0")}`;
-}
-
 function tagTitle(tag: FileTableFileRecord["tags"][number]): string {
   if (tag.origin === "manual") return "Added by hand";
   if (tag.origin === "deterministic") return "Fired by a filename rule";
@@ -119,6 +95,8 @@ export const V3FileRow = memo(function V3FileRow({
   isActive,
   onRowFocus,
   ariaRowIndex,
+  duplicateLabel = false,
+  browsingFolder = false,
 }: {
   desktop: boolean;
   file: FileTableFileRecord;
@@ -148,18 +126,23 @@ export const V3FileRow = memo(function V3FileRow({
   isActive: boolean;
   onRowFocus: (index: number) => void;
   ariaRowIndex: number;
+  /** Another visible row shows the same cleaned name: add one folder level. */
+  duplicateLabel?: boolean;
+  /** The row is already inside the folder being browsed: the folder line is noise. */
+  browsingFolder?: boolean;
 }) {
   const missing = Boolean(file.removedAt);
   const playing = isSelected && isSelectedFilePlaying;
   const tone = rowTone(file);
-  const metaParts: React.ReactNode[] = [];
-  if (file.directory) {
-    metaParts.push(<span key="directory">{file.directory}</span>);
-  }
-  const age = relativeAge(file.mtimeMs);
-  if (age) {
-    metaParts.push(<span key="age">{age}</span>);
-  }
+  const label = cleanFileLabel(file.filename, file.directory);
+  const folders = folderSegments(file.directory);
+  const parent = folders.length > 0 ? folders[folders.length - 1] : null;
+  const grandparent =
+    duplicateLabel && folders.length > 2 ? folders[folders.length - 2] : null;
+  const showFolder = Boolean(parent) && !browsingFolder;
+  const extension =
+    label.extension || (file.format ?? "").replace(/^\./, "").toLowerCase();
+  const tags = rowTagPreview(file.tags);
 
   return (
     <div
@@ -174,6 +157,7 @@ export const V3FileRow = memo(function V3FileRow({
       data-picked={isMultiSelected && !isSelected ? "true" : undefined}
       data-playing={playing ? "true" : undefined}
       data-missing={missing ? "true" : undefined}
+      title={file.filename}
       onClick={(event) =>
         onSelect(file, virtualIndex, {
           shiftKey: event.shiftKey,
@@ -192,7 +176,7 @@ export const V3FileRow = memo(function V3FileRow({
           data-row-target="play"
           onFocus={() => onRowFocus(virtualIndex)}
           disabled={missing}
-          aria-label={playing ? `Pause ${file.filename}` : `Play ${file.filename}`}
+          aria-label={playing ? `Pause ${label.name}` : `Play ${label.name}`}
           onClick={(event) => {
             event.stopPropagation();
             onSelect(file, virtualIndex);
@@ -216,19 +200,35 @@ export const V3FileRow = memo(function V3FileRow({
         tabIndex={isActive ? 0 : -1}
         data-row-target="select"
         onFocus={() => onRowFocus(virtualIndex)}
+        aria-label={label.name}
       >
-        <span className="v8t-title" title={file.filename}>
-          {highlightMatch(file.filename, searchQuery)}
+        <span className="v8t-title">
+          {label.index ? <span className="v8t-index">{label.index}</span> : null}
+          <span className="v8t-title-head">
+            {highlightMatch(label.head, searchQuery)}
+          </span>
+          {label.tail ? (
+            <span className="v8t-title-tail">
+              {highlightMatch(label.tail, searchQuery)}
+            </span>
+          ) : null}
         </span>
-        {missing || metaParts.length > 0 ? (
+        {missing || showFolder ? (
           <span className="v8t-meta">
             {missing ? <span className="v8t-missing">Missing</span> : null}
-            {metaParts.map((part, index) => (
-              <span key={index}>
-                {index > 0 || missing ? <span className="v8t-dot">·</span> : null}
-                {part}
+            {showFolder ? (
+              <span className="v8t-where" title={file.directory ?? undefined}>
+                {grandparent ? (
+                  <>
+                    <span className="v8t-where-up">{grandparent}</span>
+                    <span className="v8t-where-sep" aria-hidden>
+                      /
+                    </span>
+                  </>
+                ) : null}
+                <span className="v8t-where-parent">{parent}</span>
               </span>
-            ))}
+            ) : null}
           </span>
         ) : null}
         {file.isFavorite ? (
@@ -241,11 +241,11 @@ export const V3FileRow = memo(function V3FileRow({
       </div>
       {compact ? null : (
         <div role="gridcell" className="v8t-tags hidden md:flex">
-          {file.tags.length === 0 ? (
+          {tags.shown.length === 0 ? (
             <span className="v8t-untagged">untagged</span>
           ) : (
             <>
-              {file.tags.slice(0, 2).map((tag) => (
+              {tags.shown.map((tag) => (
                 <span
                   key={tag.id}
                   className="v8t-tag"
@@ -258,18 +258,16 @@ export const V3FileRow = memo(function V3FileRow({
                   {tag.name}
                 </span>
               ))}
-              {file.tags.length > 2 ? (
-                <span className="v8t-tag-more">+{file.tags.length - 2}</span>
+              {tags.hidden > 0 ? (
+                <span className="v8t-tag-more">+{tags.hidden}</span>
               ) : null}
             </>
           )}
         </div>
       )}
-      <div role="gridcell" className="v8t-format-cell">
-        {file.format ? <span className="v8t-format">{file.format}</span> : null}
-      </div>
       <div role="gridcell" className="v8t-duration">
-        {formatLength(file.duration)}
+        <span className="v8t-duration-value">{formatLength(file.duration)}</span>
+        {extension ? <span className="v8t-format">{extension}</span> : null}
       </div>
       {desktop ? (
         <div role="gridcell" className="v8t-grip-cell">
@@ -288,7 +286,7 @@ export const V3FileRow = memo(function V3FileRow({
             }}
             onDragStart={(event) => handleNativeDragStart(event, file, virtualIndex)}
             onDragEnd={handleDragEnd}
-            aria-label={`Drag ${file.filename} into another app`}
+            aria-label={`Drag ${label.name} into another app`}
             title="Drag into another app"
             style={showDesktopActions || isDragging ? { opacity: 1 } : undefined}
           >

@@ -391,24 +391,75 @@ button.v8t-art:hover:not(:disabled) {
 }
 
 .v8t-title {
-  display: block;
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
   overflow: hidden;
   color: var(--fy-text-1);
   font-size: 15px;
   font-weight: 500;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* The leading track number is metadata, not part of the name's measure. */
+.v8t-index {
+  flex: none;
+  margin-right: 8px;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Only this span ellipsizes; the digit-bearing token stays whole. */
+.v8t-title-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v8t-title-tail {
+  flex: none;
+  padding-left: 0.3em;
+}
+
 .v8t-meta {
-  display: block;
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
   overflow: hidden;
   margin-top: 2px;
   color: var(--v8t-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12.5px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The cleaned folder line: one parent, or one more level when two rows share
+   a name. Slashes, not the stored backslashes. */
+.v8t-where {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  overflow: hidden;
+}
+
+.v8t-where-up {
+  flex: none;
+  color: var(--fy-text-4);
+}
+
+.v8t-where-sep {
+  flex: none;
+  margin: 0 5px;
+  color: var(--fy-text-4);
+}
+
+.v8t-where-parent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The prototype's `.fy-row-flags`: the saved marker sits at the name cell's
@@ -426,13 +477,7 @@ button.v8t-art:hover:not(:disabled) {
 }
 
 .v8t-missing {
-  margin-right: 6px;
   color: var(--fy-danger);
-}
-
-.v8t-dot {
-  margin: 0 6px;
-  color: var(--fy-text-4);
 }
 
 .v8t-grip {
@@ -521,24 +566,28 @@ button.v8t-art:hover:not(:disabled) {
 }
 
 .v8t-format {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.05);
   color: var(--fy-text-3);
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 18px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  line-height: 14px;
+  text-transform: lowercase;
 }
 
 .v8t-duration {
-  color: var(--fy-text-2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  color: var(--fy-text-1);
+  text-align: right;
+}
+
+.v8t-duration-value {
   font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  line-height: 16px;
 }
 
 /* --- Folder rows ---------------------------------------------------------- */

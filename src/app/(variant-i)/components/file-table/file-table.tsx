@@ -37,6 +37,7 @@ import { V3EmptyState } from "./empty-state";
 import { V3LoadError } from "./error-state";
 import { V3FileRow } from "./file-row";
 import { V3LibraryHeader, type LibraryDensity } from "./library-header";
+import { cleanFileLabel, labelKey, sameDirectory } from "./label";
 import { V3RowMenuItems } from "./row-menu";
 import { tableGridClass } from "./table-grid";
 import { RowContextMenu, useRowContextMenu } from "../context-menu";
@@ -121,6 +122,21 @@ export const V3FileTable = memo(function V3FileTable({
   const shelfFileIdSet = useMemo(() => new Set(shelfFileIds), [shelfFileIds]);
   // Set membership keeps per-row checks O(1) on large selections (#259).
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  // Two rows with the same cleaned name are ambiguous at a glance: those rows
+  // borrow one more folder level in their location line.
+  const duplicateLabels = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const file of files) {
+      const key = labelKey(cleanFileLabel(file.filename, file.directory));
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const duplicates = new Set<string>();
+    for (const [key, count] of counts) {
+      if (count > 1) duplicates.add(key);
+    }
+    return duplicates;
+  }, [files]);
+  const browsingDirectory = currentDirectory?.directory ?? null;
   const rowMenu = useRowContextMenu<MenuTarget>();
 
   // Stable handlers so the memo'd row components keep their memo (an
@@ -312,17 +328,8 @@ export const V3FileTable = memo(function V3FileTable({
     }
   }, [directories.length, selectedFileId, virtualizer]);
 
-  const menuFilename = (file: FileTableProps["files"][number]) => {
-    const extensionIndex = file.filename.lastIndexOf(".");
-    const filenameWithoutExtension =
-      extensionIndex > 0 && extensionIndex < file.filename.length - 1
-        ? file.filename.slice(0, extensionIndex)
-        : file.filename;
-    return filenameWithoutExtension
-      .replaceAll("_", " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  };
+  const menuFilename = (file: FileTableProps["files"][number]) =>
+    cleanFileLabel(file.filename, file.directory).name;
 
   const menuLabel =
     rowMenu.menu?.item.kind === "file"
@@ -353,7 +360,7 @@ export const V3FileTable = memo(function V3FileTable({
         aria-multiselectable={isGrid ? true : undefined}
         aria-rowcount={isGrid ? items.length + (showHeader ? 1 : 0) : undefined}
         aria-colcount={
-          isGrid ? (compact ? 4 : 5) + (desktopActions.desktop ? 1 : 0) : undefined
+          isGrid ? (compact ? 3 : 4) + (desktopActions.desktop ? 1 : 0) : undefined
         }
         onKeyDown={handleRowKeyDown}
         onScroll={() => {
@@ -388,9 +395,6 @@ export const V3FileTable = memo(function V3FileTable({
                 Tags
               </span>
             )}
-            <span role={headCellRole} aria-label="Format">
-              Format
-            </span>
             <SortHead
               label="Length"
               active={sortKey === "duration"}
@@ -443,6 +447,7 @@ export const V3FileTable = memo(function V3FileTable({
               const isSelected = selectedFileId === file.id;
               const isDragging = desktopActions.draggingFile === file.id;
               const showDesktopActions = desktopActions.desktop && (isSelected || isDragging);
+              const rowLabel = cleanFileLabel(file.filename, file.directory);
 
               return (
                 <V3FileRow
@@ -450,6 +455,11 @@ export const V3FileTable = memo(function V3FileTable({
                   desktop={desktopActions.desktop}
                   file={file}
                   compact={compact}
+                  duplicateLabel={duplicateLabels.has(labelKey(rowLabel))}
+                  browsingFolder={
+                    Boolean(browsingDirectory) &&
+                    sameDirectory(file.directory, browsingDirectory)
+                  }
                   handleDragEnd={desktopActions.handleDragEnd}
                   handleNativeDragStart={desktopActions.handleNativeDragStart}
                   isDragging={isDragging}
@@ -485,6 +495,7 @@ export const V3FileTable = memo(function V3FileTable({
               <V3FileMenu
                 file={target.file}
                 handleCopyPath={desktopActions.handleCopyPath}
+                handleCopyName={desktopActions.handleCopyName}
                 onToggleFavorite={onToggleFavorite}
                 makePackEnabled={makePackEnabled}
                 onMakePackFile={onMakePackFile}
@@ -572,6 +583,7 @@ function SortHead({
 function V3FileMenu({
   file,
   handleCopyPath,
+  handleCopyName,
   onToggleFavorite,
   makePackEnabled,
   onMakePackFile,
@@ -588,6 +600,7 @@ function V3FileMenu({
 }: {
   file: FileTableProps["files"][number];
   handleCopyPath: (file: FileTableProps["files"][number]) => Promise<void>;
+  handleCopyName: (file: FileTableProps["files"][number]) => Promise<void>;
   onToggleFavorite: (id: string) => Promise<void>;
   makePackEnabled: boolean;
   onMakePackFile?: (file: FileTableProps["files"][number]) => Promise<void>;
@@ -608,6 +621,7 @@ function V3FileMenu({
       <V3RowMenuItems
         file={file}
         handleCopyPath={handleCopyPath}
+        handleCopyName={handleCopyName}
         onToggleFavorite={onToggleFavorite}
         makePackEnabled={makePackEnabled}
         onMakePackFile={onMakePackFile}

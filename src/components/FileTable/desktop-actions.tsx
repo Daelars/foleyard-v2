@@ -55,6 +55,15 @@ export function useFileTableDesktopActions(
     [desktop],
   );
 
+  const handleCopyName = useCallback(async (file: FileTableFileRecord) => {
+    try {
+      await navigator.clipboard.writeText(file.filename);
+      toast.success("File name copied");
+    } catch {
+      toast.error("Failed to copy file name");
+    }
+  }, []);
+
   const handleRevealInExplorer = useCallback(
     async (file: FileTableFileRecord) => {
       const result = await getDesktopBridge()?.revealInExplorer(file.id);
@@ -101,6 +110,7 @@ export function useFileTableDesktopActions(
       desktop,
       draggingFile,
       handleCopyPath,
+      handleCopyName,
       handleDragEnd,
       handleNativeDragStart,
       handleOpenFile,
@@ -110,6 +120,7 @@ export function useFileTableDesktopActions(
       desktop,
       draggingFile,
       handleCopyPath,
+      handleCopyName,
       handleDragEnd,
       handleNativeDragStart,
       handleOpenFile,

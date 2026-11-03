@@ -12,7 +12,11 @@ import https from "node:https";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fileTableGridClass, FILE_TABLE_GRID_DEFAULT } from "@/components/FileTable/layout";
+import {
+  fileTableGridClass,
+  FILE_TABLE_GRID_COMPACT,
+  FILE_TABLE_GRID_DEFAULT,
+} from "@/components/FileTable/layout";
 import {
   getDesktopServerSnapshot,
   getDesktopSnapshot,
@@ -359,6 +363,10 @@ describe("desktop and supply chain", () => {
     expect(getDesktopServerSnapshot()).toBe(false);
     expect(fileTableGridClass(false)).toBe(FILE_TABLE_GRID_DEFAULT);
     expect(fileTableGridClass(true)).not.toBe(FILE_TABLE_GRID_DEFAULT);
+    // The dossier folds the tags column away; the length track stays.
+    expect(fileTableGridClass(false, true)).toBe(FILE_TABLE_GRID_COMPACT);
+    expect(FILE_TABLE_GRID_DEFAULT).toContain("minmax(160px,26%)");
+    expect(FILE_TABLE_GRID_DEFAULT).toContain("76px");
     const withoutBridge = renderToString(createElement(Probe));
     (globalThis as unknown as { window?: unknown }).window = {
       desktopBridge: { isDesktop: true },

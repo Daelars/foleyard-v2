@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { FileTableDirectory, FileTableFileRecord } from "@/components/FileTable/types";
 
-import { formatLength, relativeAge } from "./file-row";
+import { formatLength, relativeAge } from "./label";
 import { V3FileTable } from "./file-table";
 
 // Area: V8 piece 4. The table keeps its virtualized contract; these cover the
@@ -181,12 +181,12 @@ describe("V3FileTable V8 surfaces", () => {
     expect(dir?.children.length).toBe(head?.children.length);
   });
 
-  it("heads the tags, format and length columns", () => {
+  it("heads the tags and length columns but no separate format column", () => {
     const { container } = renderTable({ selectedFileId: null });
     const head = container.querySelector(".v8t-head");
     expect(head?.textContent).toContain("Tags");
-    expect(head?.textContent).toContain("Format");
     expect(head?.textContent).toContain("Length");
+    expect(head?.textContent).not.toContain("Format");
     expect(head?.textContent).not.toContain("Wave");
   });
 
@@ -221,15 +221,95 @@ describe("V3FileTable V8 surfaces", () => {
     expect(screen.getAllByText("untagged")).toHaveLength(2);
   });
 
-  it("shows the format pill and a zero-padded length", () => {
+  it("stacks the extension under a tabular length", () => {
     renderTable({
-      files: [file({ format: "flac", duration: 120 })],
+      files: [file({ filename: "loop.flac", format: "flac", duration: 120 })],
     });
     expect(screen.getByText("flac", { selector: ".v8t-format" })).toBeTruthy();
-    expect(screen.getByText("02:00")).toBeTruthy();
+    expect(screen.getByText("2:00", { selector: ".v8t-duration-value" })).toBeTruthy();
   });
 
-  it("derives the provenance age from mtimeMs", () => {
+  it("cleans the displayed name and keeps the raw filename reachable", () => {
+    const { container } = renderTable({
+      files: [
+        file({
+          filename:
+            "001_Designed Kick_Cinematic_Reverse Reverb_Rhythmic_Tension_Loop_120 bpm-01 (SFX).wav",
+          directory: "SFX\\Percussion Loops (SFX)",
+        }),
+      ],
+    });
+    const row = container.querySelector('[data-file-id="a"]');
+    expect(row?.getAttribute("title")).toContain("(SFX).wav");
+    expect(container.querySelector(".v8t-index")?.textContent).toBe("001");
+    expect(container.querySelector(".v8t-title-head")?.textContent).toBe(
+      "Designed Kick Cinematic Reverse Reverb Rhythmic Tension Loop 120",
+    );
+    expect(container.querySelector(".v8t-title-tail")?.textContent).toBe("bpm-01");
+    expect(row?.textContent).not.toContain("(SFX)");
+    expect(container.querySelector(".v8t-format")?.textContent).toBe("wav");
+    expect(container.querySelector(".v8t-where")?.textContent).toBe(
+      "Percussion Loops",
+    );
+  });
+
+  it("adds one folder level when two rows share a cleaned name", () => {
+    const filename =
+      "001_Designed Kick_Cinematic_Reverse Reverb_Rhythmic_Tension_Loop_120 bpm-01 (SFX).wav";
+    const { container } = renderTable({
+      files: [
+        file({ id: "a", filename, directory: "SFX\\Percussion Loops (SFX)" }),
+        file({
+          id: "b",
+          filename,
+          directory:
+            "SFX\\Cinematic (SFX)\\01-Cinematic percussion - Loops (SFX)",
+        }),
+      ],
+    });
+    expect(
+      container.querySelector('[data-file-id="a"] .v8t-where')?.textContent,
+    ).toBe("Percussion Loops");
+    expect(
+      container.querySelector('[data-file-id="b"] .v8t-where')?.textContent,
+    ).toBe("Cinematic/01-Cinematic percussion - Loops");
+  });
+
+  it("hides the folder line for rows in the folder being browsed", () => {
+    const browsed = {
+      ...DIR,
+      label: "Percussion Loops",
+      directory: "SFX\\Percussion Loops (SFX)",
+    };
+    const { container } = renderTable({
+      currentDirectory: browsed,
+      files: [
+        file({
+          filename: "kick (SFX).wav",
+          directory: "SFX\\Percussion Loops (SFX)",
+        }),
+      ],
+    });
+    expect(container.querySelector(".v8t-where")).toBeNull();
+  });
+
+  it("prefers a specific tag over the sfx collection tag", () => {
+    renderTable({
+      selectedFileId: null,
+      files: [
+        file({
+          tags: [
+            { id: "t1", name: "sfx" },
+            { id: "t2", name: "kick", origin: "manual" },
+          ],
+        }),
+      ],
+    });
+    expect(screen.getByText("kick")).toBeTruthy();
+    expect(screen.queryByText("sfx")).toBeNull();
+  });
+
+  it("leaves age out of the row and shows only the cleaned folder", () => {
     const now = Date.now();
     renderTable({
       files: [
@@ -240,8 +320,9 @@ describe("V3FileTable V8 surfaces", () => {
       ],
     });
     const row = document.querySelector('[data-file-id="a"]');
-    expect(row?.textContent).toContain("Library/ambience");
-    expect(row?.textContent).toContain("2h ago");
+    expect(row?.textContent).toContain("ambience");
+    expect(row?.textContent).not.toContain("Library/ambience");
+    expect(row?.textContent).not.toMatch(/ago|just now|yesterday/);
   });
 
   it("leaves the age out of a record with no mtime", () => {
@@ -259,9 +340,12 @@ describe("V3FileTable V8 surfaces", () => {
     expect(relativeAge(now - 10 * 86_400_000, now)).toBe("1w ago");
     expect(relativeAge(now - 40 * 86_400_000, now)).toBe("1mo ago");
     expect(relativeAge(null, now)).toBeNull();
-    expect(formatLength(120)).toBe("02:00");
-    expect(formatLength(7)).toBe("00:07");
-    expect(formatLength(null)).toBe("-");
+    expect(formatLength(120)).toBe("2:00");
+    expect(formatLength(132.1)).toBe("2:12");
+    expect(formatLength(12.08)).toBe("0:12");
+    expect(formatLength(8)).toBe("8.0s");
+    expect(formatLength(0.648)).toBe("0.6s");
+    expect(formatLength(null)).toBe("–");
   });
 
   it("mounts only the visible rows plus a small overscan buffer", () => {
@@ -300,14 +384,14 @@ describe("V3FileTable grid semantics", () => {
     });
     const grid = screen.getByRole("grid", { name: "All files" });
     expect(grid.getAttribute("aria-rowcount")).toBe("4");
-    expect(grid.getAttribute("aria-colcount")).toBe("5");
+    expect(grid.getAttribute("aria-colcount")).toBe("4");
 
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(4);
     expect(rows[0].getAttribute("aria-rowindex")).toBe("1");
     expect(rows[1].getAttribute("aria-rowindex")).toBe("2");
-    expect(screen.getAllByRole("gridcell").length).toBe(3 * 5);
-    expect(container.querySelectorAll('[role="columnheader"]')).toHaveLength(5);
+    expect(screen.getAllByRole("gridcell").length).toBe(3 * 4);
+    expect(container.querySelectorAll('[role="columnheader"]')).toHaveLength(4);
   });
 
   it("reports the sort direction on the column head", () => {

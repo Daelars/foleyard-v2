@@ -35,6 +35,13 @@ const BASE = {
 };
 
 describe("V3RowMenuItems", () => {
+  it("copies the stored filename verbatim from Copy name", () => {
+    const handleCopyName = vi.fn(async () => {});
+    render(<V3RowMenuItems {...BASE} handleCopyName={handleCopyName} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy name" }));
+    expect(handleCopyName).toHaveBeenCalledWith(BASE.file);
+  });
+
   it("confirms removal inline before calling onRemoveFile", () => {
     const onRemoveFile = vi.fn(async () => {});
     const onClose = vi.fn();

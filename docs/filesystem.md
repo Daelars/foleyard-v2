@@ -35,9 +35,10 @@ against `getLibraryRoots()`. Writable: `resolveWritablePath(candidate,
 grantToken)` rejects unknown tokens, then resolves every existing
 ancestor before accepting new output segments. `POST /api/desktop/grants`
 issues grants via the desktop picker; Gatherer and Make Pack destinations
-must present the token. Drop Rules stages drag copies in owned directories
-under its configured staging directory and removes owned stages older
-than 24 h (user directories and directory links excluded). Desktop reveal
+must present the token. For drag-out the desktop app grants Drop Rules a
+staging folder inside its own temp directory; staged copies land there and
+the app removes stages older than 24 h (directories and directory links
+excluded). Desktop reveal
 uses server grants. Permanent deletion (`deleteFiles` with
 `permanent: true`) requires an indexed file inside a Library root and disposes
 of its bytes through `src/lib/files/disposal.ts`: the packaged desktop runtime

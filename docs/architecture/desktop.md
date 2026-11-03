@@ -54,11 +54,14 @@ interval, active only when packaged; pushes `update-available` / `ready` /
 `check-for-updates` / `install-update` are invoke bridges; the About tab
 drives manual checks.
 
-Drag-out: `startDragFile` first asks Drop Rules (`drop-rules.prepare-drag`
-via the local execute endpoint) for a safe renamed/staged copy, and falls
-back to the raw indexed file (`resolveIndexedFile`) when preparation fails.
-Missing ids or unresolvable files emit `desktop:action-error` instead of
-starting a drag.
+Drag-out: `startDragFile` sends the whole selection in one
+`drop-rules-v2.prepare-drag` execute (selection `fileIds` + `dropFileCount`,
+input `fileIds` + a staging grant the app mints for its temp staging folder)
+and gets one drag path per file back. Anything Drop Rules did not prepare —
+disabled extension, unapproved permissions, a failed stage — is resolved in
+one batched `/api/files?ids=` read instead of one request per file. Missing
+ids or files gone from disk emit `desktop:action-error` instead of starting
+a drag.
 
 Trash: before the packaged Next server starts in the main process,
 `desktop-service.cjs` installs `shell.trashItem` on a main-process global

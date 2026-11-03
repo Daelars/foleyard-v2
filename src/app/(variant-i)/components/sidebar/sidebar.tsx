@@ -552,6 +552,10 @@ export function V3WorkspaceSidebar({
       style={resizable ? { width } : undefined}
       onKeyDown={handleKeyDown}
     >
+      <div className="v8sb-brand">
+        <span className="v8sb-brand-name">Foleyard</span>
+      </div>
+
       <nav aria-label="Primary" className="v8sb-top">
         <ul className="v8sb-list">
           <PlaceRow

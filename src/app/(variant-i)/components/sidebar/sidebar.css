@@ -40,9 +40,34 @@
 
 /* --- Regions --------------------------------------------------------------- */
 
+.v8sb-brand {
+  display: flex;
+  flex: 0 0 92px;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.v8sb-brand-name {
+  color: var(--fy-text-1);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.v8sb-brand-name::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--accent-fill);
+  vertical-align: 1px;
+}
+
 .v8sb-top {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   flex-direction: column;
   overflow-y: auto;

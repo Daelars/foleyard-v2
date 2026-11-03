@@ -23,10 +23,11 @@ import {
   toggleFavorite,
   upsertFile,
 } from "@/lib/db";
-import { METADATA_EXTRACTION_VERSION, extractMetadata } from "@/lib/metadata";
+import { METADATA_EXTRACTION_VERSION } from "@/lib/metadata";
 import { triggerAutoTagAfterScan } from "@/lib/extensions-v2/auto-tag-trigger";
 
 import { RealFileSystemSeam } from "./filesystem";
+import { getMetadataPool } from "./metadata-pool";
 import { ScanRunner } from "./scan-runner";
 
 let _runner: ScanRunner | null = null;
@@ -60,9 +61,11 @@ function getRunner(): ScanRunner {
       },
       getLibraryRoots,
       fs: new RealFileSystemSeam(),
-      metadataExtractor: {
-        extract: extractMetadata,
-      },
+      // Extraction runs in a lazily-started worker-thread pool so the header
+      // probe's synchronous reads and the music-metadata fallback stay off the
+      // request loop (see metadata-pool.ts). The pool falls back to
+      // `extractMetadata` in-process if workers cannot start.
+      metadataExtractor: getMetadataPool(),
       // Repair path for rows indexed by an older extractor (for example the
       // 96 kHz WAVs stored as 0.057 s): the first scan after an extractor
       // version bump re-reads every file's metadata once, then records the

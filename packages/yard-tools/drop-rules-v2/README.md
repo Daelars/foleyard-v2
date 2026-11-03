@@ -25,7 +25,7 @@ mark sounds as used.
   in-run unique-name planning, and the `MAX_DROP_FILES` (100) bound.
 - `src/handlers.ts` - preview (immediate, no side effects), apply
   (review plan in `direct` mode; copy + used report in `apply`/`job`
-  modes), prepare-drag (single-file staging), open-settings
+  modes), prepare-drag (batched staging for one drag), open-settings
   (immediate settings surface), list-shelf (bounded recent-drop
   history as a `V2ShelfPage`), undo-drop (delete one copy through the
   authorized output-delete op). No v1 imports, no direct filesystem
@@ -41,10 +41,12 @@ mark sounds as used.
   through the authorized copy op and write `foleyard-used.json` when
   `mark-used` is on. Cancellation disposes job-owned partials and
   settles cancelled, never as a misleading success.
-- **prepare-drag** — stages one sound into the staging grant for
-  drag-out. When no copy or rename is needed it hands back the Library
-  path unstaged. Failures never strand files silently: a failed copy
-  throws with a reason and stages nothing.
+- **prepare-drag** — stages every sound in one drag into the staging
+  grant, in input order, and returns one drag path per file. A file
+  that needs no copy or rename hands back its Library path unstaged.
+  A failed stage reports that file and its reason without stranding
+  the rest; the desktop app falls back to the raw indexed path for
+  just those files. Failures never strand files silently.
 - **open-settings** - immediate. Returns the five setting IDs so the
   settings surface can open.
 - **list-shelf** - immediate. Reads the bounded, persisted recent-drop
@@ -72,8 +74,9 @@ mark sounds as used.
   through the output-text op; if a previous report already occupies
   the name, the drop still succeeds and the collision is recorded as a
   warning with a reason.
-- **Bounds.** At most `MAX_DROP_FILES` (100) sounds per preview/apply;
-  larger drops reject with a reason instead of truncating silently.
+- **Bounds.** At most `MAX_DROP_FILES` (100) sounds per
+  preview/apply/prepare-drag; larger drops reject with a reason instead
+  of truncating silently.
 
 ## Before/after parity
 
@@ -81,7 +84,7 @@ mark sounds as used.
 | --- | --- | --- |
 | Preview Drop Rules | Same, via `preview` | Planned names + missing with reasons; no side effects |
 | Apply Drop Rules | Same, via `apply` + review | `direct` previews a review plan; `apply`/`job` copy through the destination grant |
-| Prepare Drag | Same, via `prepare-drag` + staging grant | Single sound; unstaged fast path when no copy/rename is needed |
+| Prepare Drag | Same, via `prepare-drag` + staging grant | One batched call prepares the whole drag; per-file unstaged fast path when no copy/rename is needed |
 | Configure Drop Rules | Same, via `open-settings` + settings surface | Returns the five setting IDs |
 | Copy on drop | Same, own namespace | `drop-rules-v2.copy-on-drop` |
 | Rename on drop + pattern | Same, own namespace | `drop-rules-v2.rename-on-drop`, `drop-rules-v2.rename-pattern` (`{name}`, `{index}`, `{ext}`, `{format}`, `{date}`, `{time}`) |

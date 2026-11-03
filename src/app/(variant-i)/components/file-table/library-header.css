@@ -24,8 +24,8 @@
   display: flex;
   align-items: baseline;
   gap: 12px;
-  min-width: 0;
-  flex: 1;
+  min-width: 220px;
+  flex: 1 1 auto;
 }
 
 .v8lh-title h2 {
@@ -34,6 +34,7 @@
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.45;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

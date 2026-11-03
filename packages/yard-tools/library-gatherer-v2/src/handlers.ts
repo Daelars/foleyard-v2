@@ -158,7 +158,9 @@ async function collectSourceFiles(
       let page;
       try {
         page = await folders.listFolder(
-          dir === undefined ? { grantId, cursor } : { grantId, path: dir, cursor },
+          dir === undefined
+            ? { grantId, cursor, withSizes: true }
+            : { grantId, path: dir, cursor, withSizes: true },
         );
       } catch {
         complete = false;

@@ -70,6 +70,7 @@ type World = {
   host: ExtensionV2Host;
   bytes: Map<string, Uint8Array>;
   inserted: Array<{ path: string; filename: string }>;
+  listRequests: Array<{ path: string; withSizes: boolean | undefined }>;
   sourceGrantId: string;
   packSourceGrantId: string;
   destGrantId: string;
@@ -153,10 +154,12 @@ function world(overrides?: {
     pathIo: () => fakePathIo(existing),
   };
 
+  const listRequests: Array<{ path: string; withSizes: boolean | undefined }> = [];
   const folderPorts: V2FolderScanPorts = {
     libraryRoots: () => ["/lib"],
     pathIo: () => fakePathIo(existing),
-    listDirectory: async (canonical) => {
+    listDirectory: async (canonical, options) => {
+      listRequests.push({ path: canonical, withSizes: options?.withSizes });
       const found = tree.get(canonical);
       if (!found) throw Object.assign(new Error(`ENOENT: ${canonical}`), { code: "ENOENT" });
       return found.map((item) => ({ ...item }));
@@ -243,6 +246,7 @@ function world(overrides?: {
     host,
     bytes,
     inserted,
+    listRequests,
     sourceGrantId: sourceGrant.grantId,
     packSourceGrantId: packSourceGrant.grantId,
     destGrantId: destGrant.grantId,
@@ -274,6 +278,10 @@ describe("library-gatherer-v2 preview-gather", () => {
     expect(value.truncated).toBe(false);
     const command = w.definition.commands.find((c) => c.id === LIBRARY_GATHERER_V2_PREVIEW)!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
+    // The preview reports byte sizes, so it is the caller that opts into
+    // one stat per file; a names-only walk (Folder Janitor) does not.
+    expect(w.listRequests.length).toBeGreaterThan(0);
+    expect(w.listRequests.every((request) => request.withSizes === true)).toBe(true);
   });
 });
 

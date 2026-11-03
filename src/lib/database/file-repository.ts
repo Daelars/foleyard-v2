@@ -69,6 +69,7 @@ export const getFileById = (id: string) => getFileRepo().getFileById(id);
 export const getFileByPath = (filePath: string) => getFileRepo().getFileByPath(filePath);
 export const getFilesByPaths = (paths: string[]) => getFileRepo().getFilesByPaths(paths);
 export const getFilesByIds = (ids: string[]) => getFileRepo().getFilesByIds(ids);
+export { getFilesByIdsRaw } from "./files/by-ids";
 export const getFileIdsScannedSince = (sinceIso: string) => getFileRepo().getFileIdsScannedSince(sinceIso);
 export const upsertFile = (record: ScanFileRecord) => getFileRepo().upsertFile(record);
 export const touchFileAsSeen = (path: string, scanned: string) => getFileRepo().touchFileAsSeen(path, scanned);

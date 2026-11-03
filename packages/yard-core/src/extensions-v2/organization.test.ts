@@ -198,6 +198,35 @@ describe("v2 tags", () => {
     ]);
   });
 
+  it("skips index lookups for ids the caller already resolved", () => {
+    const lookups: string[] = [];
+    const attached: string[] = [];
+    const { tags } = setup({
+      isLiveFile: (fileId) => {
+        lookups.push(fileId);
+        return fileId === "a";
+      },
+      tags: {
+        list: () => [],
+        tagsForFile: () => [],
+        create: () => "t9",
+        attach: () => {},
+        attachMany: (entries) => {
+          for (const entry of entries) attached.push(entry.fileId);
+        },
+        detach: () => {},
+      },
+    });
+    tags.attachMany!([{ fileId: "a", tagId: "t1" }], { liveFileIds: new Set(["a"]) });
+    expect(lookups).toEqual([]);
+    expect(attached).toEqual(["a"]);
+    // An id outside the resolved set still takes the normal liveness check.
+    expect(() =>
+      tags.attachMany!([{ fileId: "b", tagId: "t1" }], { liveFileIds: new Set(["a"]) }),
+    ).toThrowError(/not in the Library index/);
+    expect(lookups).toEqual(["b"]);
+  });
+
   it("rejects blank tag names and removed attach targets", () => {
     const { tags, tagLinks } = setup();
     expect(() => tags.create("  ")).toThrowError(/non-empty string/);

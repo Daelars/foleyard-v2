@@ -77,6 +77,17 @@ export type V2TagPorts = {
 
 export type V2TagAttachment = FileTagAttachment & { tagName: string };
 
+/**
+ * Caller-supplied liveness for a batch attach. A handler that just resolved
+ * these ids through `library.getFiles` already knows they are live; passing
+ * the set skips one index lookup per attachment while the permission check
+ * and the per-entry id validation still run. Ids outside the set keep the
+ * normal lookup, so a partial or stale set never bypasses the check.
+ */
+export type V2TagAttachOptions = {
+  liveFileIds?: ReadonlySet<string>;
+};
+
 /** One active file with its attachments, for coverage member pages. */
 export type V2CoverageMember = {
   fileId: string;
@@ -119,13 +130,14 @@ export type V2TagOperations = {
   /**
    * Batch attach (#258): one transaction for many attachments when the host
    * supports it. Optional so fixture hosts keep the per-attach shape.
+   * `options.liveFileIds` carries liveness the caller already resolved.
    */
   attachMany?(entries: ReadonlyArray<{
     fileId: string;
     tagId: string;
     origin?: TagOrigin;
     confidence?: number | null;
-  }>): void;
+  }>, options?: V2TagAttachOptions): void;
   /** SQL-backed coverage aggregate over active files (#257). */
   coverage?(): V2CoverageAggregate;
   /** One page of coverage members plus the full match count (#257). */
@@ -314,8 +326,9 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
     return args.tags;
   };
 
-  const liveTarget = (fileId: string): void => {
+  const liveTarget = (fileId: string, knownLive?: ReadonlySet<string>): void => {
     require("library:read");
+    if (knownLive?.has(fileId)) return;
     if (args.isLiveFile && !args.isLiveFile(checkId(fileId, "Sound ID"))) {
       throw new V2OperationError(
         "input-invalid",
@@ -357,7 +370,7 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
       ports().attach(checkId(fileId, "Sound ID"), checkId(tagId, "Tag ID"), origin, confidence ?? null);
       args.notify?.("tags");
     },
-    attachMany(entries): void {
+    attachMany(entries, options): void {
       require("tags:write");
       const clean = entries.map((entry) => ({
         fileId: checkId(entry.fileId, "Sound ID"),
@@ -365,7 +378,7 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
         origin: entry.origin,
         confidence: entry.confidence ?? null,
       }));
-      for (const entry of clean) liveTarget(entry.fileId);
+      for (const entry of clean) liveTarget(entry.fileId, options?.liveFileIds);
       if (clean.length === 0) return;
       const portsValue = ports();
       if (portsValue.attachMany) {

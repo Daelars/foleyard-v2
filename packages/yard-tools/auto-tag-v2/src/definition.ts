@@ -381,11 +381,11 @@ export function createAutoTagV2Definition(): ExtensionV2Definition {
         input: {
           kind: "object",
           properties: {
+            scanId: { kind: "string", minLength: 1 },
             tagged: { kind: "number", integer: true, min: 0 },
             total: { kind: "number", integer: true, min: 0 },
             tags: { kind: "string-array" },
           },
-          required: ["tagged", "total", "tags"],
         },
         result: recordCoverageResultSchema(),
         docsId: "commands",

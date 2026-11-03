@@ -165,6 +165,16 @@ of snapshot writes. Batched writes through the tag operation
 (`attachMany`) land in one transaction per chunk and are idempotent per
 `(file, tag)` pair, so a retried job cannot duplicate attachments.
 
+Batch reads and writes avoid per-row database work: `library.getFiles`
+resolves many ids in one bounded round-trip (`src/lib/database/files/by-ids.ts`),
+and `attachMany` accepts the resolved live set so membership writes do
+not re-read each file. Extension state is stored one key per row
+(`v2state:<id>:key:<key>`) rather than as one whole-extension blob, so
+writing a small key never rewrites a 100 KB candidate queue; the legacy
+`v2state:<id>` blob is migrated on first read. Post-scan Auto Tag uses
+that shape to record one coverage snapshot per scan batch after every
+chunk job settles, not one per 500-file job.
+
 Plans (`vplan_` IDs) bind extension, command, validated
 targets/options, authorization context, expiry, and invocation.
 Single use, 15-minute default TTL capped at 1 hour. Apply revalidates

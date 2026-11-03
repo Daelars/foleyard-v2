@@ -39,7 +39,11 @@ file's tag attachments and regular-collection membership (`collections`)
 so the Dossier can render the selected row without extra requests.
 Removal is soft by default (`removedAt` set); permanent delete disposes of the
 file through the OS Recycle Bin / Trash where the runtime provides one and
-unlinks otherwise (see `docs/filesystem.md`), then marks it removed. The
+unlinks otherwise (see `docs/filesystem.md`), then marks it removed. A scan only
+rewrites a row when the file changed (size or mtime), its ownership or directory
+moved, it was removed, or its metadata needs repairing, so `lastScannedAt` on a
+row is the time the row was last written rather than the last time the file was
+seen. The
 `use-library-files.ts` hook loads and coordinates the file list on the
 client: one request per list query (a repeated ask for the same query is a
 no-op, while scan settle and Retry force a refresh), the scope's real total

@@ -48,11 +48,11 @@ describe("dossier schema migration", () => {
     }
   });
 
-  it("creates the analysis and region tables at version 3", () => {
+  it("applies version 4 and keeps the analysis and region tables", () => {
     const sqlite = open();
     initializeDatabaseSchema(sqlite);
-    expect(CURRENT_SCHEMA_VERSION).toBe(3);
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(3);
+    expect(CURRENT_SCHEMA_VERSION).toBe(4);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
 
     const tables = sqlite
       .prepare(
@@ -78,7 +78,7 @@ describe("dossier schema migration", () => {
       .prepare("SELECT id FROM files WHERE id = ?")
       .get("file-a") as { id: string } | undefined;
     expect(file?.id).toBe("file-a");
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(3);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
   });
 
   it("baselines a pre-ledger database to the current version", () => {
@@ -112,12 +112,60 @@ describe("dossier schema migration", () => {
 
     const info = getDatabaseVersionInfo(sqlite);
     expect(info.migration).toBe("versioned");
-    expect(info.appliedVersion).toBe(3);
+    expect(info.appliedVersion).toBe(4);
     expect(
       sqlite
         .prepare("SELECT name FROM sqlite_master WHERE name = 'file_regions'")
         .get(),
     ).toBeTruthy();
+  });
+
+  it("drops the index the unchanged-row touch used to need", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    sqlite.exec(`CREATE INDEX idx_files_last_scanned_at ON files(last_scanned_at)`);
+
+    initializeDatabaseSchema(sqlite);
+
+    expect(
+      sqlite
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_files_last_scanned_at'",
+        )
+        .get(),
+    ).toBeUndefined();
+  });
+
+  it("keeps an unchanged filename out of the FTS index but rewrites a rename", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    const upsert = sqlite.prepare(
+      `INSERT INTO files (id, path, filename) VALUES (?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET filename = excluded.filename`,
+    );
+    // total_changes counts the trigger's shadow-table writes too, so a
+    // same-filename upsert that fires the trigram delete+insert is visible.
+    const totalChanges = () =>
+      (sqlite.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
+    const search = (query: string) =>
+      sqlite
+        .prepare("SELECT filename FROM files_fts WHERE files_fts MATCH ?")
+        .all(query) as Array<{ filename: string }>;
+
+    upsert.run("file-a", "/library/kick.wav", "kick.wav");
+
+    let before = totalChanges();
+    upsert.run("file-b", "/library/kick.wav", "kick.wav");
+    expect(
+      totalChanges() - before,
+      "an unchanged filename must not rewrite the trigram postings",
+    ).toBe(1);
+
+    before = totalChanges();
+    upsert.run("file-b", "/library/kick.wav", "snare.wav");
+    expect(totalChanges() - before).toBeGreaterThan(1);
+    expect(search("snare")).toEqual([{ filename: "snare.wav" }]);
+    expect(search("kick")).toEqual([]);
   });
 
   it("copies a file database before a pending migration runs", () => {
@@ -152,7 +200,7 @@ describe("dossier schema migration", () => {
       copy.close();
     }
 
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(3);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
   });
 
   it("writes no copy for a new database or a current schema", () => {
@@ -183,7 +231,7 @@ describe("dossier schema migration", () => {
 
     const connection = createDatabaseConnection(dbPath);
     try {
-      expect(getDatabaseVersionInfo(connection.sqlite).appliedVersion).toBe(3);
+      expect(getDatabaseVersionInfo(connection.sqlite).appliedVersion).toBe(4);
     } finally {
       connection.sqlite.close();
     }
@@ -199,14 +247,14 @@ describe("dossier schema migration", () => {
     const sqlite = open();
     sqlite.exec(`
       CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
-      INSERT INTO schema_migrations (version) VALUES (4);
+      INSERT INTO schema_migrations (version) VALUES (5);
     `);
 
     expect(() => initializeDatabaseSchema(sqlite)).toThrow(
       DatabaseSchemaTooNewError,
     );
     expect(() => initializeDatabaseSchema(sqlite)).toThrow(
-      /schema version 4 is newer than this build supports \(3\)/,
+      /schema version 5 is newer than this build supports \(4\)/,
     );
 
     // Nothing was created and the ledger still says 4.
@@ -215,6 +263,6 @@ describe("dossier schema migration", () => {
         .prepare("SELECT name FROM sqlite_master WHERE name = 'file_regions'")
         .get(),
     ).toBeUndefined();
-    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(4);
+    expect(getDatabaseVersionInfo(sqlite).appliedVersion).toBe(5);
   });
 });

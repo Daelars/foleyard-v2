@@ -70,7 +70,7 @@ function backfillLibraryRoots(sqlite: Database.Database) {
   apply();
 }
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export type DatabaseVersionInfo = {
   state: "ready" | "not-initialized" | "unavailable";
@@ -196,6 +196,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
       channels INTEGER,
       file_size INTEGER,
       mtime_ms INTEGER,
+      metadata_outcome_size INTEGER,
+      metadata_outcome_mtime_ms INTEGER,
+      metadata_outcome_version INTEGER,
       is_favorite INTEGER DEFAULT 0,
       removed_at TEXT,
       last_scanned_at TEXT,
@@ -281,6 +284,13 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   `);
 
   ensureColumn(sqlite, "files", "mtime_ms", "mtime_ms INTEGER");
+  // Identity (size + mtime + extractor version) of the extraction attempt that
+  // last ran and failed or found no duration. A row whose stored identity still
+  // matches the file is settled: rescans must not re-read, re-write and report
+  // it as an arrival on every pass (see `src/lib/scanner/reconcile.ts`).
+  ensureColumn(sqlite, "files", "metadata_outcome_size", "metadata_outcome_size INTEGER");
+  ensureColumn(sqlite, "files", "metadata_outcome_mtime_ms", "metadata_outcome_mtime_ms INTEGER");
+  ensureColumn(sqlite, "files", "metadata_outcome_version", "metadata_outcome_version INTEGER");
   ensureColumn(sqlite, "files", "removed_at", "removed_at TEXT");
   ensureColumn(sqlite, "files", "last_scanned_at", "last_scanned_at TEXT");
   ensureColumn(sqlite, "files", "directory", "directory TEXT");
@@ -307,7 +317,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_is_favorite ON files(is_favorite)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_directory ON files(directory)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_library_root ON files(library_root)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_last_scanned_at ON files(last_scanned_at)`);
+  // The scan no longer rewrites last_scanned_at for unchanged rows, so nothing
+  // reads the column in a range scan. Drop the index the touch used to need.
+  sqlite.exec(`DROP INDEX IF EXISTS idx_files_last_scanned_at`);
   // Collection names are unique at the storage layer so create/rename
   // checks cannot race (#252).
   sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name ON collections(name)`);
@@ -323,9 +335,20 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
     sqlite.exec(
       `CREATE TRIGGER IF NOT EXISTS files_fts_ad AFTER DELETE ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); END`,
     );
-    sqlite.exec(
-      `CREATE TRIGGER IF NOT EXISTS files_fts_au AFTER UPDATE OF filename ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
-    );
+    // `AFTER UPDATE OF filename` fires whenever the UPDATE statement lists the
+    // filename column, even when the value is unchanged — and the scan's
+    // upsert always lists it. The WHEN guard keeps an unchanged filename out of
+    // the trigram postings; a real rename still rewrites them. Recreate the
+    // trigger once for databases that were written before the guard existed.
+    const filenameTrigger = sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'files_fts_au'")
+      .get() as { sql: string } | undefined;
+    if (!filenameTrigger?.sql.includes("old.filename IS NOT new.filename")) {
+      sqlite.exec("DROP TRIGGER IF EXISTS files_fts_au");
+      sqlite.exec(
+        `CREATE TRIGGER files_fts_au AFTER UPDATE OF filename ON files WHEN old.filename IS NOT new.filename BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
+      );
+    }
     // Backfill once for libraries that existed before the index. An
     // external-content FTS table reports its content rows before the index
     // is built, so the empty check reads the docsize shadow table, which is

@@ -1,5 +1,6 @@
 import { v4 as uuid } from "uuid";
 import type { AudioFileTouchEntry, ScanFileRecord } from "@yard-core";
+import { chunkArray, SQLITE_MAX_VARIABLES } from "../sql-parameters";
 import type { FileRepositoryContext } from "./context";
 
 export function batchTouchFiles(context: FileRepositoryContext, entries: AudioFileTouchEntry[], now: string): void {
@@ -40,18 +41,21 @@ export function batchUpsertFiles(context: FileRepositoryContext, records: ScanFi
     if (records.length === 0) return;
 
     const stmt = context.sqlite.prepare(
-      `INSERT INTO files (id, path, filename, library_root, directory, format, codec, duration, sample_rate, bit_depth, channels, file_size, mtime_ms, removed_at, last_scanned_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO files (id, path, filename, library_root, directory, format, codec, duration, sample_rate, bit_depth, channels, file_size, mtime_ms, removed_at, last_scanned_at, updated_at, metadata_outcome_size, metadata_outcome_mtime_ms, metadata_outcome_version)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(path) DO UPDATE SET
          filename=excluded.filename, library_root=excluded.library_root, directory=excluded.directory, format=excluded.format, codec=excluded.codec,
          duration=excluded.duration, sample_rate=excluded.sample_rate, bit_depth=excluded.bit_depth,
          channels=excluded.channels, file_size=excluded.file_size, mtime_ms=excluded.mtime_ms,
-         removed_at=excluded.removed_at, last_scanned_at=excluded.last_scanned_at, updated_at=excluded.updated_at`,
+         removed_at=excluded.removed_at, last_scanned_at=excluded.last_scanned_at, updated_at=excluded.updated_at,
+         metadata_outcome_size=excluded.metadata_outcome_size,
+         metadata_outcome_mtime_ms=excluded.metadata_outcome_mtime_ms,
+         metadata_outcome_version=excluded.metadata_outcome_version`,
     );
     const txn = context.sqlite.transaction((batchRecords: ScanFileRecord[]) => {
       for (const record of batchRecords) {
         stmt.run(
-          uuid(),
+          record.id ?? uuid(),
           record.path,
           record.filename,
           record.libraryRoot ?? null,
@@ -67,6 +71,9 @@ export function batchUpsertFiles(context: FileRepositoryContext, records: ScanFi
           record.removedAt,
           record.lastScannedAt,
           now,
+          record.metadataOutcome?.size ?? null,
+          record.metadataOutcome?.mtimeMs ?? null,
+          record.metadataOutcome?.version ?? null,
         );
       }
     });
@@ -77,11 +84,22 @@ export function batchUpsertFiles(context: FileRepositoryContext, records: ScanFi
 export function batchUpdateFileMetadata(context: FileRepositoryContext, records: Array<
       Pick<
         ScanFileRecord,
-        "path" | "codec" | "duration" | "sampleRate" | "bitDepth" | "channels" | "fileSize"
+        | "path"
+        | "codec"
+        | "duration"
+        | "sampleRate"
+        | "bitDepth"
+        | "channels"
+        | "fileSize"
+        | "metadataOutcome"
       >
     >, now: string): void {
     if (records.length === 0) return;
 
+    // Only the extractor refresh sweep reaches this path. The WHERE clause is
+    // null-safe (`IS NOT`) and skips rows whose values are already right, so a
+    // repair sweep does not churn the browse and duration indexes for files
+    // the new extractor reads identically.
     const stmt = context.sqlite.prepare(
       `UPDATE files
        SET codec = ?,
@@ -90,11 +108,21 @@ export function batchUpdateFileMetadata(context: FileRepositoryContext, records:
            bit_depth = ?,
            channels = ?,
            file_size = ?,
+           metadata_outcome_size = ?,
+           metadata_outcome_mtime_ms = ?,
+           metadata_outcome_version = ?,
            updated_at = ?
-       WHERE path = ?`,
+       WHERE path = ?
+         AND (codec IS NOT ? OR duration IS NOT ? OR sample_rate IS NOT ? OR bit_depth IS NOT ?
+              OR channels IS NOT ? OR file_size IS NOT ?
+              OR metadata_outcome_size IS NOT ? OR metadata_outcome_mtime_ms IS NOT ?
+              OR metadata_outcome_version IS NOT ?)`,
     );
     const txn = context.sqlite.transaction((batchRecords: typeof records) => {
       for (const record of batchRecords) {
+        const outcomeSize = record.metadataOutcome?.size ?? null;
+        const outcomeMtime = record.metadataOutcome?.mtimeMs ?? null;
+        const outcomeVersion = record.metadataOutcome?.version ?? null;
         stmt.run(
           record.codec,
           record.duration,
@@ -102,8 +130,20 @@ export function batchUpdateFileMetadata(context: FileRepositoryContext, records:
           record.bitDepth,
           record.channels,
           record.fileSize,
+          outcomeSize,
+          outcomeMtime,
+          outcomeVersion,
           now,
           record.path,
+          record.codec,
+          record.duration,
+          record.sampleRate,
+          record.bitDepth,
+          record.channels,
+          record.fileSize,
+          outcomeSize,
+          outcomeMtime,
+          outcomeVersion,
         );
       }
     });
@@ -126,27 +166,60 @@ export function batchMarkRemoved(context: FileRepositoryContext, paths: string[]
     txn(paths);
   }
 
-export function reconcileMovedFiles(context: FileRepositoryContext): number {
-    const removedFiles = context.sqlite
-      .prepare(
-        `SELECT id, filename, library_root as libraryRoot, file_size as fileSize,
-                duration, codec, sample_rate as sampleRate, bit_depth as bitDepth,
-                channels, is_favorite as isFavorite
-         FROM files
-         WHERE removed_at IS NOT NULL`,
-      )
-      .all() as Array<{
-        id: string;
-        filename: string;
-        libraryRoot: string | null;
-        fileSize: number | null;
-        duration: number | null;
-        codec: string | null;
-        sampleRate: number | null;
-        bitDepth: number | null;
-        channels: number | null;
-        isFavorite: number | boolean | null;
-      }>;
+const REMOVED_FILE_COLUMNS = `id, filename, library_root as libraryRoot, file_size as fileSize,
+        duration, codec, sample_rate as sampleRate, bit_depth as bitDepth,
+        channels, is_favorite as isFavorite`;
+
+type RemovedFileRow = {
+  id: string;
+  filename: string;
+  libraryRoot: string | null;
+  fileSize: number | null;
+  duration: number | null;
+  codec: string | null;
+  sampleRate: number | null;
+  bitDepth: number | null;
+  channels: number | null;
+  isFavorite: number | boolean | null;
+};
+
+/**
+ * Relink a removed row's organization data to the single active row that now
+ * carries the same identity.
+ *
+ * `removedPaths` bounds the work to the rows this scan just removed: without it
+ * every removed row the library ever held is re-checked, once per scan, and
+ * that set only grows. A caller that omits it (direct repository use) keeps the
+ * previous full sweep, so which moves are relinked is unchanged for a scan that
+ * passes its removal set.
+ */
+export function reconcileMovedFiles(context: FileRepositoryContext, removedPaths?: string[]): number {
+    const removedFiles: RemovedFileRow[] = [];
+
+    if (removedPaths) {
+      if (removedPaths.length === 0) return 0;
+      const chunkSize = Math.max(1, SQLITE_MAX_VARIABLES - 1);
+      for (const chunk of chunkArray(removedPaths, chunkSize)) {
+        const placeholders = chunk.map(() => "?").join(", ");
+        removedFiles.push(
+          ...(context.sqlite
+            .prepare(
+              `SELECT ${REMOVED_FILE_COLUMNS}
+               FROM files
+               WHERE removed_at IS NOT NULL AND path IN (${placeholders})`,
+            )
+            .all(...chunk) as RemovedFileRow[]),
+        );
+      }
+    } else {
+      removedFiles.push(
+        ...(context.sqlite
+          .prepare(`SELECT ${REMOVED_FILE_COLUMNS} FROM files WHERE removed_at IS NOT NULL`)
+          .all() as RemovedFileRow[]),
+      );
+    }
+
+    if (removedFiles.length === 0) return 0;
 
     const findActiveMatch = context.sqlite.prepare(
       `SELECT id

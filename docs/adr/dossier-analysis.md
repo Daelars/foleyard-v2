@@ -7,13 +7,31 @@ presentation layer over real data rather than prototype fixtures.
 ## Measured levels
 
 Peak, true peak and integrated loudness are derived locally from the
-decoded audio. `src/lib/audio-analysis/decode.ts` asks FFmpeg for stereo
-48 kHz float PCM; `src/lib/audio-analysis/loudness.ts` applies the
-ITU-R BS.1770-4 K-weighting biquads, 400 ms gating blocks on a 100 ms hop,
-the -70 LUFS absolute gate and the -10 LU relative gate. Sample peak is
-the raw maximum; true peak is a 4x windowed-sinc oversampled estimate.
-The analyzer version is stored with every row so an algorithm change
-invalidates old measurements instead of silently mixing definitions.
+decoded audio. `src/lib/audio-analysis/loudness.ts` runs one streaming
+FFmpeg process: `aformat` resamples to stereo 48 kHz (the same convention
+the decoded-audio path used), `astats` reports sample peak and the
+decoded sample count, and `ebur128=peak=true` applies the
+ITU-R BS.1770-4 K-weighting, 400 ms gating blocks on a 100 ms hop, the
+-70 LUFS absolute gate, the -10 LU relative gate and its 4x oversampled
+true-peak estimate. The analyzer version is stored with every row so an
+algorithm change invalidates old measurements instead of silently mixing
+definitions.
+
+Revision (2026-11): measurement used to be a hand-written TypeScript DSP
+pass over the whole decoded file. A 60-minute MP3 cost about 70 s of the
+server process's CPU (103 s wall on the machine that first measured it),
+peaked near 4 GB of RSS, and stalled every other request while the
+synchronous measure ran. FFmpeg's `ebur128` already implements the same
+standard natively and streams, so the server process now only parses the
+summary: the same file costs about 30 s of child-process CPU and 37 MB. Parity was measured on 160 varied Library
+files before the switch: integrated loudness within 0.05 LU (the printed
+summary has one decimal), sample peak identical, decoded duration
+identical, and true peak within 0.2 dB on 159 of 160 files (worst case
+0.28 dB). True peak is now FFmpeg's interpolator rather than the retired
+16-tap cubic kernel; both are estimates. Files shorter than one gating
+block are padded to a block and the dilution is added back from the
+decoded sample count, which reproduces the previous "measure the
+one-shot over its own duration" convention.
 
 The measurement lives in `file_analysis`, keyed by `file_id` and carrying
 the source size and modification time it was measured from. A scan that
@@ -32,9 +50,9 @@ fresh measurement.
 
 Multichannel files are decoded to stereo before measurement. That is an
 audition approximation, not a surround loudness meter. Files shorter than
-one 400 ms block are measured over their actual duration so a one-shot
-keeps its level; this deliberately differs from padding with silence.
-True peak is an estimate, not a certified BS.1770 true-peak meter.
+one 400 ms block keep their own level instead of being diluted by a
+padded block; this deliberately differs from padding with silence. True
+peak is an estimate, not a certified BS.1770 true-peak meter.
 
 ## Regions
 
@@ -72,5 +90,7 @@ arriving late updates the gain without swapping the blind slots.
   existing rows are untouched.
 - The pane can render `null` levels honestly and offer an "analyze"
   command; it must not invent numbers for pending or failed measurements.
-- A measurement can be tens of seconds of CPU on long files; it always
-  runs in the background queue, never on the request path.
+- A measurement costs tens of seconds of child-process CPU on long files
+  (about 30 s for 60 minutes of MP3) but no server memory and no
+  event-loop time; it always runs in the background queue, never on the
+  request path.

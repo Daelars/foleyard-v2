@@ -9,25 +9,22 @@ import {
   type StoredFileAnalysis,
 } from "@/lib/database/analysis-repository";
 
-import { decodeToStereo48k } from "./decode";
-import {
-  ANALYSIS_SAMPLE_RATE,
-  ANALYZER_VERSION,
-  measureLoudness,
-} from "./loudness";
+import { ANALYZER_VERSION, measureFileLoudness } from "./loudness";
 
 /**
  * Lazy background measurement for the Dossier pane.
  *
  * A request either serves the cached row (identity = source size + mtime +
- * analyzer version) or returns `pending` and starts one decode. The app has
- * no general background-job contract (the v2 job manager belongs to
+ * analyzer version) or returns `pending` and starts one measurement. The app
+ * has no general background-job contract (the v2 job manager belongs to
  * extensions), so this mirrors the waveform cache instead: an in-process
- * task map, a two-slot decode limit, and a short failure cooldown. The
- * renderer polls `GET /api/analysis` until the state settles.
+ * task map, a two-slot measurement limit, and a short failure cooldown. The
+ * measurement is one streaming FFmpeg process, so a slot costs no server
+ * memory and holds no event-loop time. The renderer polls
+ * `GET /api/analysis` until the state settles.
  */
 
-/** Same admission bound as waveform generation: two decodes at a time. */
+/** Same admission bound as waveform generation: two measurements at a time. */
 const MAX_CONCURRENT_ANALYSES = 2;
 const FAILURE_RETRY_MS = 30_000;
 
@@ -109,8 +106,7 @@ export function requestFileAnalysis(options: {
   }
 
   const task = withAnalysisSlot(async () => {
-    const channels = await decodeToStereo48k(options.filePath);
-    const measurement = measureLoudness(channels, ANALYSIS_SAMPLE_RATE);
+    const measurement = await measureFileLoudness(options.filePath);
     // Re-stat before persisting: a file replaced while decoding must not
     // write a measurement under the old identity.
     const after = fs.statSync(options.filePath);

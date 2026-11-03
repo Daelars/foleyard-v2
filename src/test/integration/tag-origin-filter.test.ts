@@ -106,7 +106,7 @@ describe("files route tag origins", () => {
     expect(manual.body.files.map((file) => file.id)).toEqual([rainFile]);
   });
 
-  it("probes the composite origin/file index instead of scanning file_tags", () => {
+  it("probes one file's attachments instead of materializing the origin population", () => {
     const plan = (
       sqlite
         .prepare(
@@ -117,8 +117,11 @@ describe("files route tag origins", () => {
       .map((row) => row.detail)
       .join(" | ");
 
-    expect(plan).toContain("idx_file_tags_origin_file");
+    // A per-candidate-file equality probe on the primary key, not a scan or a
+    // materialized `IN (...)` list of every attachment of the origin.
+    expect(plan).toContain("SEARCH ft EXISTS USING INDEX sqlite_autoindex_file_tags_1 (file_id=?)");
     expect(plan).not.toContain("SCAN file_tags");
+    expect(plan).not.toContain("idx_file_tags_origin");
   });
 
   it("rejects unknown origins with a reason", async () => {

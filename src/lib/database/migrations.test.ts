@@ -136,7 +136,7 @@ describe("dossier schema migration", () => {
     ).toBeUndefined();
   });
 
-  it("replaces the origin-only tag index with the origin/file composite", () => {
+  it("keeps no origin index on file_tags", () => {
     const sqlite = open();
     initializeDatabaseSchema(sqlite);
 
@@ -147,8 +147,58 @@ describe("dossier schema migration", () => {
       .all() as Array<{ name: string }>;
     const names = indexes.map((index) => index.name);
 
-    expect(names).toContain("idx_file_tags_origin_file");
+    expect(names).toContain("idx_file_tags_tag_id");
     expect(names).not.toContain("idx_file_tags_origin");
+    expect(names).not.toContain("idx_file_tags_origin_file");
+  });
+
+  it("drops an origin index left behind by the earlier draft of v5", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    // The first iteration of this unreleased migration added the composite,
+    // so a development database can still carry it.
+    sqlite.exec(`CREATE INDEX idx_file_tags_origin_file ON file_tags(origin, file_id)`);
+    sqlite.exec(`CREATE INDEX idx_file_tags_origin ON file_tags(origin)`);
+
+    initializeDatabaseSchema(sqlite);
+
+    const names = (
+      sqlite
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'file_tags'",
+        )
+        .all() as Array<{ name: string }>
+    ).map((index) => index.name);
+
+    expect(names).not.toContain("idx_file_tags_origin_file");
+    expect(names).not.toContain("idx_file_tags_origin");
+  });
+
+  it("refreshes file_tags statistics when it drops the origin index", () => {
+    const sqlite = open();
+    initializeDatabaseSchema(sqlite);
+    sqlite.exec(`CREATE INDEX idx_file_tags_origin ON file_tags(origin)`);
+    sqlite.exec(`INSERT INTO files (id, path, filename) VALUES ('f1', '/lib/f1.wav', 'f1.wav')`);
+    sqlite.exec(`INSERT INTO tags (id, name) VALUES ('t1', 'thunder')`);
+    sqlite.exec(
+      `INSERT INTO file_tags (file_id, tag_id, origin) VALUES ('f1', 't1', 'deterministic')`,
+    );
+    // Stale statistics: a database whose origin index was analyzed long before
+    // the remaining rows arrived.
+    sqlite.exec(`ANALYZE file_tags`);
+    sqlite.exec(`UPDATE sqlite_stat1 SET stat = '999999 999999' WHERE tbl = 'file_tags'`);
+
+    initializeDatabaseSchema(sqlite);
+
+    // Only a fresh ANALYZE replaces the stale row count; without it the
+    // coverage queries plan from 999,999 attachments and scan `file_tags`.
+    const rows = sqlite
+      .prepare("SELECT idx, stat FROM sqlite_stat1 WHERE tbl = 'file_tags'")
+      .all() as Array<{ idx: string; stat: string }>;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.stat.split(" ")[0]).not.toBe("999999");
+    const primary = rows.find((row) => row.idx === "sqlite_autoindex_file_tags_1");
+    expect(primary?.stat.split(" ")[0]).toBe("1");
   });
 
   it("keeps an unchanged filename out of the FTS index but rewrites a rename", () => {

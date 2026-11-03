@@ -51,10 +51,12 @@ export const fileTags = sqliteTable(
     confidence: real('confidence'),
     createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   },
+  // The primary key `(file_id, tag_id)` serves the origin `EXISTS` probe and
+  // per-file attachment reads; `tag_id` serves reverse lookups. No origin
+  // index: it would not change any plan and would tax every attachment write.
   (table) => [
     primaryKey({ columns: [table.fileId, table.tagId] }),
     index('idx_file_tags_tag_id').on(table.tagId),
-    index('idx_file_tags_origin_file').on(table.origin, table.fileId),
   ],
 );
 

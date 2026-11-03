@@ -19,10 +19,12 @@ function tagIdSubselect(context: FileRepositoryContext, tagId: string) {
 
 /**
  * A file belongs to an origin when it has any attachment of that origin.
- * `EXISTS` probes `idx_file_tags_origin_file (origin, file_id)` once per
- * candidate file and stops at the first match. The previous
- * `id IN (SELECT file_id FROM file_tags WHERE origin = ?)` materialized the
- * whole origin population and scanned `file_tags` for every count and page.
+ * `EXISTS` probes the attachments of one candidate file through the
+ * `file_tags` primary key `(file_id, tag_id)` and stops at the first match.
+ * The previous `id IN (SELECT file_id FROM file_tags WHERE origin = ?)`
+ * materialized the whole origin population for every count and page. The
+ * probe needs no origin index: it is an equality lookup on `file_id`, and the
+ * origin column is read once per candidate row.
  */
 function tagOriginFilter(context: FileRepositoryContext, origin: TagOrigin) {
   return exists(

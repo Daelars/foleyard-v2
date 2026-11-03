@@ -121,7 +121,11 @@ describe("auto-tag coverage aggregate", () => {
       )
       .all() as Array<{ detail: string }>;
     const details = plan.map((row) => row.detail).join(" | ");
-    expect(details).toContain("idx_file_tags_origin");
+    // Driven by `files` with one equality probe per candidate file on the
+    // `file_tags` primary key; `file_tags` is never scanned for the page.
+    expect(details).toContain("SEARCH ft USING INDEX sqlite_autoindex_file_tags_1 (file_id=?)");
+    expect(details).not.toContain("SCAN ft");
+    expect(details).not.toContain("idx_file_tags_origin");
     expect(details).not.toContain("SCAN files");
   });
 });

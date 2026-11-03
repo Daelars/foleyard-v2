@@ -30,10 +30,11 @@ export interface AudioFileRepository {
   upsertFile(record: ScanFileRecord): void;
   batchTouchFiles(entries: AudioFileTouchEntry[], now: string): void;
   /**
-   * Timestamp-only touch for rows already known to be active with
-   * unchanged ownership: updates last_scanned_at and updated_at without
-   * rewriting removed_at or library_root. Cheaper under the browse indexes
-   * than the generic touch, which is kept for restore/ownership changes.
+   * Timestamp-only touch for rows already known to be active: updates
+   * last_scanned_at and updated_at without rewriting removed_at or
+   * library_root, and so stays out of the browse indexes. The scan no longer
+   * calls it — unchanged rows are not rewritten at all — but restore and
+   * ownership flows keep the narrower write.
    */
   batchTouchActiveFiles(paths: string[], now: string): void;
   batchUpsertFiles(records: ScanFileRecord[], now: string): void;

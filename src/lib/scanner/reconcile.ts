@@ -33,7 +33,8 @@ function metadataOutcomeSettled(
   );
 }
 
-export async function processDiscoveredBatch(context: ScanPhaseContext, filePaths: string[], normalizedRoot: string, lastScannedAt: string, seenPaths: Set<string>, metadataQueue: ReturnType<typeof createMetadataQueue>, arrivals: string[]) {    const existingByPath = new Map(
+export async function processDiscoveredBatch(context: ScanPhaseContext, filePaths: string[], normalizedRoot: string, lastScannedAt: string, seenPaths: Set<string>, metadataQueue: ReturnType<typeof createMetadataQueue>, arrivals: string[]) {
+    const existingByPath = new Map(
       context.fileRepo.getScanExistingRows(filePaths).map((file) => [file.path, file]),
     );
     // Metadata refreshes to queue for files whose row itself is unchanged.

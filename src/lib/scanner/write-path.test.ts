@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createTestDatabase, type TestDatabase } from "@/test/fixtures";
 import { SqliteAudioFileRepository } from "@/lib/database/file-repository";
+import { METADATA_EXTRACTION_VERSION } from "@/lib/metadata";
 import { ScanRunner } from "@/lib/scanner/scan-runner";
 import type { FileSystemSeam, MetadataSeam } from "@/lib/scanner/types";
 
@@ -231,7 +232,11 @@ describe("scan write path", () => {
           "SELECT metadata_outcome_size AS size, metadata_outcome_mtime_ms AS mtime, metadata_outcome_version AS version FROM files WHERE path = ?",
         )
         .get(filePath) as { size: number; mtime: number; version: number };
-      expect(settled).toEqual({ size: 1_024, mtime: 1_700_000_000_000, version: 2 });
+      expect(settled).toEqual({
+        size: 1_024,
+        mtime: 1_700_000_000_000,
+        version: METADATA_EXTRACTION_VERSION,
+      });
 
       // A plain rescan leaves it completely alone: no extraction, no write,
       // no arrival (so no phantom Auto Tag job).
@@ -258,15 +263,15 @@ describe("scan write path", () => {
       // So does an extractor upgrade: an outcome recorded by an older version
       // no longer accounts for the row.
       sqlite
-        .prepare("UPDATE files SET metadata_outcome_version = 1 WHERE path = ?")
-        .run(filePath);
+        .prepare("UPDATE files SET metadata_outcome_version = ? WHERE path = ?")
+        .run(METADATA_EXTRACTION_VERSION - 1, filePath);
       const bumped = await runToIdle(runner);
       expect(bumped.updated).toBe(1);
       expect(bumped.metadataProcessed).toBe(1);
       const reRecorded = sqlite
         .prepare("SELECT metadata_outcome_version AS version FROM files WHERE path = ?")
         .get(filePath) as { version: number };
-      expect(reRecorded.version).toBe(2);
+      expect(reRecorded.version).toBe(METADATA_EXTRACTION_VERSION);
     } finally {
       sqlite.close();
     }

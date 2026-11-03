@@ -163,8 +163,6 @@ export class ScanRunner implements ScannerService {
     this.status.failed = this.status.errors;
   }
 
-  
-
   private flushMetadataUpdates(metadataUpdates: MetadataUpdateRecord[]) {
     if (metadataUpdates.length === 0) {
       return;
@@ -281,9 +279,10 @@ export class ScanRunner implements ScannerService {
       // Refresh SQLite query statistics after the import so browse queries
       // get the ordered index plans the statistics were measured for. A full
       // ANALYZE only when the run moved enough rows (first scan or >10% of the
-      // index); a small or empty rescan stays on `PRAGMA optimize` so it writes
-      // nothing to the WAL. This runs outside the interactive request path; a
-      // failure is not worth failing the scan over.
+      // index); a smaller change set falls back to `PRAGMA optimize`, and a
+      // rescan that wrote nothing skips statistics entirely (no WAL growth).
+      // This runs outside the interactive request path; a failure is not worth
+      // failing the scan over.
       try {
         this.fileRepo.analyzeStatistics({
           changedRows: this.status.added + this.status.updated + this.status.removed,

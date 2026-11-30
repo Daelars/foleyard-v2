@@ -1,26 +1,25 @@
 /*
- * The V8 workspace column (V8 redesign, pieces 7 and 8).
+ * The workspace column — V9.1's inbox.
  *
- * Geometry from V8: a 256px column with a hairline right edge, 36px rows,
- * 32px section heads, an 18px glyph slot, 6px radii, and a top half that
- * scrolls while the Extensions section sinks to the base (capped at 60% of
- * the column). The desktop mount resizes between 208 and 380px through the
- * same 6px handle V8 uses. Every colour is a `--fy-*` token from the variant
- * I scope or a translucent white step.
+ * Geometry from the prototype: a 280px inset panel with a hairline right
+ * edge, a 44px filter row, 32px rows, 28px section heads, a 16px glyph slot
+ * and 6px radii. The desktop mount resizes between 208 and 380px through the
+ * same 6px handle. Every colour is a `--fy-*` token from the variant I scope
+ * (themselves the dotlight tokens) or a translucent white step.
  */
 
 .v8sb {
   position: relative;
   display: flex;
-  width: 256px;
+  width: 280px;
   flex: 0 0 auto;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   border-right: 1px solid var(--fy-line);
-  background: var(--fy-canvas);
+  background: var(--fy-panel);
   color: var(--fy-text-1);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.35;
 }
 
@@ -38,32 +37,69 @@
   background: transparent;
 }
 
-/* --- Regions --------------------------------------------------------------- */
+/* --- Filter --------------------------------------------------------------- */
 
-.v8sb-brand {
+.v8sb-filter {
   display: flex;
-  flex: 0 0 92px;
+  height: 44px;
+  flex: 0 0 44px;
   align-items: center;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 10px 0 12px;
 }
 
-.v8sb-brand-name {
+.v8sb-filter-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--fy-text-4);
+  stroke-width: 1.8;
+}
+
+.v8sb-filter input {
+  min-width: 0;
+  flex: 1;
+  border: none;
+  outline: none;
+  background: none;
   color: var(--fy-text-1);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font: inherit;
+  font-size: 13px;
 }
 
-.v8sb-brand-name::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 8px;
-  border-radius: 2px;
-  background: var(--accent-fill);
-  vertical-align: 1px;
+.v8sb-filter input::placeholder {
+  color: var(--fy-text-4);
 }
+
+.v8sb-filter input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.v8sb-filter-add {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8sb-filter-add:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+}
+
+.v8sb-filter-add svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.9;
+}
+
+/* --- Regions --------------------------------------------------------------- */
 
 .v8sb-top {
   display: flex;
@@ -71,7 +107,7 @@
   min-height: 0;
   flex-direction: column;
   overflow-y: auto;
-  padding: 8px 6px 4px;
+  padding: 2px 6px 4px;
   scrollbar-width: none;
 }
 
@@ -104,10 +140,15 @@
   display: none;
 }
 
-
 .v8sb-list {
   display: flex;
   flex-direction: column;
+}
+
+.v8sb-empty {
+  padding: 10px 8px;
+  color: var(--fy-text-4);
+  font-size: 12px;
 }
 
 /* --- Rows ------------------------------------------------------------------ */
@@ -121,9 +162,9 @@
   position: relative;
   display: flex;
   width: 100%;
-  height: 36px;
+  height: 32px;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 0 8px;
   border-radius: 6px;
   color: var(--fy-text-2);
@@ -137,19 +178,20 @@
 .v8sb-head-toggle:focus-visible,
 .v8sb-head-manage:focus-visible,
 .v8sb-pin:focus-visible,
-.v8sb-foot-btn:focus-visible {
+.v8sb-foot-btn:focus-visible,
+.v8sb-filter-add:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--fy-focus);
 }
 
 .v8sb-row:hover .v8sb-row-main,
 .v8sb-row:focus-within .v8sb-row-main {
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--dl-hover);
   color: var(--fy-text-1);
 }
 
 .v8sb-row[data-active="true"] .v8sb-row-main {
-  background: rgba(255, 255, 255, 0.075);
+  background: var(--dl-fill);
   color: var(--fy-text-1);
 }
 
@@ -157,7 +199,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: -0.003em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -183,16 +225,16 @@
 
 .v8sb-icon {
   display: grid;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   place-items: center;
   color: var(--fy-text-4);
 }
 
 .v8sb-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   stroke-width: 1.6;
 }
 
@@ -236,19 +278,19 @@
 }
 
 /* The head reserves the manage button's slot, and the chevron sits past it at
-   the row's right inset: sliders then chevron, as in V8. */
+   the row's right inset. */
 .v8sb-head-toggle {
   display: flex;
   width: 100%;
-  height: 32px;
+  height: 28px;
   min-width: 0;
   flex: 1;
   align-items: center;
   gap: 8px;
   padding: 0 34px 0 8px;
   border-radius: 6px;
-  color: var(--fy-text-3);
-  font-size: 12px;
+  color: var(--fy-text-4);
+  font-size: 11.5px;
   font-weight: 500;
   text-align: left;
   transition: color 140ms ease;
@@ -269,7 +311,7 @@
   height: 1px;
   flex: 1;
   min-width: 8px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--fy-line);
 }
 
 .v8sb-chev {
@@ -289,7 +331,7 @@
 
 .v8sb-head-manage {
   position: absolute;
-  top: 6px;
+  top: 4px;
   right: 22px;
   display: grid;
   width: 20px;
@@ -324,21 +366,19 @@
 }
 
 /* The badge is the status; the pin verb takes its slot on hover or keyboard
-   focus. A mouse click focuses the row too, so the pin uses :focus-visible:
-   an open row shows only its status, as in V8. */
+   focus. */
 .v8sb-ext:hover .v8sb-badge,
 .v8sb-ext:has(:focus-visible) .v8sb-badge {
   opacity: 0;
 }
 
-/* The group's chevron is a hint, not a status: dimmer than the row's text. */
 .v8sb-group .v8sb-chev {
   color: var(--fy-text-4);
 }
 
 .v8sb-pin {
   position: absolute;
-  top: 6px;
+  top: 4px;
   right: 6px;
   display: grid;
   width: 24px;
@@ -397,10 +437,10 @@
 }
 
 .v8sb-item .v8sb-row-main {
-  height: 32px;
-  padding-left: 35px;
+  height: 30px;
+  padding-left: 32px;
   color: var(--fy-text-3);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .v8sb-item .v8sb-row-main:hover {
@@ -408,22 +448,21 @@
 }
 
 /* An extension's shelf sits in its nest: no head of its own and no extra
-   inset — the nest's own 6px is the shelf's indent, as in V8. */
+   inset — the nest's own 6px is the shelf's indent. */
 .v8sb-shelf {
   padding: 0;
 }
 
-/* The "Show N more" line and the tail verb sit under the names they follow. */
 .v8sb-nest .v8sb-shelf .v8sh-more {
-  padding-left: 33px;
+  padding-left: 30px;
 }
 
 /* --- Footer ---------------------------------------------------------------- */
 
 .v8sb-foot {
   display: flex;
-  flex: 0 0 40px;
-  height: 40px;
+  flex: 0 0 36px;
+  height: 36px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -433,8 +472,8 @@
 
 .v8sb-foot-btn {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   margin-left: auto;
   place-items: center;
   border-radius: 6px;
@@ -450,8 +489,8 @@
 }
 
 .v8sb-foot-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   stroke-width: 1.6;
 }
 

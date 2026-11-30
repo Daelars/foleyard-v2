@@ -11,8 +11,6 @@
 import type { ReactNode, Ref } from "react";
 import { FolderTree } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-
 import { V3SearchField } from "../search-field";
 
 import "./library-header.css";
@@ -47,9 +45,7 @@ export function V3LibraryHeader({
       <div className="v8lh-title">
         <h2>{title}</h2>
         {count === null ? null : (
-          <span className="v8lh-count font-mono">
-            {count} {count === 1 ? "file" : "files"}
-          </span>
+          <span className="v8lh-count font-mono">{count}</span>
         )}
       </div>
 
@@ -77,25 +73,23 @@ export function V3LibraryHeader({
         <div className="v8lh-density" role="group" aria-label="Row density">
           <button
             type="button"
-            className={cn("v8lh-density-btn", "font-mono")}
-            data-active={density === "dense" ? "true" : "false"}
-            aria-pressed={density === "dense"}
-            aria-label="Dense rows"
-            title="Dense rows · 44px"
-            onClick={() => onDensity("dense")}
-          >
-            44
-          </button>
-          <button
-            type="button"
-            className={cn("v8lh-density-btn", "font-mono")}
+            className="v8lh-density-btn"
             data-active={density === "comfortable" ? "true" : "false"}
             aria-pressed={density === "comfortable"}
             aria-label="Comfortable rows"
-            title="Comfortable rows · 60px"
             onClick={() => onDensity("comfortable")}
           >
-            60
+            Comfortable
+          </button>
+          <button
+            type="button"
+            className="v8lh-density-btn"
+            data-active={density === "dense" ? "true" : "false"}
+            aria-pressed={density === "dense"}
+            aria-label="Compact rows"
+            onClick={() => onDensity("dense")}
+          >
+            Compact
           </button>
         </div>
 

@@ -1,20 +1,19 @@
 "use client";
 
 // app-v3 adapter for FileTableFileRow: same selection/drag/toggle contract,
-// V8 row treatment (58x42 deterministic artwork tile carrying the real
-// waveform in the tile's ink, 15px cleaned title over a dim folder line, a
-// TAGS column of up to two chips that folds away while a file is open, the
-// length stacked over its extension, the prototype's red favourite star and
-// the desktop drag handle). A picked row carries an accent edge; a file
-// removed at the last scan reads dim and marked.
+// V9.1 row treatment — a 24px audition lead, the 13px cleaned title over a
+// dim folder line, a dotted waveform clip, the tags column (folds away while
+// a file is open), separate format and length columns, and the desktop drag
+// handle. A picked row carries an accent edge; a file removed at the last
+// scan reads dim and marked.
 //
 // The title is a display label, not the stored name: extension, library
 // marker and a leading track index are lifted out of the ellipsizing text and
 // the final digit-bearing token (`bpm-01`) is pinned so truncation never hides
 // it. The raw filename stays on the row title, in the dossier, on Copy name
 // and in the drag payload.
-import { memo, type CSSProperties } from "react";
-import { GripVertical } from "lucide-react";
+import { memo } from "react";
+import { GripVertical, Pause, Play } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -32,38 +31,6 @@ import {
   rowTagPreview,
 } from "./label";
 import { tableGridClass } from "./table-grid";
-
-/**
- * Artwork tones for the row tile, matching the prototype's `artwork.tsx`: a
- * muted ground with a light ink, picked by hashing the file's folder so every
- * sound from one folder shares its colour. The artwork is content, not chrome,
- * so the tint never leaks into buttons or navigation.
- */
-const TONES: ReadonlyArray<readonly [bg: string, ink: string]> = [
-  ["#1e3a38", "#8fd6c9"],
-  ["#3a2a22", "#e2a882"],
-  ["#282b42", "#a9b0ef"],
-  ["#3a3220", "#dcc07a"],
-  ["#2a3325", "#a9c795"],
-  ["#332639", "#cba6d6"],
-  ["#22303a", "#9fc3d6"],
-  ["#3a2428", "#e2a1a9"],
-];
-
-type ToneStyle = CSSProperties & {
-  "--v8t-tone": string;
-  "--v8t-tone-ink": string;
-};
-
-function rowTone(file: FileTableFileRecord): { style: ToneStyle; ink: string } {
-  const source = file.directory ?? file.path;
-  let hash = 0;
-  for (let index = 0; index < source.length; index += 1) {
-    hash = (hash * 31 + source.charCodeAt(index)) >>> 0;
-  }
-  const [bg, ink] = TONES[hash % TONES.length];
-  return { style: { "--v8t-tone": bg, "--v8t-tone-ink": ink }, ink };
-}
 
 function tagTitle(tag: FileTableFileRecord["tags"][number]): string {
   if (tag.origin === "manual") return "Added by hand";
@@ -92,6 +59,7 @@ export const V3FileRow = memo(function V3FileRow({
   virtualIndex,
   start,
   compact,
+  dense = false,
   isActive,
   onRowFocus,
   ariaRowIndex,
@@ -122,6 +90,8 @@ export const V3FileRow = memo(function V3FileRow({
   start: number;
   /** A file is open in the dossier: the tags column is folded away. */
   compact: boolean;
+  /** Dense rows use the 16px clip. */
+  dense?: boolean;
   /** The roving tabindex row: its select cell and play button are the tab stops. */
   isActive: boolean;
   onRowFocus: (index: number) => void;
@@ -133,7 +103,6 @@ export const V3FileRow = memo(function V3FileRow({
 }) {
   const missing = Boolean(file.removedAt);
   const playing = isSelected && isSelectedFilePlaying;
-  const tone = rowTone(file);
   const label = cleanFileLabel(file.filename, file.directory);
   const folders = folderSegments(file.directory);
   const parent = folders.length > 0 ? folders[folders.length - 1] : null;
@@ -167,13 +136,13 @@ export const V3FileRow = memo(function V3FileRow({
       }
       onContextMenu={(event) => onContextMenu(event, file)}
     >
-      <div role="gridcell" className="v8t-art-cell">
+      <div role="gridcell" className="v8t-play-cell">
         <button
           type="button"
-          className="v8t-art"
-          style={tone.style}
+          className="v8t-play"
           tabIndex={isActive ? 0 : -1}
           data-row-target="play"
+          data-playing={playing ? "true" : undefined}
           onFocus={() => onRowFocus(virtualIndex)}
           disabled={missing}
           aria-label={playing ? `Pause ${label.name}` : `Play ${label.name}`}
@@ -182,16 +151,11 @@ export const V3FileRow = memo(function V3FileRow({
             onSelect(file, virtualIndex);
           }}
         >
-          <span className="v8t-art-wave">
-            <RowWaveform
-              fileId={file.id}
-              sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
-              active={isSelected}
-              barColor={tone.ink}
-              height={26}
-              barRadius={1}
-            />
-          </span>
+          {playing ? (
+            <Pause className="v8t-play-icon" aria-hidden />
+          ) : (
+            <Play className="v8t-play-icon" aria-hidden />
+          )}
         </button>
       </div>
       <div
@@ -239,6 +203,20 @@ export const V3FileRow = memo(function V3FileRow({
           </span>
         ) : null}
       </div>
+      <div role="gridcell" className="v8t-clip-cell">
+        <span className="v8t-clip">
+          <RowWaveform
+            fileId={file.id}
+            sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
+            active={isSelected}
+            barColor={playing ? "var(--dl-blue)" : "var(--fy-text-2)"}
+            height={dense ? 16 : 24}
+            barWidth={2}
+            barGap={1}
+            barRadius={1}
+          />
+        </span>
+      </div>
       {compact ? null : (
         <div role="gridcell" className="v8t-tags hidden md:flex">
           {tags.shown.length === 0 ? (
@@ -265,9 +243,11 @@ export const V3FileRow = memo(function V3FileRow({
           )}
         </div>
       )}
+      <div role="gridcell" className="v8t-format-cell">
+        {extension ? <span className="v8t-format">{extension}</span> : null}
+      </div>
       <div role="gridcell" className="v8t-duration">
         <span className="v8t-duration-value">{formatLength(file.duration)}</span>
-        {extension ? <span className="v8t-format">{extension}</span> : null}
       </div>
       {desktop ? (
         <div role="gridcell" className="v8t-grip-cell">

@@ -48,13 +48,13 @@
   height: 54px;
   flex: 0 0 54px;
   border-radius: 50%;
-  background: var(--fy-accent);
-  color: #1a0805;
+  background: var(--dl-blue);
+  color: #ffffff;
   transition: background-color 120ms ease;
 }
 
 .ds-play:hover {
-  background: var(--fy-accent-hover);
+  background: var(--dl-focus);
 }
 
 .ds-play svg {
@@ -109,7 +109,7 @@
   top: -2px;
   z-index: 2;
   height: 2px;
-  background: var(--fy-accent);
+  background: var(--dl-blue);
   pointer-events: none;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .ds-band[data-drag="true"] .ds-handle::after {
-  background: var(--fy-accent);
+  background: var(--dl-blue);
 }
 
 .ds-handle:focus-visible {

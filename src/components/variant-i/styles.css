@@ -51,7 +51,9 @@
   /* The kit's fourth tier is 2.9:1; the surface's data (paths, counts, times)
      needs a legible floor. */
   --fy-text-4: #83838b;
-  /* dotlight has no accent: emphasis is the primary text, selection is blue. */
+  /* dotlight has no accent colour: emphasis is primary text. The one
+     primary action — play — takes the kit's blue explicitly, not through
+     this token, so buttons stay solid white. */
   --fy-accent: var(--dl-text-1);
   --fy-accent-hover: #ffffff;
   --fy-accent-soft: var(--dl-fill);

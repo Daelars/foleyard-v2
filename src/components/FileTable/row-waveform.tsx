@@ -19,6 +19,8 @@ export function RowWaveform({
   barColor,
   height = 34,
   barRadius = 999,
+  barWidth = 3,
+  barGap = 1,
 }: {
   fileId: string;
   sourceVersion: string;
@@ -27,6 +29,8 @@ export function RowWaveform({
   barColor?: string;
   height?: number;
   barRadius?: number;
+  barWidth?: number;
+  barGap?: number;
 }) {
   const [peaks, setPeaks] = useState<number[]>([]);
 
@@ -44,8 +48,8 @@ export function RowWaveform({
     <Waveform
       data={peaks}
       height={height}
-      barWidth={3}
-      barGap={1}
+      barWidth={barWidth}
+      barGap={barGap}
       barRadius={barRadius}
       barColor={barColor ?? (active ? "var(--accent-fill)" : "rgba(255,255,255,0.25)")}
       fadeEdges={false}

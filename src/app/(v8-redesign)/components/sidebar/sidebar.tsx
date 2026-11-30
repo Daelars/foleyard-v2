@@ -37,6 +37,8 @@ import {
   Heart,
   Package,
   Pin,
+  Plus,
+  Search,
   Settings,
   Shapes,
   SlidersHorizontal,
@@ -64,8 +66,8 @@ import "./sidebar.css";
 
 const OFF = -1;
 
-/** The V8 column's measured width: 256 default, 208–380, 16px arrow steps. */
-const DEFAULT_WIDTH = 256;
+/** The V9.1 column's measured width: 280 default, 208–380, 16px arrow steps. */
+const DEFAULT_WIDTH = 280;
 const MIN_WIDTH = 208;
 const MAX_WIDTH = 380;
 const WIDTH_STEP = 16;
@@ -441,6 +443,7 @@ export function V3WorkspaceSidebar({
   // catalog has loaded, so the stored list can never change server-rendered
   // markup (the same pattern as zoom and the other renderer preferences).
   const [pinned, setPinned] = useState<string[]>(loadPinnedExtensions);
+  const [filter, setFilter] = useState("");
 
   const running = useV2RunningExtensions(hasLibrary && extensions.length > 0);
   const columnRef = useRef<HTMLDivElement>(null);
@@ -480,6 +483,31 @@ export function V3WorkspaceSidebar({
 
   const pinnedExtensions = extensions.filter((extension) => pinned.includes(extension.id));
   const moreExtensions = extensions.filter((extension) => !pinned.includes(extension.id));
+
+  // The column's one filter: places, collections and extensions narrow
+  // together. A non-empty filter opens the sections it is searching.
+  const needle = filter.trim().toLowerCase();
+  const matches = (label: string) =>
+    needle.length === 0 || label.toLowerCase().includes(needle);
+  const showAllRow = matches("All files");
+  const showFavoritesRow = matches("Favorites");
+  const showTagsRow = hasLibrary && matches("Tags");
+  const visibleCollections = collections.filter(
+    (collection) => !collection.isSmart && matches(collection.name),
+  );
+  const visiblePinned = pinnedExtensions.filter((extension) => matches(extension.name));
+  const visibleMore = moreExtensions.filter((extension) => matches(extension.name));
+  const showCollections = collectionsOpen || needle.length > 0;
+  const showExtensions = sectionOpen || needle.length > 0;
+  const showTools = toolsOpen || needle.length > 0;
+  const nothingMatched =
+    needle.length > 0 &&
+    !showAllRow &&
+    !showFavoritesRow &&
+    !showTagsRow &&
+    visibleCollections.length === 0 &&
+    visiblePinned.length === 0 &&
+    visibleMore.length === 0;
 
   const activePlaceKey =
     currentView === "favorites"
@@ -552,30 +580,50 @@ export function V3WorkspaceSidebar({
       style={resizable ? { width } : undefined}
       onKeyDown={handleKeyDown}
     >
-      <div className="v8sb-brand">
-        <span className="v8sb-brand-name">Foleyard</span>
+      <div className="v8sb-filter">
+        <Search className="v8sb-filter-icon" aria-hidden />
+        <input
+          type="search"
+          value={filter}
+          onChange={(event) => setFilter(event.currentTarget.value)}
+          placeholder="Filter inbox"
+          aria-label="Filter sidebar"
+        />
+        <button
+          type="button"
+          className="v8sb-filter-add"
+          aria-label="Add extension"
+          title="Add extension"
+          onClick={select(onManageExtensions)}
+        >
+          <Plus aria-hidden />
+        </button>
       </div>
 
       <nav aria-label="Primary" className="v8sb-top">
         <ul className="v8sb-list">
-          <PlaceRow
-            label="All files"
-            icon={Files}
-            count={libraryCount}
-            live={scanRunning ? `Scanning · ${scanPhase}` : undefined}
-            active={currentView === "all" || currentView === "directory"}
-            tabIndex={tabIndexFor("all")}
-            onSelect={select(onSelectAll)}
-          />
-          <PlaceRow
-            label="Favorites"
-            icon={Heart}
-            count={favoritesCount}
-            active={currentView === "favorites"}
-            tabIndex={tabIndexFor("favorites")}
-            onSelect={select(onSelectFavorites)}
-          />
-          {hasLibrary ? (
+          {showAllRow ? (
+            <PlaceRow
+              label="All files"
+              icon={Files}
+              count={libraryCount}
+              live={scanRunning ? `Scanning · ${scanPhase}` : undefined}
+              active={currentView === "all" || currentView === "directory"}
+              tabIndex={tabIndexFor("all")}
+              onSelect={select(onSelectAll)}
+            />
+          ) : null}
+          {showFavoritesRow ? (
+            <PlaceRow
+              label="Favorites"
+              icon={Heart}
+              count={favoritesCount}
+              active={currentView === "favorites"}
+              tabIndex={tabIndexFor("favorites")}
+              onSelect={select(onSelectFavorites)}
+            />
+          ) : null}
+          {showTagsRow ? (
             <PlaceRow
               label="Tags"
               icon={Tag}
@@ -591,34 +639,36 @@ export function V3WorkspaceSidebar({
           <section className="v8sb-section" aria-label="Collections">
             <SectionHead
               label="Collections"
-              open={collectionsOpen}
+              open={showCollections}
               manageLabel="Manage collections"
               tabIndex={OFF}
               onToggle={() => setCollectionsOpen((open) => !open)}
               onManage={select(onManageCollections)}
             />
-            {collectionsOpen ? (
+            {showCollections && visibleCollections.length > 0 ? (
               <ul className="v8sb-list">
-                {collections
-                  .filter((collection) => !collection.isSmart)
-                  .map((collection) => {
-                    const key = `collection:${collection.id}`;
-                    return (
-                      <PlaceRow
-                        key={key}
-                        label={collection.name}
-                        icon={Folder}
-                        tint={collection.color}
-                        count={collection.fileCount}
-                        active={currentView === "collection" && selectedCollection === collection.id}
-                        tabIndex={tabIndexFor(key)}
-                        onSelect={select(() => onSelectCollection(collection.id))}
-                      />
-                    );
-                  })}
+                {visibleCollections.map((collection) => {
+                  const key = `collection:${collection.id}`;
+                  return (
+                    <PlaceRow
+                      key={key}
+                      label={collection.name}
+                      icon={Folder}
+                      tint={collection.color}
+                      count={collection.fileCount}
+                      active={currentView === "collection" && selectedCollection === collection.id}
+                      tabIndex={tabIndexFor(key)}
+                      onSelect={select(() => onSelectCollection(collection.id))}
+                    />
+                  );
+                })}
               </ul>
             ) : null}
           </section>
+        ) : null}
+
+        {nothingMatched ? (
+          <p className="v8sb-empty">No matches</p>
         ) : null}
       </nav>
 
@@ -626,25 +676,25 @@ export function V3WorkspaceSidebar({
         <section className="v8sb-base" aria-label="Extensions">
           <SectionHead
             label="Extensions"
-            open={sectionOpen}
+            open={showExtensions}
             manageLabel="Manage extensions"
             tabIndex={OFF}
             onToggle={() => setSectionOpen((open) => !open)}
             onManage={select(onManageExtensions)}
           />
-          {sectionOpen && extensions.length > 0 ? (
+          {showExtensions && (visiblePinned.length > 0 || visibleMore.length > 0) ? (
             <ul className="v8sb-list">
-              {pinnedExtensions.map((extension) => extensionRow(extension))}
-              {moreExtensions.length > 0 ? (
+              {visiblePinned.map((extension) => extensionRow(extension))}
+              {visibleMore.length > 0 ? (
                 <GroupRow
                   label="More tools"
-                  open={toolsOpen}
-                  count={toolsOpen ? 0 : moreExtensions.length}
-                  running={!toolsOpen && moreExtensions.some((entry) => running.has(entry.id))}
+                  open={showTools}
+                  count={showTools ? 0 : visibleMore.length}
+                  running={!showTools && visibleMore.some((entry) => running.has(entry.id))}
                   tabIndex={OFF}
                   onToggle={() => setToolsOpen((open) => !open)}
                 >
-                  {moreExtensions.map((extension) => extensionRow(extension, 1))}
+                  {visibleMore.map((extension) => extensionRow(extension, 1))}
                 </GroupRow>
               ) : null}
             </ul>

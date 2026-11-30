@@ -169,7 +169,7 @@ export const V3FileTable = memo(function V3FileTable({
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => (density === "dense" ? 44 : 60),
+    estimateSize: () => (density === "dense" ? 36 : 44),
     // The column head sticks inside the scrollport; rows measure from below it.
     scrollMargin,
     // Visible rows plus a small buffer. A larger overscan mounted dozens of
@@ -360,7 +360,7 @@ export const V3FileTable = memo(function V3FileTable({
         aria-multiselectable={isGrid ? true : undefined}
         aria-rowcount={isGrid ? items.length + (showHeader ? 1 : 0) : undefined}
         aria-colcount={
-          isGrid ? (compact ? 3 : 4) + (desktopActions.desktop ? 1 : 0) : undefined
+          isGrid ? (compact ? 5 : 6) + (desktopActions.desktop ? 1 : 0) : undefined
         }
         onKeyDown={handleRowKeyDown}
         onScroll={() => {
@@ -390,11 +390,17 @@ export const V3FileTable = memo(function V3FileTable({
               onClick={() => onFlipSort("filename")}
               withSemantics={isGrid}
             />
+            <span role={headCellRole} aria-label="Waveform">
+              <span className="sr-only">Waveform</span>
+            </span>
             {compact ? null : (
               <span role={headCellRole} aria-label="Tags" className="hidden md:block">
                 Tags
               </span>
             )}
+            <span role={headCellRole} aria-label="Format">
+              Format
+            </span>
             <SortHead
               label="Length"
               active={sortKey === "duration"}
@@ -455,6 +461,7 @@ export const V3FileTable = memo(function V3FileTable({
                   desktop={desktopActions.desktop}
                   file={file}
                   compact={compact}
+                  dense={density === "dense"}
                   duplicateLabel={duplicateLabels.has(labelKey(rowLabel))}
                   browsingFolder={
                     Boolean(browsingDirectory) &&

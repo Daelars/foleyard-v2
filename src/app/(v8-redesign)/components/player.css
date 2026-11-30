@@ -196,7 +196,7 @@
 }
 
 .v8p-wave-bars i[data-on="true"] {
-  background: var(--fy-accent);
+  background: var(--dl-blue);
 }
 
 .v8p-wave-input {
@@ -374,8 +374,8 @@
   flex: 0 0 32px;
   place-items: center;
   border-radius: 50%;
-  background: var(--fy-accent);
-  color: #1a0805;
+  background: var(--dl-blue);
+  color: #ffffff;
   transition:
     background-color 120ms ease,
     transform 120ms ease;
@@ -388,7 +388,7 @@
 }
 
 .v8p-round:hover:not(:disabled) {
-  background: var(--fy-accent-hover);
+  background: var(--dl-focus);
   transform: scale(1.05);
 }
 

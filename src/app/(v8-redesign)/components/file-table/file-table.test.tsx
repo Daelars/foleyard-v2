@@ -114,7 +114,7 @@ describe("V3FileTable V8 surfaces", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
-    expect(screen.getByText("1 file")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
     expect(screen.getByLabelText("Row density")).toBeTruthy();
   });
 
@@ -181,13 +181,13 @@ describe("V3FileTable V8 surfaces", () => {
     expect(dir?.children.length).toBe(head?.children.length);
   });
 
-  it("heads the tags and length columns but no separate format column", () => {
+  it("heads the name, waveform, tags, format and length columns", () => {
     const { container } = renderTable({ selectedFileId: null });
     const head = container.querySelector(".v8t-head");
     expect(head?.textContent).toContain("Tags");
+    expect(head?.textContent).toContain("Format");
     expect(head?.textContent).toContain("Length");
-    expect(head?.textContent).not.toContain("Format");
-    expect(head?.textContent).not.toContain("Wave");
+    expect(head?.textContent).toContain("Waveform");
   });
 
   it("hides the tags column while a file is open", () => {
@@ -384,14 +384,16 @@ describe("V3FileTable grid semantics", () => {
     });
     const grid = screen.getByRole("grid", { name: "All files" });
     expect(grid.getAttribute("aria-rowcount")).toBe("4");
-    expect(grid.getAttribute("aria-colcount")).toBe("4");
+    expect(grid.getAttribute("aria-colcount")).toBe("6");
 
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(4);
     expect(rows[0].getAttribute("aria-rowindex")).toBe("1");
     expect(rows[1].getAttribute("aria-rowindex")).toBe("2");
-    expect(screen.getAllByRole("gridcell").length).toBe(3 * 4);
-    expect(container.querySelectorAll('[role="columnheader"]')).toHaveLength(4);
+    // Two file rows expose six cells; the folder row exposes four (its empty
+    // clip and format cells are decorative and hidden from the tree).
+    expect(screen.getAllByRole("gridcell").length).toBe(16);
+    expect(container.querySelectorAll('[role="columnheader"]')).toHaveLength(6);
   });
 
   it("reports the sort direction on the column head", () => {

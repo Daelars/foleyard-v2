@@ -32,12 +32,12 @@ describe("V3LibraryHeader", () => {
   it("shows the scope title and the real file count", () => {
     renderHeader();
     expect(screen.getByRole("heading", { name: "All files" })).toBeTruthy();
-    expect(screen.getByText("3 files")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
   });
 
   it("agrees with a single file", () => {
     renderHeader({ count: 1 });
-    expect(screen.getByText("1 file")).toBeTruthy();
+    expect(screen.getByText("1")).toBeTruthy();
   });
 
   it("omits the count when the population is unknown", () => {
@@ -86,12 +86,12 @@ describe("V3LibraryHeader", () => {
   it("switches row density", () => {
     const onDensity = vi.fn();
     renderHeader({ density: "comfortable", onDensity });
-    const dense = screen.getByRole("button", { name: "Dense rows" });
+    const compact = screen.getByRole("button", { name: "Compact rows" });
     const comfortable = screen.getByRole("button", { name: "Comfortable rows" });
-    expect(dense.getAttribute("aria-pressed")).toBe("false");
+    expect(compact.getAttribute("aria-pressed")).toBe("false");
     expect(comfortable.getAttribute("aria-pressed")).toBe("true");
 
-    fireEvent.click(dense);
+    fireEvent.click(compact);
     expect(onDensity).toHaveBeenCalledWith("dense");
     fireEvent.click(comfortable);
     expect(onDensity).toHaveBeenCalledWith("comfortable");
@@ -101,7 +101,11 @@ describe("V3LibraryHeader", () => {
     renderHeader();
     expect(screen.queryByRole("button", { name: "44" })).toBeNull();
     expect(screen.queryByRole("button", { name: "60" })).toBeNull();
-    const dense = screen.getByRole("button", { name: "Dense rows" });
-    expect(dense.getAttribute("title")).toContain("44px");
+    expect(screen.getByRole("button", { name: "Compact rows" }).textContent).toBe(
+      "Compact",
+    );
+    expect(
+      screen.getByRole("button", { name: "Comfortable rows" }).textContent,
+    ).toBe("Comfortable");
   });
 });

@@ -1,16 +1,15 @@
 /*
- * Library table in the V8 visual language (V8 redesign, piece 4).
+ * Library table — V9.1 geometry over the existing virtualized grid.
  *
- * Restyle only over the existing virtualized grid: same rows, selection,
- * keyboard, folder and menu behaviour. Typography, hairlines, row height,
- * the picked-row edge and the dimmed missing state read from the `--fy-*`
- * tokens in the variant I scope.
+ * Same rows, selection, keyboard, folder and menu behaviour. The visual
+ * language is dotlight's: a raised card, a 28px sticky column strip, 40px
+ * comfortable rows (32px dense) with a 4px gap, a 24px audition lead and a
+ * dotted waveform clip. Tokens resolve through the `--fy-*` bridge in the
+ * variant I scope; states use the kit's own fills.
  */
 
 .v8t {
-  /* AA muted text for path lines, counts and column headings: 6.0:1 on
-     --fy-canvas, 5.5:1 on --fy-panel, 5.0:1 on --fy-raised. The shared
-     --fy-text-4 (#56544f) measures 2.6:1 and stays on decorative glyphs. */
+  /* AA muted text for path lines, counts and column headings. */
   --v8t-muted: #8f8d88;
 
   display: flex;
@@ -18,28 +17,27 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
+  background: var(--fy-raised);
 }
 
 /* --- Breadcrumb ----------------------------------------------------------- */
 
 .v8t-crumbs {
   display: flex;
-  height: 36px;
-  flex: 0 0 36px;
+  height: 32px;
+  flex: 0 0 32px;
   align-items: center;
-  gap: 6px;
-  padding: 0 20px 0 14px;
+  gap: 4px;
+  padding: 0 12px 0 8px;
 }
 
-/* The prototype's `.t3-act`: a 24px square, 4px radius, a 14px stroke-1.7
-   ArrowLeft (`.v8-crumbs .t3-act svg`). */
 .v8t-back {
   display: grid;
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
   place-items: center;
-  border-radius: 4px;
+  border-radius: 6px;
   color: var(--fy-text-3);
   transition:
     background-color 120ms ease,
@@ -47,7 +45,7 @@
 }
 
 .v8t-back:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--fy-text-1);
 }
 
@@ -83,8 +81,8 @@
 .v8t-crumb button {
   max-width: 160px;
   overflow: hidden;
-  padding: 2px 5px;
-  border-radius: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
   color: var(--fy-text-3);
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -127,31 +125,39 @@
 
 /* --- Column head ---------------------------------------------------------- */
 
-/* The prototype's `.fy-table thead th`: 40px, a 12px cell inset inside the
-   table's 16px gutter, 11px uppercase at 0.1em, no hairline under it. */
 .v8t-head {
   position: sticky;
   top: 0;
   z-index: 2;
   display: grid;
-  height: 40px;
+  height: 28px;
   align-items: center;
   gap: 0;
   padding: 0;
-  background: var(--fy-canvas);
-  color: var(--v8t-muted);
+  background: var(--fy-raised);
+  box-shadow: inset 0 -1px 0 var(--fy-line);
+  color: var(--fy-text-4);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .v8t-head > * {
-  padding: 0 12px;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  padding: 0 10px;
 }
 
-/* The sortable heads are a columnheader wrapping the button, so the sort
-   button keeps its own role while the grid keeps its column semantics. */
+.v8t-head > *:first-child {
+  padding-left: 6px;
+}
+
+.v8t-head > *:last-child {
+  padding-right: 14px;
+}
+
 .v8t-headsort {
   display: flex;
   min-width: 0;
@@ -196,12 +202,6 @@
 
 /* --- Split pane ----------------------------------------------------------- */
 
-/* The prototype's `.fy-split-pane[data-detail="true"]`: the table keeps the
-   flexible column, the dossier takes `min(50%, 620px)` and only a hairline
-   separates them. `min-width: 0` is load-bearing: without it the sleeve's
-   nowrap filename becomes this flex item's automatic minimum size and the
-   pane eats the library column. The dossier's own stylesheet owns its border,
-   tone and the `flex: 1` that fills this column. */
 .v8t-split {
   display: flex;
   flex: 1;
@@ -210,14 +210,13 @@
 }
 
 .v8t-split-dossier {
-  flex: 0 0 min(50%, 620px);
+  flex: 0 0 392px;
   min-width: 0;
 }
 
-/* The prototype widens the detail column to 56% below 1240px. */
-@media (max-width: 1240px) {
+@media (max-width: 1180px) {
   .v8t-split-dossier {
-    flex-basis: 56%;
+    flex-basis: 340px;
   }
 }
 
@@ -227,14 +226,8 @@
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  /* The prototype's `.fy-shell .fy-table-scroll`: a 16px gutter and enough
-     room under the last row to scroll clear of the floating player. The
-     column head lives inside this scrollport so head and rows share one
-     measure, exactly as the prototype's sticky `thead` does.
-     The prototype's overlay scrollbar reserves no width; the shared
-     `foleyard-library-scroll` styling forces a classic gutter, so this
-     scrollport drops it to keep the table's 16px inset on both sides. */
-  padding: 0 16px 260px;
+  /* Room for the transport deck floating over the bottom of the pane. */
+  padding: 2px 8px 168px;
   scrollbar-width: none;
 }
 
@@ -249,41 +242,60 @@
   width: 100%;
 }
 
+/* The virtualizer's stride is 44px (40px row + 4px gap), so two hover fills
+   never touch. Cells carry the fill and the rounding, exactly like the
+   prototype's separated table rows. */
 .v8t-row {
   position: absolute;
   left: 0;
   top: 0;
   display: grid;
   width: 100%;
-  height: 60px;
+  height: 44px;
   cursor: pointer;
-  align-items: center;
+  align-items: start;
   gap: 0;
   padding: 0;
   outline: none;
-  transition: background-color 120ms ease;
 }
 
 .v8t-row > * {
-  padding: 0 12px;
+  display: flex;
+  height: 40px;
+  min-width: 0;
+  align-items: center;
+  padding: 0 10px;
+  transition: background-color 120ms ease;
+}
+
+.v8t-row > *:first-child {
+  border-radius: 6px 0 0 6px;
+  padding-left: 6px;
+}
+
+.v8t-row > *:last-child {
+  border-radius: 0 6px 6px 0;
+  padding-right: 14px;
 }
 
 .v8t[data-density="dense"] .v8t-row {
-  height: 44px;
+  height: 36px;
+}
+
+.v8t[data-density="dense"] .v8t-row > * {
+  height: 32px;
 }
 
 .v8t[data-density="dense"] .v8t-meta {
   display: none;
 }
 
-.v8t-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+.v8t-row:hover > * {
+  background: var(--dl-hover);
 }
 
-/* Focus lands on a cell, not the row: the row carries the roving highlight
-   and the focused cell draws the ring. */
-.v8t-row:focus-within {
-  background: rgba(255, 255, 255, 0.04);
+.v8t-row:focus-within > * {
+  background: var(--dl-hover);
 }
 
 .v8t-name:focus-visible {
@@ -292,102 +304,90 @@
   box-shadow: inset 0 0 0 2px var(--fy-focus);
 }
 
-.v8t-art:focus-visible,
+.v8t-play:focus-visible,
 .v8t-grip:focus-visible {
   outline: 2px solid var(--fy-focus);
   outline-offset: 2px;
 }
 
-.v8t-row[data-selected="true"] {
-  background: var(--fy-panel);
+.v8t-row[data-selected="true"] > * {
+  background: var(--dl-fill);
 }
 
-/* A picked row carries an accent rule at its edge, not a second selection
-   fill; it wins over the selected fill when both apply. */
-.v8t-row[data-picked="true"] {
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 2px 0 0 var(--fy-accent);
+.v8t-row[data-picked="true"] > * {
+  background: var(--dl-fill);
+}
+
+.v8t-row[data-picked="true"] > :first-child {
+  box-shadow: inset 2px 0 0 var(--dl-blue);
 }
 
 .v8t-row[data-missing="true"] {
   opacity: 0.45;
 }
 
-.v8t-tile,
-.v8t-art {
-  display: grid;
-  width: 40px;
-  height: 40px;
-  place-items: center;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--fy-text-3);
-  transition:
-    box-shadow 120ms ease,
-    color 120ms ease;
-}
+/* --- Audition lead -------------------------------------------------------- */
 
-/* The artwork and folder tile cells: the row's 12px inset now lives on the
-   grid cell, so the canvas, waveform and tile sit exactly as before. */
-.v8t-art-cell,
-.v8t-tile-cell {
-  display: flex;
-  align-items: center;
-}
-
-.v8t-grip-cell {
-  display: flex;
-  align-items: center;
-  /* The drag handle keeps the prototype's flush-right placement: the cell
-     itself carries no inset, so the 32px handle sits where it did before the
-     row's cells were wrapped. */
-  padding: 0;
+.v8t-play-cell {
   justify-content: flex-start;
 }
 
-/* The prototype's `.fy-art--table`: a 58x42 sleeve with the folder's muted
-   ground and its light ink, 12px in from the column edge. The real waveform
-   is drawn in that ink. */
-.v8t-art {
-  position: relative;
-  width: 58px;
-  height: 42px;
-  overflow: hidden;
-  padding: 0;
-  background: var(--v8t-tone, #232326);
-  color: var(--v8t-tone-ink, #f5f4f2);
+.v8t-play {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
-.v8t-tile {
-  padding: 0;
-}
-
-button.v8t-tile:hover:not(:disabled),
-button.v8t-art:hover:not(:disabled) {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+.v8t-play:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
   color: var(--fy-text-1);
 }
 
-.v8t-row[data-playing="true"] .v8t-tile,
-.v8t-row[data-playing="true"] .v8t-art {
-  box-shadow: 0 0 0 2px var(--fy-accent);
-  color: var(--fy-accent);
+.v8t-play:disabled {
+  opacity: 0.4;
 }
 
-.v8t-tile svg {
-  width: 14px;
-  height: 14px;
+.v8t-play[data-playing="true"] {
+  color: var(--dl-blue);
 }
 
-.v8t-art-wave {
-  display: block;
-  width: 76%;
-  overflow: hidden;
+.v8t-play-icon {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  stroke-width: 1;
 }
+
+.v8t-dir-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  color: var(--fy-text-4);
+}
+
+.v8t-dir-icon svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.7;
+}
+
+/* --- Name and its tail ---------------------------------------------------- */
 
 .v8t-name {
   position: relative;
-  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
 }
 
 .v8t-title {
@@ -396,22 +396,21 @@ button.v8t-art:hover:not(:disabled) {
   align-items: baseline;
   overflow: hidden;
   color: var(--fy-text-1);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
-/* The leading track number is metadata, not part of the name's measure. */
 .v8t-index {
   flex: none;
-  margin-right: 8px;
+  margin-right: 7px;
   color: var(--fy-text-3);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
-/* Only this span ellipsizes; the digit-bearing token stays whole. */
 .v8t-title-head {
   min-width: 0;
   overflow: hidden;
@@ -427,17 +426,16 @@ button.v8t-art:hover:not(:disabled) {
   display: flex;
   min-width: 0;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   overflow: hidden;
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--v8t-muted);
-  font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
-/* The cleaned folder line: one parent, or one more level when two rows share
-   a name. Slashes, not the stored backslashes. */
 .v8t-where {
   display: flex;
   min-width: 0;
@@ -452,7 +450,7 @@ button.v8t-art:hover:not(:disabled) {
 
 .v8t-where-sep {
   flex: none;
-  margin: 0 5px;
+  margin: 0 4px;
   color: var(--fy-text-4);
 }
 
@@ -462,8 +460,6 @@ button.v8t-art:hover:not(:disabled) {
   text-overflow: ellipsis;
 }
 
-/* The prototype's `.fy-row-flags`: the saved marker sits at the name cell's
-   trailing edge, a 13px accent star, not a column of its own. */
 .v8t-flags {
   position: absolute;
   top: 50%;
@@ -472,21 +468,138 @@ button.v8t-art:hover:not(:disabled) {
 }
 
 .v8t-flag {
-  color: var(--fy-accent);
-  font-size: 13px;
+  color: var(--fy-text-3);
+  font-size: 12px;
 }
 
 .v8t-missing {
   color: var(--fy-danger);
 }
 
+/* --- The clip ------------------------------------------------------------- */
+
+.v8t-clip-cell {
+  padding: 0 12px 0 6px;
+}
+
+.v8t-clip {
+  display: block;
+  width: 100%;
+  color: var(--fy-text-3);
+}
+
+/* --- Tags, format and length ---------------------------------------------- */
+
+.v8t-tags {
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.v8t-tag {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-2);
+  font-size: 11.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.v8t-tag[data-origin="semantic_ai"] {
+  background: rgba(185, 161, 224, 0.12);
+  color: #c9b6ee;
+}
+
+.v8t-tag-hash {
+  color: var(--fy-text-4);
+}
+
+.v8t-tag[data-origin="semantic_ai"] .v8t-tag-hash {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.v8t-tag-more {
+  flex: 0 0 auto;
+  color: var(--v8t-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.v8t-untagged {
+  color: var(--v8t-muted);
+  font-size: 11.5px;
+}
+
+.v8t-format-cell {
+  justify-content: flex-start;
+}
+
+.v8t-format {
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  text-transform: lowercase;
+}
+
+.v8t-duration {
+  justify-content: flex-end;
+  color: var(--fy-text-2);
+  text-align: right;
+}
+
+.v8t-duration-value {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+/* --- Folder rows ---------------------------------------------------------- */
+
+.v8t-dir .v8t-chev-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.v8t-dir .v8t-chev {
+  width: 14px;
+  height: 14px;
+  color: var(--fy-text-4);
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.v8t-dir:hover .v8t-chev {
+  color: var(--fy-text-2);
+  transform: translateX(2px);
+}
+
+/* --- Drag handle ---------------------------------------------------------- */
+
+.v8t-grip-cell {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  justify-content: flex-start;
+}
+
 .v8t-grip {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 999px;
   color: var(--fy-text-4);
   cursor: grab;
   opacity: 0;
@@ -512,103 +625,8 @@ button.v8t-art:hover:not(:disabled) {
 }
 
 .v8t-grip svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* --- Tags, format and length ---------------------------------------------- */
-
-.v8t-tags {
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.v8t-tag {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--fy-text-2);
-  font-size: 12.5px;
-  line-height: 19px;
-  white-space: nowrap;
-}
-
-.v8t-tag[data-origin="semantic_ai"] {
-  background: rgba(185, 161, 224, 0.12);
-  color: #c9b6ee;
-}
-
-.v8t-tag-hash {
-  color: var(--fy-text-4);
-}
-
-.v8t-tag[data-origin="semantic_ai"] .v8t-tag-hash {
-  color: inherit;
-  opacity: 0.7;
-}
-
-.v8t-tag-more {
-  flex: 0 0 auto;
-  color: var(--v8t-muted);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-}
-
-.v8t-untagged {
-  color: var(--v8t-muted);
-  font-size: 12.5px;
-}
-
-.v8t-format {
-  color: var(--fy-text-3);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  line-height: 14px;
-  text-transform: lowercase;
-}
-
-.v8t-duration {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  color: var(--fy-text-1);
-  text-align: right;
-}
-
-.v8t-duration-value {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  line-height: 16px;
-}
-
-/* --- Folder rows ---------------------------------------------------------- */
-
-.v8t-dir .v8t-chev-cell {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.v8t-dir .v8t-chev {
-  width: 14px;
-  height: 14px;
-  color: var(--fy-text-4);
-  transition:
-    color 120ms ease,
-    transform 120ms ease;
-}
-
-.v8t-dir:hover .v8t-chev {
-  color: var(--fy-text-2);
-  transform: translateX(2px);
+  width: 15px;
+  height: 15px;
 }
 
 /* --- Empty state ---------------------------------------------------------- */
@@ -616,7 +634,7 @@ button.v8t-art:hover:not(:disabled) {
 .v8t-empty {
   padding: 44px 12px;
   color: var(--fy-text-3);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .v8t-empty button {
@@ -628,8 +646,6 @@ button.v8t-art:hover:not(:disabled) {
 
 /* --- Failed load ---------------------------------------------------------- */
 
-/* A failed read is not an empty library: the error keeps the empty state's
-   quiet measure but leads with the problem and a Retry. */
 .v8t-error {
   max-width: 460px;
   padding: 44px 12px;
@@ -637,14 +653,14 @@ button.v8t-art:hover:not(:disabled) {
 
 .v8t-error-title {
   color: var(--fy-text-1);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .v8t-error-hint {
   margin-top: 4px;
   color: var(--fy-text-3);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .v8t-error button {
@@ -653,7 +669,7 @@ button.v8t-art:hover:not(:disabled) {
   border: 1px solid var(--fy-line-strong);
   border-radius: 6px;
   color: var(--fy-text-1);
-  font-size: 12.5px;
+  font-size: 12px;
   transition:
     background-color 120ms ease,
     border-color 120ms ease;
@@ -666,13 +682,11 @@ button.v8t-art:hover:not(:disabled) {
 
 /* --- Reduced motion ------------------------------------------------------- */
 
-/* Hover and state colours still land instantly; only the travel goes. */
 @media (prefers-reduced-motion: reduce) {
   .v8t-back,
   .v8t-crumb button,
-  .v8t-row,
-  .v8t-tile,
-  .v8t-art,
+  .v8t-row > *,
+  .v8t-play,
   .v8t-grip,
   .v8t-chev {
     transition: none;

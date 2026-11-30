@@ -305,12 +305,12 @@ describe("V3WorkspaceSidebar places", () => {
 });
 
 describe("V3WorkspaceSidebar column", () => {
-  it("is 256px wide by default and exposes the resize handle", () => {
+  it("is 280px wide by default and exposes the resize handle", () => {
     renderSidebar({ resizable: true });
     const column = document.querySelector<HTMLElement>(".v8sb");
-    expect(column?.style.width).toBe("256px");
+    expect(column?.style.width).toBe("280px");
     const handle = screen.getByRole("separator", { name: "Resize sidebar" });
-    expect(handle.getAttribute("aria-valuenow")).toBe("256");
+    expect(handle.getAttribute("aria-valuenow")).toBe("280");
     expect(handle.getAttribute("aria-valuemin")).toBe("208");
     expect(handle.getAttribute("aria-valuemax")).toBe("380");
   });
@@ -321,7 +321,7 @@ describe("V3WorkspaceSidebar column", () => {
     const handle = screen.getByRole("separator", { name: "Resize sidebar" });
 
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(column?.style.width).toBe("272px");
+    expect(column?.style.width).toBe("296px");
 
     for (let step = 0; step < 20; step += 1) {
       fireEvent.keyDown(handle, { key: "ArrowLeft" });

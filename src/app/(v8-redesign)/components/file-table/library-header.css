@@ -1,39 +1,39 @@
 /*
- * Library header bar — the V8 prototype's `.fy-library-head`
- * (`v3.css` 2122–2190): scope title and real count, the scoped search field,
- * the folder-browse toggle and the 44/60 row-density switch.
+ * Library header bar — V9.1's table head, one line:
+ * scope title and its real count, the scoped search, the folder-browse
+ * toggle and the Comfortable/Compact density switch.
  *
- * Values are the prototype's, not an approximation: 30px insets, a 26px
- * title, a 280×44 search well on the panel tone, a 32px browse glyph and an
- * 82px density well with 38×34 segments.
+ * Values come from the prototype's `.v8d-tbl__head`: 12px/14px insets, a 15px
+ * scope title, a 36px search well on the inset tone and a 28px segmented
+ * density switch.
  */
 
 .v8lh {
-  /* AA muted text for the count: 6.0:1 on --fy-canvas, 5.5:1 on
-     --fy-panel. --fy-text-3 measures 4.4:1 on the panel tone. */
+  /* AA muted text for the count. */
   --v8lh-muted: #8f8d88;
 
   display: flex;
   align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding: 30px 30px 18px;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 12px 14px 8px;
+  background: var(--fy-raised);
 }
 
 .v8lh-title {
   display: flex;
   align-items: baseline;
-  gap: 12px;
-  min-width: 220px;
-  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .v8lh-title h2 {
   color: var(--fy-text-1);
-  font-size: 26px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.45;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -44,26 +44,29 @@
 .v8lh-count {
   flex: 0 0 auto;
   color: var(--v8lh-muted);
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
 .v8lh-tools {
   display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 /* --- Search --------------------------------------------------------------- */
 
 .v8lh-search {
   display: flex;
-  width: 280px;
-  height: 44px;
+  min-width: 120px;
+  flex: 1 1 auto;
+  height: 36px;
   align-items: center;
-  gap: 11px;
-  padding: 0 14px;
-  border-radius: 6px;
+  gap: 9px;
+  padding: 0 12px;
+  border-radius: 9px;
   background: var(--fy-panel);
   color: var(--fy-text-3);
   transition: background-color 140ms ease;
@@ -75,10 +78,10 @@
 }
 
 .v8lh-search > svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
   flex: 0 0 auto;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
 }
 
 .v8lh-search input {
@@ -90,7 +93,7 @@
   background: none;
   color: var(--fy-text-1);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .v8lh-search input::placeholder {
@@ -125,10 +128,11 @@
 
 .v8lh-browse {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 7px;
   color: var(--fy-text-3);
   transition:
     background-color 120ms ease,
@@ -145,26 +149,29 @@
 }
 
 .v8lh-browse svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.6;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
 }
 
 /* --- Density -------------------------------------------------------------- */
 
 .v8lh-density {
   display: flex;
+  flex: 0 0 auto;
   padding: 3px;
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--fy-panel);
 }
 
 .v8lh-density-btn {
-  min-width: 38px;
-  height: 34px;
-  border-radius: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 7px;
   color: var(--fy-text-4);
   font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
   transition:
     background-color 140ms ease,
     color 140ms ease;
@@ -186,11 +193,11 @@
  */
 
 .v8lh-action {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 8px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
   color: var(--fy-text-2);
-  font-size: 12.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 

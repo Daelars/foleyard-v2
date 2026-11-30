@@ -77,26 +77,14 @@ export type DossierPaneProps = {
   workbench?: DossierWorkbench;
 };
 
-const TONES = [
-  { bg: "#1e3a38", ink: "#8fd6c9" },
-  { bg: "#3a2a22", ink: "#e2a882" },
-  { bg: "#282b42", ink: "#a9b0ef" },
-  { bg: "#3a3220", ink: "#dcc07a" },
-  { bg: "#2a3325", ink: "#a9c795" },
-  { bg: "#332639", ink: "#cba6d6" },
-  { bg: "#22303a", ink: "#9fc3d6" },
-  { bg: "#3a2428", ink: "#e2a1a9" },
-];
-
-/** Stable folder tone for the sleeve; content, not chrome. */
-function toneForFile(file: FileRecord): CSSProperties {
-  let hash = 0;
-  const source = file.directory ?? file.path;
-  for (let index = 0; index < source.length; index += 1) {
-    hash = (hash * 31 + source.charCodeAt(index)) >>> 0;
-  }
-  const tone = TONES[hash % TONES.length];
-  return toneStyle(tone.bg, tone.ink);
+/**
+ * The sleeve's ground is chrome now, not content: V9.1 keeps the dossier
+ * neutral and lets the waveform carry the sound. The folder hash survives
+ * only as the waveform's tone, so two sounds from one folder still look
+ * related without tinting the card.
+ */
+function toneForFile(): CSSProperties {
+  return toneStyle("var(--fy-surface)", "var(--fy-text-2)");
 }
 
 function formatFileSize(bytes: number | null | undefined): string | null {
@@ -257,7 +245,7 @@ export function V3DossierPane({
   return (
     <aside className="fy-dossier" aria-label={`Dossier for ${file.filename}`}>
       <div className="ds-scroll">
-        <div className="ds-sleeve" style={toneForFile(file)}>
+        <div className="ds-sleeve" style={toneForFile()}>
           <h1 className="ds-sleeve-name" title={file.filename}>
             {stem}
             <span className="ds-ext">{ext}</span>

@@ -1,9 +1,9 @@
 "use client";
 
 // app-v3 adapter for FileTableDirectoryRow: same navigation contract and
-// folder-janitor menu action, V8 folder row (40px tile, 15px label over a
-// dim mono location line, trailing chevron). The tags spacer folds away with
-// the tags column while a file is open, matching the file rows beside it.
+// folder-janitor menu action, V9.1 folder row — a 24px folder lead, the 13px
+// label over a dim mono location line, and the trailing chevron. The empty
+// clip/tags/format cells keep the grid aligned with the file rows beside it.
 import { memo } from "react";
 import { ChevronRight, Folder, Scan } from "lucide-react";
 
@@ -48,8 +48,8 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
       aria-rowindex={ariaRowIndex}
       data-row-index={virtualIndex}
     >
-      <div role="gridcell" className="v8t-tile-cell">
-        <span className="v8t-tile" aria-hidden>
+      <div role="gridcell" className="v8t-play-cell">
+        <span className="v8t-dir-icon" aria-hidden>
           <Folder />
         </span>
       </div>
@@ -64,7 +64,9 @@ export const V3DirectoryRow = memo(function V3DirectoryRow({
         <span className="v8t-title">{dir.label}</span>
         <span className="v8t-meta">{getDirectorySubtitle(dir)}</span>
       </div>
+      <div role="gridcell" className="v8t-clip-cell" aria-hidden />
       {compact ? null : <div role="gridcell" className="hidden md:block" />}
+      <div role="gridcell" className="v8t-format-cell" aria-hidden />
       <div role="gridcell" className="v8t-chev-cell">
         <ChevronRight className="v8t-chev" aria-hidden />
       </div>

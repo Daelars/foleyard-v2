@@ -2,18 +2,18 @@
 
 > Feature status: shipped
 > Contract: internal
-> Owner: `src/app/(variant-i)/page.tsx` + `src/app/library/`
+> Owner: `src/app/(v8-redesign)/page.tsx` + `src/app/library/`
 > Applies to: docs manifest ID (`architecture/application`); development checkout when unbuilt
 
 ## What it does
 
 The renderer is a Next.js app whose root route shell
-(`src/app/(variant-i)/page.tsx`) composes dedicated hooks in
+(`src/app/(v8-redesign)/page.tsx`) composes dedicated hooks in
 `src/app/library/` for files, view, selection, organization, bulk actions,
 extension catalog/UI, transport, palette, shelf, and settings/scan, plus
 explicit dialog mounts for the tool dialogs. Presentation comes from the
 Variant I component library (`src/components/variant-i/`) through
-route-local adapters in `src/app/(variant-i)/components/`. The previous
+route-local adapters in `src/app/(v8-redesign)/components/`. The previous
 workspace was deleted, so this surface is the only one. HTTP routes under
 `src/app/api/**` are the only server surface; server adapters (transport,
 filesystem boundary, extension services) sit between routes and
@@ -21,7 +21,7 @@ repositories. There is no public SDK and no external loading.
 
 ## Responsibilities and boundaries
 
-- `src/app/(variant-i)/page.tsx` owns composition only: hook wiring, view
+- `src/app/(v8-redesign)/page.tsx` owns composition only: hook wiring, view
   memos, dialog mounts. Fetching, polling, and mutation logic live in
   `src/app/library/*` hooks.
 - `src/app/library/` hooks each own one slice: `use-library-files`,
@@ -33,12 +33,12 @@ repositories. There is no public SDK and no external loading.
 - Routes own HTTP semantics (method, envelope, status); adapters own
   hydration/authorization; repositories own SQL.
 - Presentation comes from the Variant I library plus route-local
-  adapters in `src/app/(variant-i)/components/`; dialogs and tool flows
+  adapters in `src/app/(v8-redesign)/components/`; dialogs and tool flows
   are explicit mounts, not generic extension render targets.
 
 ## Runtime behavior
 
-Hook composition (`src/app/(variant-i)/page.tsx` → `src/app/library/`):
+Hook composition (`src/app/(v8-redesign)/page.tsx` → `src/app/library/`):
 selection refs break hook-order cycles; cross-hook side effects travel
 through explicit callbacks; scan polling (`use-scan-polling`, 2 s) drives
 refetch slices (`refetch-map.ts`); shelf changes propagate via the
@@ -46,7 +46,7 @@ renderer-local `sound-shelf:changed` event.
 
 Navigation chrome is the icon rail by default. A build with
 `NEXT_PUBLIC_FOLEYARD_V8_SIDEBAR=1` mounts V8's workspace column instead
-(`src/app/(variant-i)/components/sidebar/`, flag read by
+(`src/app/(v8-redesign)/components/sidebar/`, flag read by
 `src/lib/v8-flags.ts`): places over the same view state, and an Extensions
 section built from today's `sidebar` contributions (`model.ts` through the
 shared availability evaluator) with a live pip from the v2 job snapshot
@@ -118,9 +118,9 @@ open/close state. No global store; no EventBus.
 
 ## Source map (real file paths)
 
-- `src/app/(variant-i)/page.tsx` — root composition shell
-- `src/app/(variant-i)/components/**` — route-local Variant I adapters
-- `src/app/(variant-i)/components/sidebar/` — V8 column (flagged), extension rows, pin storage
+- `src/app/(v8-redesign)/page.tsx` — root composition shell
+- `src/app/(v8-redesign)/components/**` — route-local Variant I adapters
+- `src/app/(v8-redesign)/components/sidebar/` — V8 column (flagged), extension rows, pin storage
 - `src/app/library/use-v2-running-jobs.ts` — v2 job snapshot reduced to running extension IDs
 - `src/lib/v8-flags.ts` — build-time V8 rollout flags
 - `src/components/variant-i/**` — canonical component library + styles

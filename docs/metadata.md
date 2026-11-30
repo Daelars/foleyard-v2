@@ -137,7 +137,7 @@ runs, not what it produces, so `METADATA_EXTRACTION_VERSION` is unaffected.
 - `src/lib/database/files/writes.ts` — metadata persistence
 - `src/lib/database/tag-repository.ts` — tag storage
 - `src/lib/database/collection-repository.ts` — Collection storage
-- `src/app/(variant-i)/components/settings/*` — Settings tabs incl. Metadata management UI
+- `src/app/(v8-redesign)/components/settings/*` — Settings tabs incl. Metadata management UI
 
 ## Examples
 

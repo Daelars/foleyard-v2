@@ -24,7 +24,7 @@ marketplace, or public authoring SDK.
 - `src/lib/extensions-v2/host.ts` composes the production registry and
   per-port handlers behind `getAppV2Host()`.
 - The renderer owns all UI: V3 adapters in
-  `src/app/(variant-i)/components/`, palette entries, context menus,
+  `src/app/(v8-redesign)/components/`, palette entries, context menus,
   dialogs, and panels. Contributions declare intent; the renderer
   resolves items per point through the shared availability evaluator.
 
@@ -152,7 +152,7 @@ tool packages import `yard-core` and relatives only.
 - `src/lib/extensions-v2/{shelves,event-client}.ts` — renderer shelf/event adapters
 - `src/components/extensions-v2/extension-shelf.tsx` — V8 shelf component
 - `src/app/api/extensions-v2/**/route.ts` — HTTP surface (incl. `events`, `jobs/summary`)
-- `src/app/(variant-i)/components/extensions/**` — V3 adapters
+- `src/app/(v8-redesign)/components/extensions/**` — V3 adapters
 - `src/components/CommandPalette/` + `src/app/library/use-palette.ts`
 
 ## Examples

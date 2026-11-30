@@ -66,7 +66,7 @@ and tags. Each step links to the guide that documents it in full.
 - `src/app/library/use-library-files.ts` — file list loading
 - `src/app/library/use-settings-scan.ts` — settings scan controls
 - `src/hooks/use-scan-polling.ts` — 2 s scan polling
-- `src/app/(variant-i)/components/player.tsx` — player composition
+- `src/app/(v8-redesign)/components/player.tsx` — player composition
 
 ## Examples
 

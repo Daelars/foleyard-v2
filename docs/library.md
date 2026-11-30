@@ -89,10 +89,10 @@ reports the same library population as the header, uncapped.
 - `src/lib/db.ts` — wires SQLite implementations to `yard-core` contracts
 - `src/lib/schema.ts` — Drizzle schema
 - `src/app/library/use-library-files.ts` — client file-list hook
-- `src/app/(variant-i)/components/file-table/*` — library table, breadcrumb,
+- `src/app/(v8-redesign)/components/file-table/*` — library table, breadcrumb,
   rows, folder rows, row menu and their V8 styles
-- `src/app/(variant-i)/components/bulk-bar.tsx` — bulk actions pill
-- `src/app/(variant-i)/components/dossier/dossier-pane.tsx` — selected-file detail pane
+- `src/app/(v8-redesign)/components/bulk-bar.tsx` — bulk actions pill
+- `src/app/(v8-redesign)/components/dossier/dossier-pane.tsx` — selected-file detail pane
 
 ## Examples
 

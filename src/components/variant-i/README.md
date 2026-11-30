@@ -65,11 +65,11 @@ through the DOM). No Base UI portal wrappers are used by the library;
 app-v3 therefore needs no per-portal scope markers.
 
 Toasts are the one exception: the root layout mounts a global Sonner
-`Toaster`. The (variant-i) surface renders its own V8-styled `Toaster` —
+`Toaster`. The (v8-redesign) surface renders its own V8-styled `Toaster` —
 one neutral line above the player, with the caller's action labelled in
 the accent (`Undo` where a caller supplies one) — and suppresses the root
 one via a `data-variant-i-toasts` attribute on `<body>` (see
-`src/app/(variant-i)/components/toasts.tsx` and the small guard in
+`src/app/(v8-redesign)/components/toasts.tsx` and the small guard in
 `src/components/ui/sonner.tsx`). On leaving the surface the attribute is
 removed and the original presentation resumes.
 

@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { V3ExtensionsSection } from "@/app/(variant-i)/components/extensions/settings-section";
+import { V3ExtensionsSection } from "@/app/(v8-redesign)/components/extensions/settings-section";
 import { invalidateV2ClientCaches } from "@/lib/extensions-v2/contributions";
 import { invalidateV2EntriesCache } from "@/components/extensions-v2/use-v2-extension-entries";
 

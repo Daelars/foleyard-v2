@@ -128,7 +128,7 @@ must not be read as a playback guarantee for every browser.
 
 ## Source map (real file paths)
 
-- `src/app/(variant-i)/components/player.tsx`, `player.css` — V8 deck adapter
+- `src/app/(v8-redesign)/components/player.tsx`, `player.css` — V8 deck adapter
 - `src/components/AudioPlayer/use-audio-element.ts`,
   `use-audio-playback.ts`, `use-transport-queue.ts`, `transport-queue.ts`,
   `use-waveform-peaks.ts`, `use-volume-preferences.ts`, `types.ts`

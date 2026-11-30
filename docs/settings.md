@@ -70,7 +70,7 @@ Renderer preferences:
 | Remove default | `src/components/Shortcuts/shortcuts.ts` | `foleyard-remove-default` | `library` \| `disk` |
 | Volume | `src/components/AudioPlayer/use-volume-preferences.ts` | `foleyard-volume` | clamped 0–1, default 0.72 |
 | Zoom | `src/hooks/use-zoom.ts` | `foleyard-zoom` | 50–200, desktop applies `setZoomFactor` |
-| Sidebar pinned tools | `src/app/(variant-i)/components/sidebar/pins.ts` | `foleyard-sidebar-pins` | JSON array of extension IDs, defaults Auto Tag and Sound Shelf |
+| Sidebar pinned tools | `src/app/(v8-redesign)/components/sidebar/pins.ts` | `foleyard-sidebar-pins` | JSON array of extension IDs, defaults Auto Tag and Sound Shelf |
 
 Library settings are read and written through `GET`/`POST /api/settings`
 actions (`validate`, `save`, `remove`, `onboarding_complete`); the scanner
@@ -124,7 +124,7 @@ apart from authored settings.
 - `src/components/Shortcuts/shortcuts.ts` — shortcut/remove-default storage
 - `src/components/AudioPlayer/use-volume-preferences.ts` — volume storage
 - `src/hooks/use-zoom.ts` — zoom storage
-- `src/app/(variant-i)/components/sidebar/pins.ts` — sidebar pinned-tools storage
+- `src/app/(v8-redesign)/components/sidebar/pins.ts` — sidebar pinned-tools storage
 
 ## Examples
 

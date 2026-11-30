@@ -36,7 +36,7 @@ record.
   invocation.
 - `src/components/extensions-v2/` owns shared data shapes and the
   renderer-neutral resolver; the promoted surface renders the actual UI
-  through route-local adapters in `src/app/(variant-i)/components/`.
+  through route-local adapters in `src/app/(v8-redesign)/components/`.
   There is no generic form, preview or result renderer.
 - Extensions never import React, Next routes, Electron, database
   handles, application internals, raw filesystem/process/network
@@ -434,7 +434,7 @@ Prerequisites: same as 3.
 
 Declare a `sidebar` contribution pointing at a global command. The
 surface's extension panel rail
-(`src/app/(variant-i)/components/extensions/sidebar-panels.tsx`)
+(`src/app/(v8-redesign)/components/extensions/sidebar-panels.tsx`)
 resolves items through the shared availability evaluator and renders one
 panel per contributing extension. Shipped references: Make Pack's
 `make-pack-v2.side-shelf`, Sound Shelf's `sound-shelf-v2.side-list`,

@@ -89,7 +89,7 @@ never audio files (see the limitations below).
 - `src/lib/database/collection-repository.ts` — Collection persistence
 - `src/lib/database/tag-repository.ts` — tag persistence, aliases, merge, counts
 - `src/app/api/collections/route.ts`, `src/app/api/tags/route.ts` — route surface
-- `src/app/(variant-i)/components/organize.tsx` — Organize view
+- `src/app/(v8-redesign)/components/organize.tsx` — Organize view
   (`view:organize`) and its V8 stylesheet; props in
   `src/components/organize/types.ts`
 - `src/app/library/use-collections.ts`, `src/app/library/use-tags.ts`,

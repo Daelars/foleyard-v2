@@ -17,6 +17,8 @@ export function usePlayback() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const idRef = useRef<string | null>(null);
   const durationRef = useRef(0);
+  const rateRef = useRef(1);
+  const loopRef = useRef(false);
   const [state, setState] = useState<PlaybackState>({
     id: null,
     position: 0,
@@ -72,7 +74,28 @@ export function usePlayback() {
       idRef.current = id;
       element.src = id ? `/api/audio?id=${encodeURIComponent(id)}` : "";
       element.currentTime = 0;
+      element.playbackRate = rateRef.current;
+      element.loop = loopRef.current;
       setState({ id, position: 0, playing: false });
+    },
+    [audio],
+  );
+
+  const setRate = useCallback(
+    (rate: number) => {
+      rateRef.current = rate;
+      const element = audio();
+      element.playbackRate = rate;
+    },
+    [audio],
+  );
+
+  /** `off` and `region` leave the element alone; `file` repeats the sound. */
+  const setLoop = useCallback(
+    (mode: string) => {
+      loopRef.current = mode === "file";
+      const element = audio();
+      element.loop = loopRef.current;
     },
     [audio],
   );
@@ -124,6 +147,8 @@ export function usePlayback() {
     seek,
     stop,
     reset,
+    setRate,
+    setLoop,
     current: stateRef.current,
   };
 }

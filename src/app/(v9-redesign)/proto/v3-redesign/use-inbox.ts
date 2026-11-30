@@ -17,6 +17,7 @@ import {
   OUTCOME_LABEL,
   RUN_SEEDS,
   assetById,
+  appendAssets,
   formatClock,
   replaceAssets,
   replaceCollections,
@@ -269,6 +270,13 @@ export function useInbox() {
       setLiveScanning(scan.running);
       setLiveScan(scan);
       setLiveVersion((version) => version + 1);
+      scopeState.current = {
+        scope: "all",
+        query: "",
+        offset: page.assets.length,
+        total: page.total,
+        loading: false,
+      };
       await fillPeaks(page.assets, controller.signal, 120);
       if (!cancelled) setLiveVersion((version) => version + 1);
     })().catch(() => {
@@ -281,6 +289,13 @@ export function useInbox() {
   }, []);
 
   const scopeSeqRef = useRef(0);
+  const scopeState = useRef({
+    scope: "all",
+    query: "",
+    offset: 0,
+    total: 0,
+    loading: false,
+  });
 
   /** Re-read one scope on the server: all, favourites, a collection, search. */
   const loadScope = useCallback(async (scope: string, query: string) => {
@@ -290,6 +305,13 @@ export function useInbox() {
       const page = await fetchLibraryScope({ scope, query });
       if (seq !== scopeSeqRef.current) return;
       replaceAssets(page.assets);
+      scopeState.current = {
+        scope,
+        query,
+        offset: page.assets.length,
+        total: page.total,
+        loading: false,
+      };
       setLiveTotal(page.total);
       setLiveVersion((version) => version + 1);
       await fillPeaks(page.assets, undefined, 120);
@@ -298,6 +320,31 @@ export function useInbox() {
       }
     } catch {
       // Keep the last good scope rather than blanking the table.
+    }
+  }, []);
+
+  /** The next page of the scope currently on screen. */
+  const loadMore = useCallback(async () => {
+    const current = scopeState.current;
+    if (current.loading || current.offset >= current.total) return;
+    current.loading = true;
+    try {
+      const page = await fetchLibraryScope({
+        scope: current.scope,
+        query: current.query,
+        offset: current.offset,
+      });
+      appendAssets(page.assets);
+      current.offset += page.assets.length;
+      current.total = page.total;
+      setLiveVersion((version) => version + 1);
+      void fillPeaks(page.assets, undefined, 120).then(() =>
+        setLiveVersion((version) => version + 1),
+      );
+    } catch {
+      // The page already on screen stays.
+    } finally {
+      current.loading = false;
     }
   }, []);
 
@@ -982,6 +1029,7 @@ export function useInbox() {
     liveScanning,
     liveScan,
     loadScope,
+    loadMore,
     addRoot,
     removeRoot,
     startScan,

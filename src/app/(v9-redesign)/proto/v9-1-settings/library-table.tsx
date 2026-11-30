@@ -216,6 +216,7 @@ export function LibraryTable({
   progress,
   onScrub,
   tagColours,
+  onLoadMore,
 }: {
   browse?: Browse;
   title: string;
@@ -249,6 +250,8 @@ export function LibraryTable({
   onScrub: (assetId: string, fraction: number) => void;
   /** The colour each tag was given in Organize; unset means neutral. */
   tagColours: Map<string, string | null>;
+  /** Read the next page when the scroll reaches the end of this one. */
+  onLoadMore?: () => void;
 }) {
   const open = (event: MouseEvent, id: string) => {
     if (event.ctrlKey || event.metaKey) onPick(id, "toggle");
@@ -383,7 +386,18 @@ export function LibraryTable({
         </div>
       ) : null}
 
-      <div className="v8d-tbl__scroll">
+      <div
+        className="v8d-tbl__scroll"
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          if (
+            element.scrollHeight - element.scrollTop - element.clientHeight <
+            700
+          ) {
+            onLoadMore?.();
+          }
+        }}
+      >
         {folders && folders.dirs.length > 0 ? (
           <List className="v8d-tbl__dirs" aria-label="Folders" onContextMenu={dirMenu}>
             {folders.dirs.map((dir) => (

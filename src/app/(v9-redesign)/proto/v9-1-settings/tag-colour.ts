@@ -9,16 +9,41 @@
 // A tag you have not coloured is neutral; how it was made is a tooltip, not a
 // hue. The swatches are Organize's own, so the two surfaces cannot drift.
 
-import type { CSSProperties } from "react";
 import type { ColorValue } from "@/components/dotlight";
 
 export type TagColour = string | null;
+
+/**
+ * The swatches Organize offers. A tag the database has not coloured yet gets
+ * a stable one from here, by name, so the library reads as the prototype did
+ * instead of one grey wall. A colour the user has chosen always wins.
+ */
+export const TAG_SWATCHES = [
+  "#f0503c",
+  "#d9a27f",
+  "#e5c07b",
+  "#4fc47d",
+  "#5fb3b3",
+  "#8fb8e0",
+  "#a78bfa",
+  "#e07ba0",
+] as const;
+
+export function fallbackTagColour(name: string): string {
+  let hash = 0;
+  for (let index = 0; index < name.length; index += 1) {
+    hash = (hash * 31 + name.charCodeAt(index)) >>> 0;
+  }
+  return TAG_SWATCHES[hash % TAG_SWATCHES.length];
+}
 
 /** Organize's tags, keyed by name, so a table row can look its own up. */
 export function tagColourMap(
   tags: readonly { name: string; color: string | null }[],
 ): Map<string, TagColour> {
-  return new Map(tags.map((tag) => [tag.name, tag.color]));
+  return new Map(
+    tags.map((tag) => [tag.name, tag.color ?? fallbackTagColour(tag.name)]),
+  );
 }
 
 /**

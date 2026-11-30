@@ -744,7 +744,11 @@ export function Column({
       : []),
   ];
 
-  const smart = sourceOf("smart-collections") ? SMART_COLLECTIONS : [];
+  const smart = live
+    ? []
+    : sourceOf("smart-collections")
+      ? SMART_COLLECTIONS
+      : [];
 
   return (
     <div className="v8d-col" ref={columnRef} onKeyDown={onKeyDown}>

@@ -1032,3 +1032,10 @@ export function replaceAssets(next: Asset[]): void {
 export function replaceCollections(next: ReadonlyArray<{ id: string; name: string }>): void {
   (COLLECTIONS as { id: string; name: string }[]).splice(0, COLLECTIONS.length, ...next);
 }
+
+/** Append the next page without replacing the rows already on screen. */
+export function appendAssets(next: Asset[]): void {
+  if (next.length === 0) return;
+  ASSETS.push(...next);
+  for (const asset of next) BY_ID.set(asset.id, asset);
+}

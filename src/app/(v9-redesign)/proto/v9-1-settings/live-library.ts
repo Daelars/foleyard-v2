@@ -153,6 +153,7 @@ export async function fetchLibraryScope(input: {
   query: string;
   signal?: AbortSignal;
   limit?: number;
+  offset?: number;
 }): Promise<{ assets: Asset[]; total: number }> {
   const params = new URLSearchParams();
   const query = input.query.trim();
@@ -164,7 +165,7 @@ export async function fetchLibraryScope(input: {
   params.set("sortKey", "filename");
   params.set("sortDir", "asc");
   params.set("limit", String(input.limit ?? 500));
-  params.set("offset", "0");
+  params.set("offset", String(input.offset ?? 0));
   const res = await fetch(`/api/files?${params.toString()}`, { signal: input.signal });
   if (!res.ok) throw new Error(`Failed to load library (${res.status})`);
   const data = (await res.json()) as { files?: ApiFile[]; total?: number };

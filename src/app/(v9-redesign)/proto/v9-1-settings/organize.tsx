@@ -44,6 +44,7 @@ import { ASSETS, COLLECTIONS } from "../v3-redesign/fixtures";
 import { tagsFor, type InboxApi } from "../v3-redesign/use-inbox";
 import { ConfirmInline } from "./confirm";
 import { SMART_COLLECTIONS } from "../v8-redesign/extensions";
+import { TAG_SWATCHES, fallbackTagColour } from "./tag-colour";
 
 export const SWATCHES = [
   "#f0503c",
@@ -116,16 +117,16 @@ export function useOrganize(api: InboxApi) {
       api.liveTags.map((tag) => ({
         id: tag.id,
         name: tag.name,
-        color: tag.color,
+        color: tag.color ?? fallbackTagColour(tag.name),
         count: tag.fileCount ?? 0,
         aliases: [],
       })),
     );
     setCollections(
-      api.liveCollections.map((collection) => ({
+      api.liveCollections.map((collection, index) => ({
         id: collection.isSmart ? `smart:${collection.id}` : collection.id,
         name: collection.name,
-        color: collection.color,
+        color: collection.color ?? TAG_SWATCHES[index % TAG_SWATCHES.length],
         smart: Boolean(collection.isSmart),
         query: collection.filter ?? undefined,
         count: collection.fileCount,

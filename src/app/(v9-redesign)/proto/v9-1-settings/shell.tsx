@@ -63,6 +63,22 @@ export default function V8DotlightPage() {
   const run = useTagRun();
   const playback = usePlayback();
   const audition = useAudition();
+  // The transport's rate and file-loop chips drive the real element, not
+  // just the chip. Region looping stays the workbench's job.
+  const transportAudition = useMemo(
+    () => ({
+      ...audition,
+      setRate: (value: number) => {
+        audition.setRate(value);
+        playback.setRate(value);
+      },
+      setLoop: (value: Parameters<typeof audition.setLoop>[0]) => {
+        audition.setLoop(value);
+        playback.setLoop(value);
+      },
+    }),
+    [audition, playback],
+  );
 
   const [scope, setScope] = useState("all");
   const [main, setMain] = useState<Main>("library");
@@ -107,16 +123,17 @@ export default function V8DotlightPage() {
   const [dropIds, setDropIds] = useState<string[] | null>(null);
 
   // The fixture ids in the first paint stop existing once the live library
-  // lands. Point the open pane and the deck at the first real sound.
+  // lands. Pick the first real sound once, and never again: closing the pane
+  // or changing scope must not resurrect a selection.
+  const livePicked = useRef(false);
   useEffect(() => {
-    if (api.assets.length === 0) return;
-    if (selectedId && assetById(selectedId)) return;
+    if (livePicked.current) return;
+    if (api.liveVersion === 0 || api.assets.length === 0) return;
+    livePicked.current = true;
     const first = api.assets[0].id;
     setSelectedId(first);
-    setLoadedId((current) =>
-      current && assetById(current) ? current : first,
-    );
-  }, [api.assets, api.liveVersion, selectedId]);
+    setLoadedId(first);
+  }, [api.assets, api.liveVersion]);
 
   // Scope and search are answered by the server, not by the first page.
   const firstScope = useRef(true);
@@ -618,6 +635,7 @@ export default function V8DotlightPage() {
               : undefined
           }
           tagColours={tagColours}
+          onLoadMore={() => void api.loadMore()}
         />
       </div>
       {asset ? (
@@ -736,7 +754,7 @@ export default function V8DotlightPage() {
                 <Transport
                   asset={transportAsset}
                   playback={playback}
-                  audition={audition}
+                  audition={transportAudition}
                   work={work}
                   api={api}
                   mode={mode}

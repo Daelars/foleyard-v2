@@ -41,6 +41,8 @@ import type {
   AudioPlayerRef,
 } from "@/components/AudioPlayer/types";
 
+import { DotChart } from "@/components/dotlight";
+
 import "./player.css";
 
 export type { AudioPlayerProps, AudioPlayerRef } from "@/components/AudioPlayer/types";
@@ -950,13 +952,15 @@ function DeckWave({
   return (
     <div className="v8p-wave">
       <div aria-hidden className="v8p-wave-bars">
-        {shown.map((peak, index) => (
-          <i
-            key={index}
-            data-on={(index + 0.5) / shown.length <= pct}
-            style={{ height: `${Math.max(4, peak * 100).toFixed(1)}%` }}
-          />
-        ))}
+        <DotChart
+          data={shown}
+          height={58}
+          dot={2}
+          gap={1.4}
+          glow={0.9}
+          color="teal"
+        />
+        <span className="v8p-wave-head" style={{ left: `${pct * 100}%` }} />
       </div>
       <input
         type="range"

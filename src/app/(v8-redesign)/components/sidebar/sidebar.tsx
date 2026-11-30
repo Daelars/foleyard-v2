@@ -37,8 +37,6 @@ import {
   Heart,
   Package,
   Pin,
-  Plus,
-  Search,
   Settings,
   Shapes,
   SlidersHorizontal,
@@ -51,6 +49,7 @@ import type { LibraryView } from "@/app/library/file-query";
 import type { CollectionRecord } from "@/app/library/types";
 import { useV2RunningExtensions } from "@/app/library/use-v2-running-jobs";
 import { ExtensionShelfView } from "@/components/extensions-v2/extension-shelf";
+import { Icon, IconButton, TextField } from "@/components/dotlight";
 import { useV2Shelf } from "@/lib/extensions-v2/shelves";
 import type { V2ResolvedContribution, V2ResolvedShelf } from "@yard-core";
 import { cn } from "@/lib/utils";
@@ -581,23 +580,25 @@ export function V3WorkspaceSidebar({
       onKeyDown={handleKeyDown}
     >
       <div className="v8sb-filter">
-        <Search className="v8sb-filter-icon" aria-hidden />
-        <input
+        <TextField
+          className="v8sb-filter-field"
+          size="md"
           type="search"
           value={filter}
           onChange={(event) => setFilter(event.currentTarget.value)}
           placeholder="Filter inbox"
           aria-label="Filter sidebar"
+          icon={<Icon name="search" size={14} />}
         />
-        <button
-          type="button"
+        <IconButton
           className="v8sb-filter-add"
+          variant="ghost"
+          size="sm"
           aria-label="Add extension"
           title="Add extension"
+          icon={<Icon name="plus" size={14} />}
           onClick={select(onManageExtensions)}
-        >
-          <Plus aria-hidden />
-        </button>
+        />
       </div>
 
       <nav aria-label="Primary" className="v8sb-top">

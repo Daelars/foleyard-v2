@@ -44,59 +44,21 @@
   height: 44px;
   flex: 0 0 44px;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px 0 12px;
+  gap: 6px;
+  padding: 0 8px 0 8px;
 }
 
-.v8sb-filter-icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  color: var(--fy-text-4);
-  stroke-width: 1.8;
-}
-
-.v8sb-filter input {
+.v8sb-filter-field {
   min-width: 0;
-  flex: 1;
-  border: none;
-  outline: none;
-  background: none;
-  color: var(--fy-text-1);
-  font: inherit;
-  font-size: 13px;
+  flex: 1 1 auto;
 }
 
-.v8sb-filter input::placeholder {
-  color: var(--fy-text-4);
-}
-
-.v8sb-filter input::-webkit-search-cancel-button {
-  display: none;
+.v8sb-filter-field .dl-field__control {
+  background: var(--dl-page);
 }
 
 .v8sb-filter-add {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  place-items: center;
-  border-radius: 6px;
-  color: var(--fy-text-3);
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
-}
-
-.v8sb-filter-add:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--fy-text-1);
-}
-
-.v8sb-filter-add svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.9;
+  flex: 0 0 28px;
 }
 
 /* --- Regions --------------------------------------------------------------- */

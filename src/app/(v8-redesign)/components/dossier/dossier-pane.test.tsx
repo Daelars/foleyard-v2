@@ -15,6 +15,9 @@ vi.mock("@/components/AudioPlayer/use-waveform-peaks", () => ({
 vi.mock("@/lib/client-waveform", () => ({
   computeAndCachePeaks: vi.fn(async () => []),
 }));
+vi.mock("@/components/dotlight", () => ({
+  DotChart: () => <div className="dl-dotchart" />,
+}));
 
 import { V3DossierPane } from "./dossier-pane";
 
@@ -73,7 +76,7 @@ describe("dossier pane", () => {
     expect(screen.getByText("Stereo")).toBeTruthy();
     expect(screen.getByText("234 KB")).toBeTruthy();
     expect(screen.getByText("Session")).toBeTruthy();
-    expect(container.querySelectorAll(".ds-sleeve .ds-wave i").length).toBe(3);
+    expect(container.querySelector(".ds-sleeve .dl-dotchart")).toBeTruthy();
   });
 
   it("renders the file's age in the spec line now that rows omit it", () => {

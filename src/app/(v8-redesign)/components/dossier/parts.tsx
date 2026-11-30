@@ -16,6 +16,8 @@ import {
 
 import type { TagOrigin } from "@yard-core";
 
+import { DotChart } from "@/components/dotlight";
+
 /** "0:07.4" — tenths only where the work needs them. */
 export function clock(seconds: number, tenths = false): string {
   const total = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
@@ -240,7 +242,16 @@ export function WaveBand({
         {diff ? (
           <DiffWave peaks={diff.peaks} other={diff.other} height={height} />
         ) : (
-          <BarsWave peaks={peaks} bars={96} />
+          <div className="ds-dots" aria-hidden>
+            <DotChart
+              data={samplePeaks(peaks, 96)}
+              height={height}
+              dot={2}
+              gap={1.4}
+              glow={0.7}
+              color="teal"
+            />
+          </div>
         )}
 
         {editable ? (

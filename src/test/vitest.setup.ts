@@ -14,3 +14,41 @@ const databaseDirectory = join(runDirectory, `db-${process.pid}-${randomUUID().s
 mkdirSync(databaseDirectory, { recursive: true });
 
 process.env.FOLEYARD_DATABASE_PATH = join(databaseDirectory, "foleyard.sqlite");
+
+// jsdom has no layout observers. The dotlight kit measures its canvases with
+// ResizeObserver/IntersectionObserver, so a component test that mounts a kit
+// control would otherwise fail before the experiment starts. The stubs do
+// nothing, which is exactly what an unlaid-out jsdom document can support.
+if (typeof globalThis.window !== "undefined") {
+  class ObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  }
+
+  if (typeof globalThis.ResizeObserver === "undefined") {
+    globalThis.ResizeObserver =
+      ObserverStub as unknown as typeof ResizeObserver;
+  }
+  if (typeof globalThis.IntersectionObserver === "undefined") {
+    globalThis.IntersectionObserver =
+      ObserverStub as unknown as typeof IntersectionObserver;
+  }
+
+  if (typeof globalThis.window.matchMedia !== "function") {
+    globalThis.window.matchMedia = (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+  }
+}

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/client-waveform", () => ({
   computeAndCachePeaks: vi.fn(async () => [0.2, 0.6, 0.9, 0.4, 0.7, 0.3]),
 }));
+vi.mock("@/components/dotlight", () => ({
+  DotChart: () => null,
+}));
 
 import { V3AudioPlayer, type AudioPlayerProps } from "./player";
 

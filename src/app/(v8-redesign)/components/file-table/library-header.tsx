@@ -1,21 +1,30 @@
 "use client";
 
-// app-v3 adapter for the V8 library header bar: one line carrying the scope
-// title and its real file count, the scoped search, the folder-browse toggle
-// and the 44/60 row-density switch. It replaces the old page header (5xl
-// scope heading, origin tabs and loose buttons) for library-style views.
-//
-// Geometry comes from the prototype's `.fy-library-head` (`v3.css`); the
-// browse toggle and density well are `.v8-browse-toggle` and `.fy-density`.
+// app-v3 adapter for the library header bar: one line carrying the scope
+// title and its real count, the scoped search, the folder-browse toggle and
+// the Comfortable/Compact density switch. Every control is the dotlight kit's
+// own — Text, TextField, IconButton, SegmentedControl — so the bar has the
+// same inset edges, dot grid and focus glow as the prototype.
 
 import type { ReactNode, Ref } from "react";
-import { FolderTree } from "lucide-react";
+
+import {
+  Icon,
+  IconButton,
+  SegmentedControl,
+  Text,
+} from "@/components/dotlight";
 
 import { V3SearchField } from "../search-field";
 
 import "./library-header.css";
 
 export type LibraryDensity = "dense" | "comfortable";
+
+const DENSITY_OPTIONS = [
+  { value: "comfortable" as const, label: "Comfortable" },
+  { value: "dense" as const, label: "Compact" },
+];
 
 export function V3LibraryHeader({
   title,
@@ -43,9 +52,20 @@ export function V3LibraryHeader({
   return (
     <header className="v8lh">
       <div className="v8lh-title">
-        <h2>{title}</h2>
+        <Text
+          as="h2"
+          size="lg"
+          weight="semibold"
+          tone="primary"
+          truncate
+          className="v8lh-title-text"
+        >
+          {title}
+        </Text>
         {count === null ? null : (
-          <span className="v8lh-count font-mono">{count}</span>
+          <Text size="sm" tone="muted" mono numeric className="v8lh-count">
+            {count}
+          </Text>
         )}
       </div>
 
@@ -57,41 +77,26 @@ export function V3LibraryHeader({
         />
 
         {browse ? (
-          <button
-            type="button"
+          <IconButton
             className="v8lh-browse"
+            variant="ghost"
+            size="sm"
             aria-pressed={browse.on}
             data-on={browse.on ? "true" : undefined}
-            title={browse.on ? "Show all files" : "Browse folders"}
             aria-label={browse.on ? "Show all files" : "Browse folders"}
+            icon={<Icon name="folder" size={14} />}
             onClick={browse.onToggle}
-          >
-            <FolderTree aria-hidden />
-          </button>
+          />
         ) : null}
 
-        <div className="v8lh-density" role="group" aria-label="Row density">
-          <button
-            type="button"
-            className="v8lh-density-btn"
-            data-active={density === "comfortable" ? "true" : "false"}
-            aria-pressed={density === "comfortable"}
-            aria-label="Comfortable rows"
-            onClick={() => onDensity("comfortable")}
-          >
-            Comfortable
-          </button>
-          <button
-            type="button"
-            className="v8lh-density-btn"
-            data-active={density === "dense" ? "true" : "false"}
-            aria-pressed={density === "dense"}
-            aria-label="Compact rows"
-            onClick={() => onDensity("dense")}
-          >
-            Compact
-          </button>
-        </div>
+        <SegmentedControl
+          className="v8lh-density"
+          size="sm"
+          aria-label="Row density"
+          options={DENSITY_OPTIONS}
+          value={density}
+          onChange={onDensity}
+        />
 
         {actions}
       </div>

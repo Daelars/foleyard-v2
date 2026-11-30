@@ -1,11 +1,11 @@
 "use client";
 
 // app-v3 adapter for FileTableFileRow: same selection/drag/toggle contract,
-// V9.1 row treatment — a 24px audition lead, the 13px cleaned title over a
-// dim folder line, a dotted waveform clip, the tags column (folds away while
-// a file is open), separate format and length columns, and the desktop drag
-// handle. A picked row carries an accent edge; a file removed at the last
-// scan reads dim and marked.
+// drawn with the dotlight kit. The row is the prototype's: a 24px audition
+// lead, the cleaned title over a mono folder line, a dotted clip, the tags
+// column (which folds away while a file is open), Format and Length columns,
+// and the desktop drag handle. A picked row carries a blue edge; a file
+// removed at the last scan reads dim and marked.
 //
 // The title is a display label, not the stored name: extension, library
 // marker and a leading track index are lifted out of the ellipsizing text and
@@ -13,12 +13,12 @@
 // it. The raw filename stays on the row title, in the dossier, on Copy name
 // and in the drag payload.
 import { memo } from "react";
-import { GripVertical, Pause, Play } from "lucide-react";
+import { GripVertical, Heart } from "lucide-react";
 
+import { Badge, Icon, IconButton, Text } from "@/components/dotlight";
 import { cn } from "@/lib/utils";
 
 import { highlightMatch } from "@/components/FileTable/highlight-match";
-import { RowWaveform } from "@/components/FileTable/row-waveform";
 import type {
   FileTableFileRecord,
   SelectModifiers,
@@ -30,7 +30,15 @@ import {
   formatLength,
   rowTagPreview,
 } from "./label";
+import { RowDotChart } from "./row-dot-chart";
 import { tableGridClass } from "./table-grid";
+
+/** A tag's origin is its colour; the name is never the signal. */
+function tagColour(origin: string | undefined) {
+  if (origin === "semantic_ai") return "violet" as const;
+  if (origin === "deterministic") return "teal" as const;
+  return "slate" as const;
+}
 
 function tagTitle(tag: FileTableFileRecord["tags"][number]): string {
   if (tag.origin === "manual") return "Added by hand";
@@ -137,26 +145,28 @@ export const V3FileRow = memo(function V3FileRow({
       onContextMenu={(event) => onContextMenu(event, file)}
     >
       <div role="gridcell" className="v8t-play-cell">
-        <button
-          type="button"
+        <IconButton
           className="v8t-play"
+          variant="ghost"
+          size="sm"
           tabIndex={isActive ? 0 : -1}
           data-row-target="play"
           data-playing={playing ? "true" : undefined}
           onFocus={() => onRowFocus(virtualIndex)}
           disabled={missing}
           aria-label={playing ? `Pause ${label.name}` : `Play ${label.name}`}
+          icon={
+            <Icon
+              name={playing ? "pause" : "play"}
+              size={11}
+              color={playing ? "blue" : undefined}
+            />
+          }
           onClick={(event) => {
             event.stopPropagation();
             onSelect(file, virtualIndex);
           }}
-        >
-          {playing ? (
-            <Pause className="v8t-play-icon" aria-hidden />
-          ) : (
-            <Play className="v8t-play-icon" aria-hidden />
-          )}
-        </button>
+        />
       </div>
       <div
         role="gridcell"
@@ -168,86 +178,105 @@ export const V3FileRow = memo(function V3FileRow({
       >
         <span className="v8t-title">
           {label.index ? <span className="v8t-index">{label.index}</span> : null}
-          <span className="v8t-title-head">
+          <Text as="span" size="md" tone="primary" truncate className="v8t-title-head">
             {highlightMatch(label.head, searchQuery)}
-          </span>
+          </Text>
           {label.tail ? (
-            <span className="v8t-title-tail">
+            <Text as="span" size="md" tone="primary" className="v8t-title-tail">
               {highlightMatch(label.tail, searchQuery)}
-            </span>
+            </Text>
           ) : null}
         </span>
         {missing || showFolder ? (
           <span className="v8t-meta">
-            {missing ? <span className="v8t-missing">Missing</span> : null}
+            {missing ? (
+              <Text as="span" size="xs" tone="faint">
+                Missing
+              </Text>
+            ) : null}
             {showFolder ? (
               <span className="v8t-where" title={file.directory ?? undefined}>
                 {grandparent ? (
                   <>
-                    <span className="v8t-where-up">{grandparent}</span>
-                    <span className="v8t-where-sep" aria-hidden>
+                    <Text as="span" size="sm" tone="faint" mono>
+                      {grandparent}
+                    </Text>
+                    <Text as="span" size="xs" tone="faint">
                       /
-                    </span>
+                    </Text>
                   </>
                 ) : null}
-                <span className="v8t-where-parent">{parent}</span>
+                <Text as="span" size="sm" tone="faint" mono truncate>
+                  {parent}
+                </Text>
               </span>
             ) : null}
           </span>
         ) : null}
         {file.isFavorite ? (
           <span className="v8t-flags" aria-hidden>
-            <span className="v8t-flag" title="Favorite">
-              ★
-            </span>
+            <Heart className="v8t-flag" aria-hidden />
           </span>
         ) : null}
       </div>
       <div role="gridcell" className="v8t-clip-cell">
         <span className="v8t-clip">
-          <RowWaveform
+          <RowDotChart
             fileId={file.id}
             sourceVersion={`${file.mtimeMs ?? "unknown"}:${file.fileSize ?? "unknown"}`}
-            active={isSelected}
-            barColor={playing ? "var(--dl-blue)" : "var(--fy-text-2)"}
+            color={playing ? "blue" : "teal"}
             height={dense ? 16 : 24}
-            barWidth={2}
-            barGap={1}
-            barRadius={1}
+            glow={playing ? 1 : 0.6}
+            bars={dense ? 32 : 48}
           />
         </span>
       </div>
       {compact ? null : (
         <div role="gridcell" className="v8t-tags hidden md:flex">
           {tags.shown.length === 0 ? (
-            <span className="v8t-untagged">untagged</span>
+            <Text as="span" size="xs" tone="faint">
+              untagged
+            </Text>
           ) : (
             <>
               {tags.shown.map((tag) => (
-                <span
+                <Badge
                   key={tag.id}
-                  className="v8t-tag"
-                  data-origin={tag.origin ?? undefined}
+                  color={tagColour(tag.origin)}
+                  variant="outline"
+                  dot
                   title={tagTitle(tag)}
                 >
-                  <span className="v8t-tag-hash" aria-hidden>
-                    #
-                  </span>
                   {tag.name}
-                </span>
+                </Badge>
               ))}
               {tags.hidden > 0 ? (
-                <span className="v8t-tag-more">+{tags.hidden}</span>
+                <Text as="span" size="xs" tone="muted" mono numeric>
+                  +{tags.hidden}
+                </Text>
               ) : null}
             </>
           )}
         </div>
       )}
       <div role="gridcell" className="v8t-format-cell">
-        {extension ? <span className="v8t-format">{extension}</span> : null}
+        {extension ? (
+          <Text as="span" size="sm" tone="faint" mono className="v8t-format">
+            {extension}
+          </Text>
+        ) : null}
       </div>
       <div role="gridcell" className="v8t-duration">
-        <span className="v8t-duration-value">{formatLength(file.duration)}</span>
+        <Text
+          as="span"
+          size="sm"
+          tone="secondary"
+          mono
+          numeric
+          className="v8t-duration-value"
+        >
+          {formatLength(file.duration)}
+        </Text>
       </div>
       {desktop ? (
         <div role="gridcell" className="v8t-grip-cell">

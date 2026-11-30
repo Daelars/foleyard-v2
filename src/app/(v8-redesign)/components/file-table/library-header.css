@@ -1,23 +1,16 @@
 /*
- * Library header bar — V9.1's table head, one line:
- * scope title and its real count, the scoped search, the folder-browse
- * toggle and the Comfortable/Compact density switch.
- *
- * Values come from the prototype's `.v8d-tbl__head`: 12px/14px insets, a 15px
- * scope title, a 36px search well on the inset tone and a 28px segmented
- * density switch.
+ * Library header bar — layout only. Every control is the dotlight kit's
+ * (Text, TextField, IconButton, SegmentedControl); this file places them on
+ * one line with the prototype's 12px/14px insets.
  */
 
 .v8lh {
-  /* AA muted text for the count. */
-  --v8lh-muted: #8f8d88;
-
   display: flex;
   align-items: center;
   gap: 10px;
   flex-wrap: nowrap;
   padding: 12px 14px 8px;
-  background: var(--fy-raised);
+  background: var(--dl-surface);
 }
 
 .v8lh-title {
@@ -28,24 +21,13 @@
   flex: 0 1 auto;
 }
 
-.v8lh-title h2 {
-  color: var(--fy-text-1);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.4;
+.v8lh-title-text {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .v8lh-count {
   flex: 0 0 auto;
-  color: var(--v8lh-muted);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .v8lh-tools {
@@ -56,162 +38,45 @@
   gap: 8px;
 }
 
-/* --- Search --------------------------------------------------------------- */
-
 .v8lh-search {
-  display: flex;
-  min-width: 120px;
+  min-width: 140px;
   flex: 1 1 auto;
-  height: 36px;
-  align-items: center;
-  gap: 9px;
-  padding: 0 12px;
-  border-radius: 9px;
-  background: var(--fy-panel);
-  color: var(--fy-text-3);
-  transition: background-color 140ms ease;
 }
 
-.v8lh-search:focus-within {
-  background: var(--fy-raised);
-  box-shadow: 0 0 0 2px var(--fy-focus);
-}
-
-.v8lh-search > svg {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  stroke-width: 1.8;
-}
-
-.v8lh-search input {
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  border: none;
-  outline: none;
-  background: none;
-  color: var(--fy-text-1);
-  font: inherit;
-  font-size: 13px;
-}
-
-.v8lh-search input::placeholder {
-  color: var(--fy-text-4);
-}
-
-.v8lh-search input::-webkit-search-cancel-button {
-  display: none;
+.v8lh-search .dl-field__control {
+  background: var(--dl-inset);
 }
 
 .v8lh-search-clear {
-  display: grid;
-  width: 22px;
+  width: 22px !important;
   height: 22px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 999px;
-  color: var(--fy-text-3);
 }
-
-.v8lh-search-clear:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--fy-text-1);
-}
-
-.v8lh-search-clear svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* --- Folder browse -------------------------------------------------------- */
 
 .v8lh-browse {
-  display: grid;
-  width: 28px;
-  height: 28px;
   flex: 0 0 28px;
-  place-items: center;
-  border-radius: 7px;
-  color: var(--fy-text-3);
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
 }
 
-.v8lh-browse:hover {
-  color: var(--fy-text-1);
+.v8lh-browse[aria-pressed="true"] {
+  background: var(--dl-fill);
+  color: var(--dl-text-1);
 }
-
-.v8lh-browse[data-on="true"] {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--fy-text-1);
-}
-
-.v8lh-browse svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 1.8;
-}
-
-/* --- Density -------------------------------------------------------------- */
 
 .v8lh-density {
-  display: flex;
   flex: 0 0 auto;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--fy-panel);
 }
 
-.v8lh-density-btn {
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 7px;
-  color: var(--fy-text-4);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-
-.v8lh-density-btn:hover {
-  color: var(--fy-text-2);
-}
-
-.v8lh-density-btn[data-active="true"] {
-  background: var(--fy-raised);
-  color: var(--fy-text-1);
-}
-
-/* --- Active-search actions (Smart Collections) ----------------------------
- * The prototype has no saved-search affordance; when Smart Collections is
- * enabled and a search is running, the save/update actions the old page
- * header carried stay here rather than disappearing.
- */
-
+/* Active-search actions (Smart Collections): the prototype has no saved-search
+   affordance, so the old header's save/update actions keep a quiet slot. */
 .v8lh-action {
   height: 28px;
   padding: 0 10px;
   border-radius: 7px;
-  color: var(--fy-text-2);
+  color: var(--dl-text-2);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .v8lh-action:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--fy-text-1);
-}
-
-/* --- Reduced motion ------------------------------------------------------- */
-
-@media (prefers-reduced-motion: reduce) {
-  .v8lh-search,
-  .v8lh-browse,
-  .v8lh-density-btn {
-    transition: none;
-  }
+  background: var(--dl-hover);
+  color: var(--dl-text-1);
 }

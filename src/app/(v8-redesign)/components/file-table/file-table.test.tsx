@@ -37,6 +37,10 @@ vi.mock("@/components/FileTable/row-waveform", () => ({
   RowWaveform: () => null,
 }));
 
+vi.mock("./row-dot-chart", () => ({
+  RowDotChart: () => null,
+}));
+
 function file(overrides: Partial<FileTableFileRecord> = {}): FileTableFileRecord {
   return {
     id: "a",

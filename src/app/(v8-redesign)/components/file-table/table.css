@@ -136,11 +136,11 @@
   padding: 0;
   background: var(--fy-raised);
   box-shadow: inset 0 -1px 0 var(--fy-line);
-  color: var(--fy-text-4);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--dl-text-4);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .v8t-head > * {
@@ -339,10 +339,15 @@
   flex: 0 0 24px;
   place-items: center;
   border-radius: 6px;
-  color: var(--fy-text-3);
+  color: var(--dl-text-3);
   transition:
     background-color 120ms ease,
     color 120ms ease;
+}
+
+.v8t-row .v8t-play.dl-iconbutton {
+  width: 24px;
+  height: 24px;
 }
 
 .v8t-play:hover:not(:disabled) {
@@ -395,10 +400,6 @@
   min-width: 0;
   align-items: baseline;
   overflow: hidden;
-  color: var(--fy-text-1);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 1.35;
   white-space: nowrap;
 }
 
@@ -429,10 +430,6 @@
   gap: 5px;
   overflow: hidden;
   margin-top: 1px;
-  color: var(--v8t-muted);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.35;
   white-space: nowrap;
 }
 
@@ -485,7 +482,12 @@
 .v8t-clip {
   display: block;
   width: 100%;
-  color: var(--fy-text-3);
+  height: 24px;
+  overflow: hidden;
+}
+
+.v8t[data-density="dense"] .v8t-clip {
+  height: 16px;
 }
 
 /* --- Tags, format and length ---------------------------------------------- */
@@ -497,70 +499,13 @@
   overflow: hidden;
 }
 
-.v8t-tag {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--fy-text-2);
-  font-size: 11.5px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
-.v8t-tag[data-origin="semantic_ai"] {
-  background: rgba(185, 161, 224, 0.12);
-  color: #c9b6ee;
-}
-
-.v8t-tag-hash {
-  color: var(--fy-text-4);
-}
-
-.v8t-tag[data-origin="semantic_ai"] .v8t-tag-hash {
-  color: inherit;
-  opacity: 0.7;
-}
-
-.v8t-tag-more {
-  flex: 0 0 auto;
-  color: var(--v8t-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.v8t-untagged {
-  color: var(--v8t-muted);
-  font-size: 11.5px;
-}
-
 .v8t-format-cell {
   justify-content: flex-start;
 }
 
-.v8t-format {
-  color: var(--fy-text-4);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  letter-spacing: 0.01em;
-  line-height: 1.35;
-  text-transform: lowercase;
-}
-
 .v8t-duration {
   justify-content: flex-end;
-  color: var(--fy-text-2);
   text-align: right;
-}
-
-.v8t-duration-value {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.35;
 }
 
 /* --- Folder rows ---------------------------------------------------------- */

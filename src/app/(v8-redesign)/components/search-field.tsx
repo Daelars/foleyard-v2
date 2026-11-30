@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useEffect, useRef, useState, type Ref } from "react";
-import { Search, X } from "lucide-react";
+
+import { Icon, IconButton, TextField } from "@/components/dotlight";
 
 // Search input isolated from the workspace root (#259): keystrokes stay in
 // this component's own state, and only the settled value crosses into the
@@ -9,9 +10,8 @@ import { Search, X } from "lucide-react";
 // rails. External value changes (smart collection open, navigation clears)
 // resync the draft.
 //
-// Markup is the V8 library header's scoped search (`.fy-filter--library`):
-// a 44px panel-toned well with the search glyph, the placeholder value and a
-// round clear affordance.
+// The field itself is the kit's TextField, so it carries dotlight's inset
+// edge, dot grid and focus glow.
 
 const COMMIT_DELAY_MS = 180;
 
@@ -45,30 +45,32 @@ export const V3SearchField = memo(function V3SearchField({
   }, [draft, onCommit]);
 
   return (
-    <label className="v8lh-search">
-      <Search aria-hidden />
-      <input
-        ref={inputRef}
-        type="search"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        placeholder={placeholder}
-        aria-label="Search sounds"
-      />
-      {draft ? (
-        <button
-          type="button"
-          aria-label="Clear"
-          className="v8lh-search-clear"
-          onClick={() => {
-            committedRef.current = "";
-            setDraft("");
-            onCommit("");
-          }}
-        >
-          <X aria-hidden />
-        </button>
-      ) : null}
-    </label>
+    <TextField
+      ref={inputRef}
+      className="v8lh-search"
+      size="md"
+      type="search"
+      value={draft}
+      onChange={(event) => setDraft(event.currentTarget.value)}
+      placeholder={placeholder}
+      aria-label="Search sounds"
+      icon={<Icon name="search" size={14} />}
+      trailing={
+        draft ? (
+          <IconButton
+            className="v8lh-search-clear"
+            variant="ghost"
+            size="sm"
+            aria-label="Clear search"
+            icon={<Icon name="x" size={12} />}
+            onClick={() => {
+              committedRef.current = "";
+              setDraft("");
+              onCommit("");
+            }}
+          />
+        ) : undefined
+      }
+    />
   );
 });

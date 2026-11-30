@@ -86,10 +86,10 @@ describe("V3LibraryHeader", () => {
   it("switches row density", () => {
     const onDensity = vi.fn();
     renderHeader({ density: "comfortable", onDensity });
-    const compact = screen.getByRole("button", { name: "Compact rows" });
-    const comfortable = screen.getByRole("button", { name: "Comfortable rows" });
-    expect(compact.getAttribute("aria-pressed")).toBe("false");
-    expect(comfortable.getAttribute("aria-pressed")).toBe("true");
+    const compact = screen.getByRole("radio", { name: "Compact" });
+    const comfortable = screen.getByRole("radio", { name: "Comfortable" });
+    expect(compact.getAttribute("aria-checked")).toBe("false");
+    expect(comfortable.getAttribute("aria-checked")).toBe("true");
 
     fireEvent.click(compact);
     expect(onDensity).toHaveBeenCalledWith("dense");
@@ -101,11 +101,12 @@ describe("V3LibraryHeader", () => {
     renderHeader();
     expect(screen.queryByRole("button", { name: "44" })).toBeNull();
     expect(screen.queryByRole("button", { name: "60" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Compact rows" }).textContent).toBe(
+    expect(screen.getByRole("radiogroup", { name: "Row density" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Compact" }).textContent).toBe(
       "Compact",
     );
     expect(
-      screen.getByRole("button", { name: "Comfortable rows" }).textContent,
+      screen.getByRole("radio", { name: "Comfortable" }).textContent,
     ).toBe("Comfortable");
   });
 });

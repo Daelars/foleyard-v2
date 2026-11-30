@@ -76,6 +76,15 @@
   margin-top: 14px;
 }
 
+/* The kit's dotted waveform fills the band; the in/out shades and handles
+   paint over it. The canvas carries 16px of padding outside the plot, so the
+   box clips to the plot exactly. */
+.ds-dots {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
 .ds-band-track {
   position: relative;
 }

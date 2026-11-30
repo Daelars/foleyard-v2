@@ -717,10 +717,11 @@ export function Column({
   const matches = (...parts: (string | undefined)[]) =>
     !needle || parts.some((part) => part?.toLowerCase().includes(needle));
 
-  const shownNeeds = needs.filter((entry) => matches(entry.name, entry.source.name, entry.meta));
-  const shownWorking = working.filter((row) => matches(row.item.name, row.source.name));
-  const shownShelf = soundShelf ? soundShelf.items.filter((item) => matches(item.name)) : [];
-  const shownSettled = settled.filter((row) => matches(row.item.name, row.source.name));
+  const live = api.liveVersion > 0;
+  const shownNeeds = live ? [] : needs.filter((entry) => matches(entry.name, entry.source.name, entry.meta));
+  const shownWorking = live ? [] : working.filter((row) => matches(row.item.name, row.source.name));
+  const shownShelf = live || !soundShelf ? [] : soundShelf.items.filter((item) => matches(item.name));
+  const shownSettled = live ? [] : settled.filter((row) => matches(row.item.name, row.source.name));
   const settledRows = settledAll ? shownSettled : shownSettled.slice(0, SETTLED_VISIBLE);
 
   // What an extension can start, where T3 keeps "new thread".
@@ -818,7 +819,7 @@ export function Column({
           <PlaceRow
             label="All files"
             icon="apps"
-            count={empty ? 0 : api.assets.length}
+            count={empty ? 0 : api.liveTotal || api.assets.length}
             active={isPlace("all")}
             onSelect={() => onPlace("all")}
             tabIndex={0}

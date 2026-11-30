@@ -1015,3 +1015,20 @@ export const REASON_LABEL: Record<Reason, string> = {
   duplicate: "Duplicate",
   failed: "Run failed",
 };
+
+/**
+ * The live library replaces the fixture rows in place. The array identity is
+ * deliberately stable: `assetById`, `filterAssets` and `useOrganize` all close
+ * over this export, so the whole prototype surface follows one swap.
+ */
+export function replaceAssets(next: Asset[]): void {
+  ASSETS.splice(0, ASSETS.length, ...next);
+  BY_ID.clear();
+  for (const asset of next) BY_ID.set(asset.id, asset);
+}
+
+/** The real collections replace the fixture list in place, for the same
+ *  reason as `replaceAssets`: `filterAssets` and `labelOf` close over it. */
+export function replaceCollections(next: ReadonlyArray<{ id: string; name: string }>): void {
+  (COLLECTIONS as { id: string; name: string }[]).splice(0, COLLECTIONS.length, ...next);
+}

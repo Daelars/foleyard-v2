@@ -31,7 +31,7 @@ export const SV7_GLYPH = 18;
 
 /** Badges stop at three digits, so a count never widens a row. */
 export function cap(n: number): string {
-  return n > 999 ? "999+" : String(n);
+  return n.toLocaleString();
 }
 
 function clampWidth(value: number): number {

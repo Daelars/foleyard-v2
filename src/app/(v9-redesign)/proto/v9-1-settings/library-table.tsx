@@ -192,6 +192,7 @@ function SortHead({
 export function LibraryTable({
   title,
   assets,
+  total,
   mods,
   query,
   onQuery,
@@ -219,6 +220,8 @@ export function LibraryTable({
   browse?: Browse;
   title: string;
   assets: Asset[];
+  /** The scope's whole population when only a page is loaded. */
+  total?: number;
   mods: Record<string, AssetMods>;
   query: string;
   onQuery: (value: string) => void;
@@ -293,7 +296,7 @@ export function LibraryTable({
         </Text>
         {assets.length > 0 ? (
           <Text size="sm" tone="muted" mono numeric className="v8d-tbl__count">
-            {assets.length}
+            {total ?? assets.length}
           </Text>
         ) : null}
         <TextField

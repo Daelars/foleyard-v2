@@ -42,6 +42,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated output, not source:
     "coverage/**",
+    // Vendored V9.1 design source. It is typechecked with the app, but its
+    // React Compiler and theme-token audit stays with the prototype it came
+    // from; rewriting it here would change the surface it exists to hold.
+    "src/app/(v9-redesign)/proto/**",
   ]),
 ]);
 

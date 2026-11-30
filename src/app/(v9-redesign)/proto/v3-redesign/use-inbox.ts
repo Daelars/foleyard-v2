@@ -18,6 +18,8 @@ import {
   RUN_SEEDS,
   assetById,
   formatClock,
+  replaceAssets,
+  replaceCollections,
   type Asset,
   type AssetTag,
   type HistoryEntry,
@@ -25,6 +27,24 @@ import {
   type Reason,
   type RunSeed,
 } from "./fixtures";
+import {
+  ensureTag,
+  fetchCollections,
+  fetchLibraryPage,
+  fetchLibraryScope,
+  fetchRoots,
+  fetchScan,
+  fetchTags,
+  fillPeaks,
+  removeLibraryRoot,
+  saveLibraryRoot,
+  setFavorite,
+  setFileTag,
+  startLibraryScan,
+  type ApiCollection,
+  type ApiTag,
+  type ScanSnapshot,
+} from "../v9-1-settings/live-library";
 
 export type DecisionState = "needs" | "later" | "settled" | "resolved";
 
@@ -201,6 +221,117 @@ export function useInbox() {
   });
   const [undoStackState, setUndoStackState] = useState<UndoEntry[]>([]);
   const undoRef = useRef<UndoEntry[]>([]);
+
+  // --- Live library -------------------------------------------------------
+  // The prototype's fixture rows are swapped for the real index on mount.
+  // The array identity stays stable, and `liveVersion` is the re-render
+  // signal that lets every memo on the surface see the new contents.
+  const [liveVersion, setLiveVersion] = useState(0);
+  const [liveCollections, setLiveCollections] = useState<ApiCollection[]>([]);
+  const [liveTags, setLiveTags] = useState<ApiTag[]>([]);
+  const [liveTotal, setLiveTotal] = useState(0);
+  const [liveRoots, setLiveRoots] = useState<string[]>([]);
+  const [liveScanning, setLiveScanning] = useState(false);
+  const [liveScan, setLiveScan] = useState<ScanSnapshot>({
+    running: false,
+    phase: "idle",
+    discovered: 0,
+    indexed: 0,
+    metadata: 0,
+    added: 0,
+    removed: 0,
+  });
+  const liveTagsRef = useRef<ApiTag[]>([]);
+  liveTagsRef.current = liveTags;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    (async () => {
+      const [page, collections, tags, roots, scan] = await Promise.all([
+        fetchLibraryPage(500, controller.signal),
+        fetchCollections(controller.signal),
+        fetchTags(controller.signal),
+        fetchRoots(controller.signal),
+        fetchScan(controller.signal),
+      ]);
+      if (cancelled) return;
+      replaceAssets(page.assets);
+      replaceCollections(
+        collections
+          .filter((collection) => !collection.isSmart)
+          .map((collection) => ({ id: collection.id, name: collection.name })),
+      );
+      setLiveCollections(collections);
+      setLiveTags(tags);
+      setLiveTotal(page.total);
+      setLiveRoots(roots);
+      setLiveScanning(scan.running);
+      setLiveScan(scan);
+      setLiveVersion((version) => version + 1);
+      await fillPeaks(page.assets, controller.signal, 120);
+      if (!cancelled) setLiveVersion((version) => version + 1);
+    })().catch(() => {
+      // An unread library keeps the prototype's rows rather than a blank app.
+    });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
+  const scopeSeqRef = useRef(0);
+
+  /** Re-read one scope on the server: all, favourites, a collection, search. */
+  const loadScope = useCallback(async (scope: string, query: string) => {
+    const seq = scopeSeqRef.current + 1;
+    scopeSeqRef.current = seq;
+    try {
+      const page = await fetchLibraryScope({ scope, query });
+      if (seq !== scopeSeqRef.current) return;
+      replaceAssets(page.assets);
+      setLiveTotal(page.total);
+      setLiveVersion((version) => version + 1);
+      await fillPeaks(page.assets, undefined, 120);
+      if (seq === scopeSeqRef.current) {
+        setLiveVersion((version) => version + 1);
+      }
+    } catch {
+      // Keep the last good scope rather than blanking the table.
+    }
+  }, []);
+
+  const addRoot = useCallback(async (path: string) => {
+    const next = await saveLibraryRoot(path);
+    if (!next) return false;
+    setLiveRoots(next);
+    setLiveVersion((version) => version + 1);
+    return true;
+  }, []);
+
+  const removeRoot = useCallback(async (path: string) => {
+    const next = await removeLibraryRoot(path);
+    if (!next) return false;
+    setLiveRoots(next);
+    setLiveVersion((version) => version + 1);
+    return true;
+  }, []);
+
+  const startScan = useCallback(async () => {
+    const started = await startLibraryScan();
+    if (!started) return false;
+    setLiveScanning(true);
+    const timer = window.setInterval(async () => {
+      const status = await fetchScan();
+      setLiveScan(status);
+      setLiveScanning(status.running);
+      if (!status.running) {
+        window.clearInterval(timer);
+        void loadScope("all", "");
+      }
+    }, 1500);
+    return true;
+  }, [loadScope]);
   const [leavingKey, setLeavingKey] = useState<string | null>(null);
   const pendingRef = useRef<PendingSettle | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -781,6 +912,26 @@ export function useInbox() {
 
   /** Library-side edits (favorite/shelf/tag/collection) without a queue decision. */
   const patchAsset = useCallback((assetId: string, patch: AssetMods) => {
+    if (typeof patch.favorite === "boolean") {
+      void setFavorite(assetId, patch.favorite);
+    }
+    for (const tag of patch.addedTags ?? []) {
+      void (async () => {
+        const known = liveTagsRef.current.find(
+          (candidate) => candidate.name.toLowerCase() === tag.name.toLowerCase(),
+        );
+        const tagId = known?.id ?? (await ensureTag(tag.name));
+        if (tagId) {
+          await setFileTag(assetId, tagId, true);
+          if (!known) {
+            setLiveTags((current) => [
+              ...current,
+              { id: tagId, name: tag.name, color: null, origin: tag.origin },
+            ]);
+          }
+        }
+      })();
+    }
     setMods((prev) => {
       const current = prev[assetId] ?? {};
       const addedTags = patch.addedTags
@@ -822,7 +973,18 @@ export function useInbox() {
     toast,
     announcement,
     reset,
-    assets: ASSETS,
+    assets: useMemo(() => [...ASSETS], [liveVersion]),
+    liveVersion,
+    liveCollections,
+    liveTags,
+    liveTotal,
+    liveRoots,
+    liveScanning,
+    liveScan,
+    loadScope,
+    addRoot,
+    removeRoot,
+    startScan,
   };
 }
 

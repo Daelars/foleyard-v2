@@ -108,6 +108,31 @@ export function useOrganize(api: InboxApi) {
     })),
   ]);
 
+  // The live library replaces the fixture lists once it lands. The fixture
+  // state above is the first paint; this is the real Organize.
+  useEffect(() => {
+    if (!api.liveVersion) return;
+    setTags(
+      api.liveTags.map((tag) => ({
+        id: tag.id,
+        name: tag.name,
+        color: tag.color,
+        count: tag.fileCount ?? 0,
+        aliases: [],
+      })),
+    );
+    setCollections(
+      api.liveCollections.map((collection) => ({
+        id: collection.isSmart ? `smart:${collection.id}` : collection.id,
+        name: collection.name,
+        color: collection.color,
+        smart: Boolean(collection.isSmart),
+        query: collection.filter ?? undefined,
+        count: collection.fileCount,
+      })),
+    );
+  }, [api.liveVersion, api.liveCollections, api.liveTags]);
+
   const byName = <T extends { name: string }>(list: T[]) =>
     [...list].sort((a, b) => a.name.localeCompare(b.name));
 

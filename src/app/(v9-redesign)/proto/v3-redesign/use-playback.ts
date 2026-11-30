@@ -1,9 +1,9 @@
 "use client";
 
-// PROTOTYPE ONLY — simulated audition. There is no audio element in this
-// route, so "playing" is a 10 Hz position tick against the fixture duration.
-// The point is the transport's state machine (id, position, playing), not the
-// sound: selection changes reset it, seeking clamps it, the end stops it.
+// Real audition: the V9.1 transport drives the app's own audio stream instead
+// of a 10 Hz fiction. The surface's contract is unchanged — id, position,
+// playing, load, toggle, seek, stop, reset — so every call site keeps its
+// shape and the sound is the library's actual file.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -13,65 +13,104 @@ type PlaybackState = {
   playing: boolean;
 };
 
-const TICK_MS = 100;
-
 export function usePlayback() {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const idRef = useRef<string | null>(null);
+  const durationRef = useRef(0);
   const [state, setState] = useState<PlaybackState>({
     id: null,
     position: 0,
     playing: false,
   });
-  const durationRef = useRef(0);
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  /** Point the transport at another asset; always stops the previous one. */
-  const load = useCallback((id: string | null, durationSec: number) => {
-    durationRef.current = Math.max(0, durationSec);
-    setState((prev) => {
-      if (prev.id === id) return prev;
-      return { id, position: 0, playing: false };
+  const audio = useCallback(() => {
+    if (audioRef.current) return audioRef.current;
+    const element = new Audio();
+    element.preload = "auto";
+    element.addEventListener("timeupdate", () => {
+      if (!idRef.current) return;
+      setState((prev) =>
+        prev.id === idRef.current ? { ...prev, position: element.currentTime } : prev,
+      );
     });
-  }, []);
-
-  const toggle = useCallback(() => {
-    setState((prev) => {
-      if (!prev.id) return prev;
-      if (prev.playing) return { ...prev, playing: false };
-      const atEnd = prev.position >= durationRef.current - 0.05;
-      return { id: prev.id, position: atEnd ? 0 : prev.position, playing: true };
+    element.addEventListener("play", () => {
+      setState((prev) => (prev.id ? { ...prev, playing: true } : prev));
     });
-  }, []);
-
-  const seek = useCallback((fraction: number) => {
-    const clamped = Math.max(0, Math.min(1, fraction));
-    setState((prev) =>
-      prev.id
-        ? { ...prev, position: clamped * durationRef.current }
-        : prev,
-    );
-  }, []);
-
-  const stop = useCallback(() => {
-    setState((prev) => (prev.playing ? { ...prev, playing: false } : prev));
+    element.addEventListener("pause", () => {
+      setState((prev) => (prev.playing ? { ...prev, playing: false } : prev));
+    });
+    element.addEventListener("ended", () => {
+      setState((prev) =>
+        prev.id
+          ? { ...prev, playing: false, position: durationRef.current }
+          : prev,
+      );
+    });
+    element.addEventListener("error", () => {
+      setState((prev) => ({ ...prev, playing: false }));
+    });
+    audioRef.current = element;
+    return element;
   }, []);
 
   useEffect(() => {
-    if (!state.playing) return;
-    const timer = window.setInterval(() => {
-      setState((prev) => {
-        if (!prev.playing) return prev;
-        const next = prev.position + TICK_MS / 1000;
-        if (next >= durationRef.current) {
-          return { ...prev, position: durationRef.current, playing: false };
-        }
-        return { ...prev, position: next };
-      });
-    }, TICK_MS);
-    return () => window.clearInterval(timer);
-  }, [state.playing]);
+    return () => {
+      audioRef.current?.pause();
+      audioRef.current = null;
+    };
+  }, []);
+
+  /** Point the transport at another asset; always stops the previous one. */
+  const load = useCallback(
+    (id: string | null, durationSec: number) => {
+      const element = audio();
+      durationRef.current = Math.max(0, durationSec);
+      if (idRef.current === id) return;
+      element.pause();
+      idRef.current = id;
+      element.src = id ? `/api/audio?id=${encodeURIComponent(id)}` : "";
+      element.currentTime = 0;
+      setState({ id, position: 0, playing: false });
+    },
+    [audio],
+  );
+
+  const toggle = useCallback(() => {
+    const element = audio();
+    if (!idRef.current) return;
+    if (element.paused) {
+      void element.play().catch(() => {});
+    } else {
+      element.pause();
+    }
+  }, [audio]);
+
+  const seek = useCallback(
+    (fraction: number) => {
+      const element = audio();
+      if (!idRef.current) return;
+      const clamped = Math.max(0, Math.min(1, fraction));
+      const at = clamped * durationRef.current;
+      element.currentTime = at;
+      setState((prev) => ({ ...prev, position: at }));
+    },
+    [audio],
+  );
+
+  const stop = useCallback(() => {
+    audioRef.current?.pause();
+    setState((prev) => (prev.playing ? { ...prev, playing: false } : prev));
+  }, []);
 
   const reset = useCallback(() => {
+    const element = audioRef.current;
+    if (element) {
+      element.pause();
+      element.removeAttribute("src");
+    }
+    idRef.current = null;
     durationRef.current = 0;
     setState({ id: null, position: 0, playing: false });
   }, []);

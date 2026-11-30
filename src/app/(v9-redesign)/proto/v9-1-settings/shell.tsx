@@ -66,10 +66,10 @@ export default function V8DotlightPage() {
 
   const [scope, setScope] = useState("all");
   const [main, setMain] = useState<Main>("library");
-  const [selectedId, setSelectedId] = useState<string | null>("a-rain-01");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   // What the player has loaded. Closing the file pane clears the selection but
   // must not blank the player: the transport keeps the last sound it had.
-  const [loadedId, setLoadedId] = useState<string | null>("a-rain-01");
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [density, setDensity] = useState<Density>("comfortable");
   const [mode, setMode] = useState<TransportMode>("full");
@@ -90,7 +90,7 @@ export default function V8DotlightPage() {
   const [removed, setRemoved] = useState<string[]>([]);
   // One file the last scan could not find: the app soft-removes it and hides
   // it unless removed files are shown (`showRemoved`).
-  const [missing] = useState<string[]>(() => [ASSETS[ASSETS.length - 1].id]);
+  const [missing] = useState<string[]>([]);
   const [showRemoved, setShowRemoved] = useState(false);
   const [removeFrom, setRemoveFrom] = useState<RemoveFrom>("library");
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -105,6 +105,32 @@ export default function V8DotlightPage() {
   const [dirMenu, setDirMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const [pack, setPack] = useState<PackSource | null>(null);
   const [dropIds, setDropIds] = useState<string[] | null>(null);
+
+  // The fixture ids in the first paint stop existing once the live library
+  // lands. Point the open pane and the deck at the first real sound.
+  useEffect(() => {
+    if (api.assets.length === 0) return;
+    if (selectedId && assetById(selectedId)) return;
+    const first = api.assets[0].id;
+    setSelectedId(first);
+    setLoadedId((current) =>
+      current && assetById(current) ? current : first,
+    );
+  }, [api.assets, api.liveVersion, selectedId]);
+
+  // Scope and search are answered by the server, not by the first page.
+  const firstScope = useRef(true);
+  const loadScope = api.loadScope;
+  useEffect(() => {
+    if (firstScope.current) {
+      firstScope.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void loadScope(scope, query);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [scope, query, loadScope]);
 
   const notify = useCallback(
     (text: string, tone?: "danger", undo?: () => void) =>
@@ -384,7 +410,7 @@ export default function V8DotlightPage() {
       ?.value;
 
   const scan = api.runs.find((item) => item.seed.id === "scan-43");
-  const scanning = scan?.state === "running";
+  const scanning = api.liveScanning;
   const shelfCount = filterAssets(api.assets, api.mods, "shelf").length;
 
   // --- Commands ------------------------------------------------------------
@@ -532,6 +558,13 @@ export default function V8DotlightPage() {
         <LibraryTable
           title={tableTitle}
           assets={tableAssets}
+          total={
+            folderView || query.trim()
+              ? tableAssets.length
+              : scope === "all"
+                ? api.liveTotal || tableAssets.length
+                : tableAssets.length
+          }
           browse={browse}
           mods={api.mods}
           query={query}
@@ -810,8 +843,12 @@ export default function V8DotlightPage() {
           bindings={bindings}
           onBindings={setBindings}
           org={org}
+          roots={api.liveRoots}
+          onAddRoot={(path) => void api.addRoot(path)}
+          onRemoveRoot={(path) => void api.removeRoot(path)}
+          scan={api.liveScan}
           scanning={scanning}
-          onScan={() => api.retryRun("scan-43")}
+          onScan={() => void api.startScan()}
           onNotify={notify}
 
         />

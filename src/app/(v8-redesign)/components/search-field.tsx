@@ -61,7 +61,7 @@ export const V3SearchField = memo(function V3SearchField({
             className="v8lh-search-clear"
             variant="ghost"
             size="sm"
-            aria-label="Clear search"
+            aria-label="Clear"
             icon={<Icon name="x" size={12} />}
             onClick={() => {
               committedRef.current = "";

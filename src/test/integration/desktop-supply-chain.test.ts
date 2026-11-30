@@ -365,8 +365,8 @@ describe("desktop and supply chain", () => {
     expect(fileTableGridClass(true)).not.toBe(FILE_TABLE_GRID_DEFAULT);
     // The dossier folds the tags column away; the length track stays.
     expect(fileTableGridClass(false, true)).toBe(FILE_TABLE_GRID_COMPACT);
-    expect(FILE_TABLE_GRID_DEFAULT).toContain("minmax(160px,26%)");
-    expect(FILE_TABLE_GRID_DEFAULT).toContain("76px");
+    expect(FILE_TABLE_GRID_DEFAULT).toContain("minmax(120px,21%)");
+    expect(FILE_TABLE_GRID_DEFAULT).toContain("74px");
     const withoutBridge = renderToString(createElement(Probe));
     (globalThis as unknown as { window?: unknown }).window = {
       desktopBridge: { isDesktop: true },

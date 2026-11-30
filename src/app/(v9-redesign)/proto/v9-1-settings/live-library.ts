@@ -1,0 +1,365 @@
+"use client";
+
+// The bridge between Foleyard's real library and the V9.1 surface's `Asset`
+// shape. Everything the prototype invented is read here from the app's own
+// endpoints; anything the prototype assumed (peaks, collection names) is
+// filled asynchronously and the surface re-renders when it lands.
+
+import type { Asset, AssetTag, RootId, TagOrigin } from "../v3-redesign/fixtures";
+
+type ApiTag = {
+  id: string;
+  name: string;
+  color: string | null;
+  origin?: string;
+  confidence?: number | null;
+  fileCount?: number;
+};
+
+type ApiCollection = {
+  id: string;
+  name: string;
+  color: string | null;
+  isSmart: number;
+  fileCount: number;
+  filter?: string | null;
+};
+
+type ApiFile = {
+  id: string;
+  filename: string;
+  path: string;
+  directory: string | null;
+  libraryRoot: string;
+  format: string | null;
+  duration: number | null;
+  sampleRate: number | null;
+  bitDepth: number | null;
+  channels: number | null;
+  fileSize: number | null;
+  mtimeMs: number | null;
+  isFavorite: boolean;
+  tags: ApiTag[];
+  collections?: ApiCollection[];
+};
+
+export type LiveLibrary = {
+  assets: Asset[];
+  collections: ApiCollection[];
+  tags: ApiTag[];
+  total: number;
+  version: number;
+};
+
+const FORMATS = new Set(["WAV", "FLAC", "MP3", "AIFF", "OGG"]);
+
+const ORIGINS = new Set<TagOrigin>(["manual", "deterministic", "semantic_ai"]);
+
+function originOf(value: string | undefined): TagOrigin {
+  return value && ORIGINS.has(value as TagOrigin) ? (value as TagOrigin) : "manual";
+}
+
+function formatBytes(bytes: number | null): string {
+  if (!bytes || bytes <= 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function relativeAge(ms: number | null): string {
+  if (!ms) return "—";
+  const delta = Math.max(0, Date.now() - ms);
+  const minute = 60_000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+  if (delta < minute) return "just now";
+  if (delta < hour) return `${Math.floor(delta / minute)}m ago`;
+  if (delta < day) return `${Math.floor(delta / hour)}h ago`;
+  if (delta < 30 * day) return `${Math.floor(delta / day)}d ago`;
+  if (delta < 365 * day) return `${Math.floor(delta / (30 * day))}mo ago`;
+  return `${Math.floor(delta / (365 * day))}y ago`;
+}
+
+function rootOf(libraryRoot: string): RootId {
+  const name = libraryRoot.toLowerCase();
+  if (name.includes("ingest")) return "ingest";
+  if (name.includes("archive")) return "archive";
+  return "library";
+}
+
+function folderOf(file: ApiFile): string {
+  const root =
+    file.libraryRoot.split(/[\\/]/).filter(Boolean).pop() ?? "Library";
+  const directory = (file.directory ?? "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  return directory ? `${root}/${directory}` : root;
+}
+
+function toAsset(file: ApiFile): Asset {
+  const format = (file.format ?? "wav").toUpperCase();
+  const tags: AssetTag[] = file.tags.map((tag) => ({
+    name: tag.name,
+    origin: originOf(tag.origin),
+    confidence: tag.confidence ?? undefined,
+  }));
+  return {
+    id: file.id,
+    filename: file.filename,
+    folder: folderOf(file),
+    rootId: rootOf(file.libraryRoot),
+    format: (FORMATS.has(format) ? format : "WAV") as Asset["format"],
+    durationSec: file.duration ?? 0,
+    sampleRate: file.sampleRate ? `${Math.round(file.sampleRate / 1000)} kHz` : "—",
+    bitDepth: file.bitDepth ? `${file.bitDepth} bit` : "—",
+    channels:
+      file.channels === 2 ? "Stereo" : file.channels === 1 ? "Mono" : file.channels ? `${file.channels} ch` : "—",
+    size: formatBytes(file.fileSize),
+    addedLabel: relativeAge(file.mtimeMs),
+    favorite: file.isFavorite,
+    onShelf: false,
+    collections: (file.collections ?? []).map((collection) => collection.name),
+    tags,
+    suggestions: [],
+    peaks: [],
+    neighbors: [],
+    tagEvents: [],
+  };
+}
+
+export async function fetchLibraryPage(
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ assets: Asset[]; total: number }> {
+  const res = await fetch(`/api/files?limit=${limit}&offset=0&sortKey=filename&sortDir=asc`, {
+    signal,
+  });
+  if (!res.ok) throw new Error(`Failed to load library (${res.status})`);
+  const data = (await res.json()) as { files?: ApiFile[]; total?: number };
+  const files = data.files ?? [];
+  return {
+    assets: files.map(toAsset),
+    total: data.total ?? files.length,
+  };
+}
+
+/** One scope, read on the server: search, favourites, a collection, or all. */
+export async function fetchLibraryScope(input: {
+  scope: string;
+  query: string;
+  signal?: AbortSignal;
+  limit?: number;
+}): Promise<{ assets: Asset[]; total: number }> {
+  const params = new URLSearchParams();
+  const query = input.query.trim();
+  if (query) params.set("q", query);
+  if (input.scope === "favorites") params.set("favorites", "true");
+  if (input.scope.startsWith("collection:")) {
+    params.set("collectionId", input.scope.slice("collection:".length));
+  }
+  params.set("sortKey", "filename");
+  params.set("sortDir", "asc");
+  params.set("limit", String(input.limit ?? 500));
+  params.set("offset", "0");
+  const res = await fetch(`/api/files?${params.toString()}`, { signal: input.signal });
+  if (!res.ok) throw new Error(`Failed to load library (${res.status})`);
+  const data = (await res.json()) as { files?: ApiFile[]; total?: number };
+  const files = data.files ?? [];
+  return {
+    assets: files.map(toAsset),
+    total: data.total ?? files.length,
+  };
+}
+
+export async function fetchCollections(signal?: AbortSignal): Promise<ApiCollection[]> {
+  const res = await fetch("/api/collections", { signal });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { collections?: ApiCollection[] };
+  return data.collections ?? [];
+}
+
+export async function fetchTags(signal?: AbortSignal): Promise<ApiTag[]> {
+  const res = await fetch("/api/tags", { signal });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { tags?: ApiTag[] };
+  return data.tags ?? [];
+}
+
+/** Fetch real peaks for the rows that are on screen first; the rest keep an
+ *  empty clip until they scroll into the same window. */
+export async function fillPeaks(
+  assets: Asset[],
+  signal?: AbortSignal,
+  count = 96,
+): Promise<void> {
+  const targets = assets.slice(0, count).filter((asset) => asset.peaks.length === 0);
+  const queue = [...targets];
+  const worker = async () => {
+    for (;;) {
+      const asset = queue.shift();
+      if (!asset) return;
+      try {
+        const res = await fetch(`/api/waveform?id=${encodeURIComponent(asset.id)}&peaks=96`, {
+          signal,
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as { peaks?: number[] };
+        if (Array.isArray(data.peaks) && data.peaks.length > 0) {
+          asset.peaks = data.peaks;
+        }
+      } catch {
+        // A missing waveform is not a failed library read.
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+}
+
+export async function setFavorite(id: string, isFavorite: boolean): Promise<boolean> {
+  const res = await fetch("/api/files", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "setFavorites", ids: [id], isFavorite }),
+  });
+  return res.ok;
+}
+
+export async function setFileTag(
+  fileId: string,
+  tagId: string,
+  attached: boolean,
+): Promise<boolean> {
+  const res = await fetch("/api/files", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "setFileTag", fileIds: [fileId], tagId, attached }),
+  });
+  return res.ok;
+}
+
+/** Create a tag when the user names one the library has never seen. */
+export async function ensureTag(name: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/tags", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { id?: string };
+    return data.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRoots(signal?: AbortSignal): Promise<string[]> {
+  try {
+    const res = await fetch("/api/settings", { signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      libraryRoots?: string[];
+      libraryRoot?: string | null;
+    };
+    return data.libraryRoots ?? (data.libraryRoot ? [data.libraryRoot] : []);
+  } catch {
+    return [];
+  }
+}
+
+export type ScanSnapshot = {
+  running: boolean;
+  phase: string;
+  discovered: number;
+  indexed: number;
+  metadata: number;
+  added: number;
+  removed: number;
+};
+
+const EMPTY_SCAN: ScanSnapshot = {
+  running: false,
+  phase: "idle",
+  discovered: 0,
+  indexed: 0,
+  metadata: 0,
+  added: 0,
+  removed: 0,
+};
+
+export async function fetchScan(signal?: AbortSignal): Promise<ScanSnapshot> {
+  try {
+    const res = await fetch("/api/scan", { signal });
+    if (!res.ok) return EMPTY_SCAN;
+    const data = (await res.json()) as {
+      running?: boolean;
+      phase?: string;
+      discovered?: number;
+      indexed?: number;
+      metadataProcessed?: number;
+      added?: number;
+      removed?: number;
+    };
+    return {
+      running: Boolean(data.running),
+      phase: data.phase ?? "idle",
+      discovered: data.discovered ?? 0,
+      indexed: data.indexed ?? 0,
+      metadata: data.metadataProcessed ?? 0,
+      added: data.added ?? 0,
+      removed: data.removed ?? 0,
+    };
+  } catch {
+    return EMPTY_SCAN;
+  }
+}
+
+export async function fetchScanRunning(signal?: AbortSignal): Promise<boolean> {
+  const status = await fetchScan(signal);
+  return status.running;
+}
+
+export async function saveLibraryRoot(path: string): Promise<string[] | null> {
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save", path }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { libraryRoots?: string[] };
+    return data.libraryRoots ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function removeLibraryRoot(path: string): Promise<string[] | null> {
+  try {
+    const res = await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "remove", path }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { libraryRoots?: string[] };
+    return data.libraryRoots ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function startLibraryScan(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/scan", { method: "POST" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export type { ApiCollection, ApiTag };

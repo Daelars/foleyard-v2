@@ -33,9 +33,8 @@ import {
   type IconName,
 } from "@/components/dotlight";
 
-import { ROOTS } from "../v3-redesign/fixtures";
 import { ConfirmInline } from "./confirm";
-import { type ExtSetting, type Extension } from "../v8-redesign/extensions";
+import type { ScanSnapshot } from "./live-library";import { type ExtSetting, type Extension } from "../v8-redesign/extensions";
 import type { Organize } from "./organize";
 
 type Glyph = IconName | "tag" | "monitor" | "sliders" | "keys";
@@ -660,6 +659,10 @@ export function SettingsDialog({
   bindings,
   onBindings,
   org,
+  roots: initialRoots,
+  onAddRoot,
+  onRemoveRoot,
+  scan,
   scanning,
   onScan,
   onNotify,
@@ -679,18 +682,28 @@ export function SettingsDialog({
   bindings: Bindings;
   onBindings: (next: Bindings) => void;
   org: Organize;
+  /** The real library roots, read from `/api/settings`. */
+  roots: string[];
+  onAddRoot: (path: string) => void;
+  onRemoveRoot: (path: string) => void;
+  scan: ScanSnapshot;
   scanning: boolean;
   onScan: () => void;
   onNotify: (text: string, tone?: "danger") => void;
 }) {
   const closeRef = useRef<HTMLDivElement>(null);
-  const [roots, setRoots] = useState<string[]>(ROOTS.map((root) => root.path));
+  const [roots, setRoots] = useState<string[]>(initialRoots);
   const [rootDraft, setRootDraft] = useState("");
   const [validation, setValidation] = useState<{ ok: boolean; text: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [capturing, setCapturing] = useState<ShortcutAction | null>(null);
   const [conflict, setConflict] = useState<ShortcutAction | null>(null);
   const [checking, setChecking] = useState(false);
+
+  // The roots arrive from `/api/settings`; stay in step when they reload.
+  useEffect(() => {
+    setRoots(initialRoots);
+  }, [initialRoots]);
 
   // The panel takes the focus, so the first ring on screen is not the close X.
   useEffect(() => {
@@ -748,6 +761,7 @@ export function SettingsDialog({
       return;
     }
     setRoots((current) => [...current, path]);
+    onAddRoot(path);
     setRootDraft("");
     setValidation({ ok: true, text: "Path verified" });
     onNotify("Library folder added");
@@ -858,6 +872,7 @@ export function SettingsDialog({
                           onCancel={() => setRemoving(null)}
                           onConfirm={() => {
                             setRoots((current) => current.filter((item) => item !== root));
+                            onRemoveRoot(root);
                             setRemoving(null);
                           }}
                         />
@@ -909,11 +924,11 @@ export function SettingsDialog({
                 <dl className="v8d-set__grid">
                   {[
                     ["Phase", scanning ? "Reading metadata" : "Idle"],
-                    ["Discovered", "1,284"],
-                    ["Indexed", "1,190"],
-                    ["Metadata", "1,031"],
-                    ["Added", "12"],
-                    ["Removed", "1"],
+                    ["Discovered", scan.discovered.toLocaleString()],
+                    ["Indexed", scan.indexed.toLocaleString()],
+                    ["Metadata", scan.metadata.toLocaleString()],
+                    ["Added", scan.added.toLocaleString()],
+                    ["Removed", scan.removed.toLocaleString()],
                   ].map(([label, value]) => (
                     <div key={label}>
                       <dt>{label}</dt>

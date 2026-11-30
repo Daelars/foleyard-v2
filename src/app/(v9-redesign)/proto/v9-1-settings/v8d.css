@@ -159,7 +159,9 @@
   display: flex;
   flex: 0 0 392px;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  overflow: hidden;
   border-left: 1px solid var(--dl-edge);
   background: var(--dl-page);
 }

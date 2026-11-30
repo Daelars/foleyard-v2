@@ -1,0 +1,16 @@
+{
+  "title": "v9.1 · settings, v8 in dotlight",
+  "question": "v8's settings dialog — the one we like — reproduced in dotlight: the same frame, head, tab strip, block heads, rows, extension cards, choice cards and copy, with only the materials swapped. Does the dialog survive the port unchanged?",
+  "category": "components",
+  "history": "Started 2026-11-30 from v9-dotlight. Four passes got here: a restyle, an endless page, an index of destinations, then a rebuild on the house grammar. All of them moved the furniture. This one is a port of v8-redesign/settings.tsx — the dialog we actually prefer — with dotlight tokens, components and type. What changed is listed in README.md; nothing else did.",
+  "parts": { "components": "v9.1 · Settings, ported" },
+  "routes": [
+    { "label": "Settings · Library & Storage", "path": "?settings=library" },
+    { "label": "01 · Collections & Tags", "path": "?settings=metadata" },
+    { "label": "02 · Extensions", "path": "?settings=extensions" },
+    { "label": "03 · Appearance", "path": "?settings=appearance" },
+    { "label": "04 · Customisation", "path": "?settings=customisation" },
+    { "label": "05 · About", "path": "?settings=about" },
+    { "label": "Shell, unchanged", "path": "" }
+  ]
+}

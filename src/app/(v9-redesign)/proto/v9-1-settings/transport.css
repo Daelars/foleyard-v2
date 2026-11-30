@@ -1,0 +1,473 @@
+/* PROTOTYPE ONLY — the deck, the bulk bar, menus and toasts. See README.md for the rules.
+ *
+ * Layout only: the grid of the deck, where a layer opens, the rows of the bulk
+ * bar, the first-run column. Every fill, edge, radius, type size and colour
+ * comes from dotlight's classes and `--dl-*` tokens.
+ */
+
+/* The one new keyframe: the stage's contents arrive. `translate`, not
+   `transform`, so a centred toast keeps its own translateX. */
+@keyframes v8d-tr-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* --- The deck -------------------------------------------------------------- */
+
+.v8d-tr-deck {
+  width: min(1000px, 100%);
+  animation: v8d-tr-rise 160ms var(--dl-ease) both;
+  container-type: inline-size;
+}
+
+.v8d-tr-deck[data-mode="small"] {
+  /* The deck is a size container, which zeroes an auto width; the folded pill
+     is as wide as its contents, so it drops the containment. */
+  container-type: normal;
+  width: auto;
+  max-width: min(760px, 100%);
+}
+
+.v8d-tr-deck__body {
+  padding: 8px 10px 10px;
+}
+
+/* Row one: the keys, the file, the verbs, the keeps and the size — v8's single
+   control line, so the deck never grows a second column of buttons. */
+
+.v8d-tr-deck__top {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+
+.v8d-tr-deck__top > .v8d-tr-open {
+  flex: 1 1 auto;
+  max-width: 380px;
+}
+
+/* v8's deck names the file in two lines; the tags stay in the pane and the
+   list so the control line keeps its 44px height. */
+.v8d-tr-deck__top .v8d-tr-tags {
+  display: none;
+}
+
+.v8d-tr-tile {
+  display: flex;
+  flex: none;
+  width: 48px;
+  height: 44px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: var(--dl-radius-md);
+  background: var(--dl-inset);
+  box-shadow: inset 0 0 0 1px var(--dl-edge);
+}
+
+.v8d-tr-tile[data-small="true"] {
+  width: 36px;
+  height: 28px;
+}
+
+.v8d-tr-tile .dl-dotchart {
+  width: 100%;
+}
+
+.v8d-tr-open {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  margin: -3px -5px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: var(--dl-radius-sm);
+  background: none;
+  text-align: left;
+  transition: background-color var(--dl-fast);
+  cursor: pointer;
+}
+
+.v8d-tr-open:hover:not(:disabled) {
+  background: var(--dl-hover);
+}
+
+.v8d-tr-open:disabled {
+  cursor: default;
+}
+
+.v8d-tr-open:focus-visible {
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 3px;
+}
+
+.v8d-tr-name {
+  display: block;
+  max-width: 100%;
+}
+
+.v8d-tr-tags {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.v8d-tr-deck__keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.v8d-tr-deck__verbs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.v8d-tr-deck__pins {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-left: 2px;
+  margin-left: 2px;
+  box-shadow: inset 1px 0 0 var(--dl-edge);
+}
+
+.v8d-tr-deck__top > .dl-segmented {
+  margin-left: 4px;
+}
+
+/* Row two: the clip as one tinted strip across the deck, the way v8's deck
+   carried the file's own colour under the whole waveform. */
+
+.v8d-tr-strip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 6px;
+  border-radius: var(--dl-radius-lg);
+  /* The same ground as the dossier's clip: one file, one surface, wherever its
+     waveform is drawn. The accent stays in the dots and the playhead. */
+  background: var(--dl-inset);
+  box-shadow: inset 0 0 0 1px var(--dl-edge);
+}
+
+.v8d-tr-strip__plot {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v8d-tr-strip__plot > .dl-dotslider {
+  width: 100%;
+}
+
+.v8d-tr-strip > .v8d-tr-clock {
+  flex: none;
+  padding: 3px 2px 3px 12px;
+  margin-left: -4px;
+  box-shadow: inset 1px 0 0 color-mix(in oklab, var(--dl-text-1) 10%, transparent);
+}
+
+.v8d-tr-clock {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 4px;
+}
+
+/* The pane's region, a size down for the strip's clip. */
+
+.v8d-tr-shade {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  background: color-mix(in oklab, var(--dl-page) 66%, transparent);
+  pointer-events: none;
+}
+
+.v8d-tr-looprange {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  background: color-mix(in oklab, var(--dl-blue) 14%, transparent);
+  pointer-events: none;
+}
+
+.v8d-tr-handle {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--dl-text-2);
+  cursor: ew-resize;
+}
+
+.v8d-tr-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 12px;
+}
+
+.v8d-tr-handle[data-drag="true"] {
+  background: var(--dl-text-1);
+}
+
+.v8d-tr-handle:focus-visible {
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 1px;
+}
+
+/* The pill: the deck folded to one line. */
+
+.v8d-tr-pill {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+
+.v8d-tr-pill .v8d-tr-open {
+  flex: 1 1 auto;
+}
+
+.v8d-tr-deck[data-mode="small"] .v8d-tr-tags {
+  display: none;
+}
+
+@container (max-width: 860px) {
+  .v8d-tr-deck__top {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .v8d-tr-deck__top > .v8d-tr-open {
+    max-width: none;
+  }
+
+  .v8d-tr-deck__verbs {
+    order: 3;
+    width: 100%;
+  }
+}
+
+/* --- Layers (the deck's verbs and the bulk bar's menus) -------------------- */
+
+.v8d-tr-anchor {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.v8d-tr-pop {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px;
+  animation: v8d-tr-rise 140ms var(--dl-ease) both;
+}
+
+.v8d-tr-pop[data-align="end"] {
+  right: 0;
+  left: auto;
+}
+
+/* dotlight's list cancels a card's padding; inside a layer it lines up with
+   the heading instead. */
+.v8d-tr-pop .dl-list,
+.v8d-tr-menu .dl-list {
+  margin-inline: 0;
+}
+
+.v8d-tr-menu {
+  position: fixed;
+  z-index: 90;
+  max-height: min(80vh, 420px);
+  overflow-y: auto;
+  padding: 6px;
+  animation: v8d-tr-rise 120ms var(--dl-ease) both;
+}
+
+.v8d-tr-menu__label {
+  padding: 6px 8px 2px;
+  margin: 0;
+}
+
+.v8d-tr-menu__label:first-child {
+  padding-top: 2px;
+}
+
+.v8d-tr-menu__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 8px 2px;
+}
+
+.v8d-tr-menu__volume {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 10px;
+}
+
+.v8d-tr-menu__volumehead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v8d-tr-menu__toggle {
+  display: flex;
+  padding: 10px 8px 4px;
+}
+
+.v8d-tr-menu__confirm {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px;
+}
+
+/* The one danger row: its icon and its words both read as destructive. */
+.v8d-tr-danger .dl-list__row {
+  color: color-mix(in oklab, var(--dl-danger) 78%, white);
+}
+
+/* --- Bulk bar -------------------------------------------------------------- */
+
+.v8d-tr-bulk {
+  width: fit-content;
+  max-width: 100%;
+  animation: v8d-tr-rise 160ms var(--dl-ease) both;
+}
+
+.v8d-tr-bulk__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 52px;
+  padding: 8px 12px;
+}
+
+.v8d-tr-bulk__count {
+  display: flex;
+  min-width: 28px;
+  align-items: baseline;
+  padding: 0 8px 0 4px;
+}
+
+.v8d-tr-rule {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--dl-edge);
+}
+
+/* --- Toast ----------------------------------------------------------------- */
+
+.v8d-tr-toast {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  width: fit-content;
+  max-width: min(640px, calc(100% - 40px));
+  padding: 7px 12px;
+  transform: translateX(-50%);
+  animation: v8d-tr-rise 160ms var(--dl-ease) both;
+}
+
+/* --- First run ------------------------------------------------------------- */
+
+.v8d-tr-first {
+  width: min(420px, 100%);
+  margin: auto;
+  animation: v8d-tr-rise 160ms var(--dl-ease) both;
+}
+
+.v8d-tr-first__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 24px 24px;
+  text-align: center;
+}
+
+.v8d-tr-first__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--dl-radius-lg);
+  background: var(--dl-fill);
+  color: var(--dl-text-2);
+}
+
+.v8d-tr-first__form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.v8d-tr-first__row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+}
+
+.v8d-tr-first__path {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.v8d-tr-first__error {
+  color: var(--dl-danger);
+}
+
+.v8d-tr-first__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-tr-first__scan {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v8d-tr-first__meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}

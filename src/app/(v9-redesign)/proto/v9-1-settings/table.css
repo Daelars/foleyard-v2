@@ -1,0 +1,437 @@
+/* PROTOTYPE ONLY — `/p/foleyard/v9-1-settings`, the library list.
+ *
+ * Layout only: the card's column rhythm, the table's columns, the row's
+ * insides and the hover nudges. Every fill, edge, radius, size and colour
+ * comes from dotlight's classes and `--dl-*` tokens.
+ *
+ *   card       a raised surface filling the pane; header, search, breadcrumb
+ *   folders    List rows above the files of the current folder
+ *   columns    28px strip of muted labels; the two that sort stay buttons
+ *   row        40px comfortable, 32px compact; 22–24px controls inside
+ *   lead       the folder's palette glyph; play, pause while playing
+ *   clip       DotChart over the file's peaks, its own progress line under
+ */
+
+.v8d-tbl {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* --- Head: scope, count, search, density, one line ------------------------ */
+
+.v8d-tbl .v8d-tbl__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 8px;
+}
+
+.v8d-tbl__scope {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.v8d-tbl__count {
+  flex: none;
+}
+
+.v8d-tbl__search {
+  flex: 1 1 auto;
+  min-width: 140px;
+}
+
+.v8d-tbl .v8d-tbl__browse[aria-pressed="true"] {
+  color: var(--dl-blue);
+}
+
+.v8d-tbl .v8d-tbl__clear.dl-button--sm {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- Breadcrumb ----------------------------------------------------------- */
+
+.v8d-tbl__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 12px 0 6px;
+}
+
+.v8d-tbl .v8d-tbl__back.dl-button--sm,
+.v8d-tbl .v8d-tbl__crumb.dl-button--sm {
+  height: 24px;
+  padding: 0 7px;
+  font-size: var(--dl-text-sm);
+}
+
+.v8d-tbl__trail {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.v8d-tbl__crumbwrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.v8d-tbl__sep {
+  flex: none;
+  color: var(--dl-text-4);
+}
+
+.v8d-tbl__sr {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Folders -------------------------------------------------------------- */
+
+.v8d-tbl__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* Room for the transport deck floating over the bottom of the pane. */
+  padding: 2px 8px 168px;
+}
+
+.v8d-tbl__dirs {
+  margin: 0 0 6px;
+}
+
+.v8d-tbl .v8d-tbl__dir .dl-list__row {
+  min-height: 36px;
+  gap: 9px;
+  padding: 0 8px;
+}
+
+.v8d-tbl .v8d-tbl__dir .dl-list__icon {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--dl-radius-sm);
+}
+
+/* --- Columns -------------------------------------------------------------- */
+
+.v8d-tbl__table {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: separate;
+  /* 0.25rem between rows, so two hover fills never touch; the table pulls that
+     first gap back up under the head, which keeps its own hairline. */
+  border-spacing: 0 4px;
+  margin-top: -4px;
+  table-layout: fixed;
+}
+
+/* The strip stays while the rows scroll under it. */
+.v8d-tbl__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--dl-surface);
+  text-align: left;
+  vertical-align: middle;
+  box-shadow: inset 0 -1px 0 var(--dl-edge);
+}
+
+.v8d-tbl .v8d-tbl__sort.dl-button--sm {
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+}
+
+.v8d-tbl .v8d-tbl__sort .dl-button__label {
+  font-size: var(--dl-text-xs);
+}
+
+.v8d-tbl__sort[data-on="true"] {
+  color: var(--dl-text-1);
+}
+
+.v8d-tbl__c-play {
+  width: 38px;
+}
+
+.v8d-tbl .v8d-tbl__c-play {
+  padding: 0 0 0 6px;
+}
+
+.v8d-tbl__c-clip {
+  width: 196px;
+}
+
+.v8d-tbl .v8d-tbl__c-clip {
+  padding: 0 12px 0 6px;
+}
+
+.v8d-tbl[data-compact="true"] .v8d-tbl__c-clip {
+  width: 132px;
+  padding-right: 8px;
+}
+
+.v8d-tbl__c-tags {
+  width: 21%;
+}
+
+.v8d-tbl__c-format {
+  width: 58px;
+}
+
+.v8d-tbl__c-time {
+  width: 74px;
+}
+
+.v8d-tbl .v8d-tbl__c-time {
+  padding-right: 14px;
+  text-align: right;
+}
+
+.v8d-tbl .v8d-tbl__c-time .v8d-tbl__sort {
+  margin-right: -6px;
+}
+
+/* --- Rows ----------------------------------------------------------------- */
+
+.v8d-tbl__table tbody td,
+.v8d-tbl__table tbody th {
+  height: 40px;
+  padding: 0 10px;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+  transition: background-color 120ms ease;
+}
+
+.v8d-tbl[data-density="dense"] .v8d-tbl__table tbody td,
+.v8d-tbl[data-density="dense"] .v8d-tbl__table tbody th {
+  height: 32px;
+}
+
+.v8d-tbl__table tbody tr > :first-child {
+  border-radius: var(--dl-radius-sm) 0 0 var(--dl-radius-sm);
+}
+
+.v8d-tbl__table tbody tr > :last-child {
+  border-radius: 0 var(--dl-radius-sm) var(--dl-radius-sm) 0;
+}
+
+.v8d-tbl__table tbody tr:hover > * {
+  background: var(--dl-hover);
+}
+
+.v8d-tbl__table tbody tr[data-selected="true"] > *,
+.v8d-tbl__table tbody tr[data-picked="true"] > * {
+  background: var(--dl-fill);
+}
+
+/* The accent is a 2px edge, never a fill, and only where v8 had one: on the
+   rows you have picked. The row you are playing is marked by its fill and its
+   own blue clip, not by a bar at the edge. */
+.v8d-tbl__table tbody tr[data-picked="true"] > :first-child {
+  box-shadow: inset 2px 0 0 var(--dl-blue);
+}
+
+.v8d-tbl__table tbody tr[data-missing="true"] .v8d-tbl__open,
+.v8d-tbl__table tbody tr[data-missing="true"] .v8d-tbl__clip,
+.v8d-tbl__table tbody tr[data-missing="true"] .v8d-tbl__tags,
+.v8d-tbl__table tbody tr[data-missing="true"] .v8d-tbl__c-format,
+.v8d-tbl__table tbody tr[data-missing="true"] .v8d-tbl__c-time {
+  opacity: 0.5;
+}
+
+/* --- Lead: play ----------------------------------------------------------- */
+
+.v8d-tbl .v8d-tbl__play.dl-button--sm {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--dl-radius-sm);
+}
+
+.v8d-tbl .v8d-tbl__play:disabled {
+  opacity: 0.4;
+}
+
+/* --- Name and its tail ---------------------------------------------------- */
+
+.v8d-tbl__row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-tbl__row > .dl-badge {
+  flex: none;
+}
+
+/* The filename and its status share one line, so a Duplicate or Missing badge
+   sits where the name ends instead of being pushed to the column edge. */
+.v8d-tbl__title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.v8d-tbl__title > .dl-text {
+  min-width: 0;
+}
+
+.v8d-tbl__title > .dl-badge {
+  flex: none;
+}
+
+.v8d-tbl__open {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v8d-tbl__open:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 2px;
+}
+
+.v8d-tbl__meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.v8d-tbl__meta > :first-child,
+.v8d-tbl__meta > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8d-tbl__mark {
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--dl-blue) 26%, transparent);
+  color: var(--dl-text-1);
+}
+
+/* Both pins hold their width so the name never moves under the pointer. */
+.v8d-tbl__pins {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+
+.v8d-tbl .v8d-tbl__pin.dl-button--sm {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--dl-radius-sm);
+}
+
+.v8d-tbl__pin {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.v8d-tbl__table tbody tr:hover .v8d-tbl__pin,
+.v8d-tbl__pin:focus-visible,
+.v8d-tbl__pin[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.v8d-tbl__pin[aria-pressed="true"] {
+  color: var(--dl-text-2);
+}
+
+.v8d-tbl__pin[aria-pressed="true"] .v8d-tbl__glyph path {
+  fill: currentColor;
+}
+
+.v8d-tbl__glyph {
+  display: block;
+}
+
+/* --- The clip ------------------------------------------------------------- */
+
+.v8d-tbl__clipbox {
+  position: relative;
+}
+
+.v8d-tbl__clip {
+  display: block;
+}
+
+.v8d-tbl__scrub {
+  position: absolute;
+  inset: 0 0 4px;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.v8d-tbl__scrub:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 2px;
+}
+
+.v8d-tbl__line {
+  height: 4px;
+  margin-top: 3px;
+}
+
+/* --- Tags, format, length, empty ------------------------------------------ */
+
+.v8d-tbl__tags {
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  gap: 4px;
+}
+
+.v8d-tbl__tags .dl-badge {
+  flex: none;
+}
+
+.v8d-tbl__empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8d-tbl__table tbody td,
+  .v8d-tbl__table tbody th,
+  .v8d-tbl__pin {
+    transition: none;
+  }
+}

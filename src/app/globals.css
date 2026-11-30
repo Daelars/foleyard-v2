@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../components/dotmatrix-loader.css";
+@import "../components/dotlight/dotlight.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -15,6 +16,10 @@
 
 :root {
   --font-ui: "Beacon", system-ui, sans-serif;
+
+  /* The dotlight kit draws in its own Inter stack. The app's typeface wins:
+     every kit component inherits Beacon, and mono stays the kit's mono. */
+  --dl-font: var(--font-ui);
   --sidebar: oklch(0.96 0.0025 228.78);
   --border: oklch(0.9113 0.0052 247.8814);
   --accent: oklch(0.9599 0.0025 228.7845);

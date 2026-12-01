@@ -444,3 +444,9 @@
   border: 0;
   background: none;
 }
+
+/* A truncated duplicate pins its final digit-bearing token (`bpm-01`). */
+.v8d-tbl__title > .v8d-tbl__title-tail {
+  flex: none;
+  padding-left: 0.3em;
+}

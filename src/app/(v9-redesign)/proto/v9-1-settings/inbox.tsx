@@ -366,8 +366,9 @@ export function Column({
   const [menuOpen, setMenuOpen] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [moreTag, setMoreTag] = useState(false);
-  const [collectionsOpen, setCollectionsOpen] = useState(allOpen);
+  const [collectionsOpen, setCollectionsOpen] = useState(true);
   const [workingOpen, setWorkingOpen] = useState(true);
+  const [extensionsOpen, setExtensionsOpen] = useState(true);
   const [shelfOpen, setShelfOpen] = useState(allOpen);
   const [settledOpen, setSettledOpen] = useState(allOpen);
   const [settledAll, setSettledAll] = useState(false);
@@ -724,6 +725,43 @@ export function Column({
   const shownSettled = live ? [] : settled.filter((row) => matches(row.item.name, row.source.name));
   const settledRows = settledAll ? shownSettled : shownSettled.slice(0, SETTLED_VISIBLE);
 
+  // The real extension catalog, with the host's enabled/approved state. This
+  // is the list the old column had; it stays visible even when nothing is
+  // waiting, because an extension you can manage is not an empty inbox.
+  const extensionItems: Item[] = extensions.map((ext) => {
+    const ready = approved(ext);
+    const status: { tone: Tone; label: string } = !ext.enabled
+      ? { tone: "muted", label: "Off" }
+      : ready
+        ? { tone: "success", label: "On" }
+        : { tone: "warn", label: "Approval" };
+    return {
+      id: `ext:${ext.id}`,
+      glyph: <IconGlyph icon={SOURCE_GLYPH[ext.id] ?? "apps"} />,
+      name: ext.name,
+      status,
+      acts: [
+        ...(ext.enabled && !ready
+          ? [
+              {
+                id: "approve",
+                icon: "check" as const,
+                label: "Approve all",
+                run: () => onApprove(ext.id),
+              },
+            ]
+          : []),
+        {
+          id: "manage",
+          icon: "gear" as const,
+          label: "Manage",
+          run: () => onSettings("extensions"),
+        },
+      ],
+      lines: [{ id: "scope", name: ext.description }],
+    };
+  });
+
   // What an extension can start, where T3 keeps "new thread".
   const makePack = sourceOf("make-pack");
   const dropRules = sourceOf("drop-rules");
@@ -1000,6 +1038,21 @@ export function Column({
                       </Button>
                     ) : null}
                   </>
+                ) : null}
+              </section>
+            ) : null}
+            {extensionItems.length > 0 ? (
+              <section>
+                <ShelfHead
+                  label="Extensions"
+                  count={extensionItems.length}
+                  open={extensionsOpen}
+                  onToggle={() => setExtensionsOpen((open) => !open)}
+                />
+                {extensionsOpen ? (
+                  <ul className="dl-list v8d-col-list">
+                    {extensionItems.map((item) => slim("ext", item))}
+                  </ul>
                 ) : null}
               </section>
             ) : null}

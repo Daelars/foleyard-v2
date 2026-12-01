@@ -36,7 +36,11 @@ export type Neighbor = {
 export type Asset = {
   id: string;
   filename: string;
+  /** A cleaned name for display; the raw filename stays for search and drag. */
+  displayName?: string;
   folder: string;
+  /** The last folder segment, cleaned for the row's meta line. */
+  folderLabel?: string;
   rootId: RootId;
   format: "WAV" | "FLAC" | "MP3" | "AIFF" | "OGG";
   durationSec: number;

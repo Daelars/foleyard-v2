@@ -108,6 +108,35 @@ function folderOf(file: ApiFile): string {
   return directory ? `${root}/${directory}` : root;
 }
 
+/** The row shows a name, not a filename: extension, leading track number,
+ *  library marker and underscore soup are not part of the sound's name. */
+function cleanDisplayName(filename: string): string {
+  let name = filename.replace(/\.[^.]+$/, "");
+  name = name.replace(/^\d{2,3}[_-]+\s*/, "");
+  name = name.replace(/^\d{2,3}\s+-\s+/, "");
+  name = name.replace(
+    /^(?:\(|\[)\s*(?:no copyright music|no copyright|royalty[- ]free|free)\s*(?:\)|\])\s*/i,
+    "",
+  );
+  name = name.replace(/\s*\((?:sfx|mus|music|sound|fx|\d+)\)\s*$/gi, "");
+  name = name.replace(/\s*\[(?:sfx|mus|music|fx)\]\s*$/gi, "");
+  name = name.replace(/_+/g, " ");
+  name = name.replace(/\s+/g, " ").trim();
+  name = name.replace(/[\s._-]+$/, "");
+  return name || filename.replace(/\.[^.]+$/, "");
+}
+
+/** One parent folder, not the whole path, with the same markers removed. */
+function cleanFolderLabel(directory: string | null, libraryRoot: string): string {
+  const parts = (directory ?? "").split(/[\\/]/).filter(Boolean);
+  let label = parts[parts.length - 1] ?? "";
+  label = label.replace(/^\d{2,3}[_-]+\s*/, "");
+  label = label.replace(/\s*\((?:sfx|mus|music|sound|fx)\)\s*$/gi, "");
+  label = label.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  if (label) return label;
+  return libraryRoot.split(/[\\/]/).filter(Boolean).pop() ?? "";
+}
+
 function toAsset(file: ApiFile): Asset {
   const format = (file.format ?? "wav").toUpperCase();
   const tags: AssetTag[] = file.tags.map((tag) => ({
@@ -118,7 +147,9 @@ function toAsset(file: ApiFile): Asset {
   return {
     id: file.id,
     filename: file.filename,
+    displayName: cleanDisplayName(file.filename),
     folder: folderOf(file),
+    folderLabel: cleanFolderLabel(file.directory, file.libraryRoot),
     rootId: rootOf(file.libraryRoot),
     format: (FORMATS.has(format) ? format : "WAV") as Asset["format"],
     durationSec: file.duration ?? 0,

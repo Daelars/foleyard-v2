@@ -5,7 +5,7 @@
 // The same list as v8-redesign's `library-table.tsx`, drawn with dotlight. Its
 // shape is v8's: the scope and its count lead, the search field says what it
 // matches, density and folders sit beside it, the columns sort, every row is
-// lead (play) Â· name Â· clip Â· tags Â· format Â· length, and the tail of the name
+// lead (play) · name · clip · tags · format · length, and the tail of the name
 // carries Missing / Duplicate plus the favorite and shelf actions. Clicking
 // picks, Ctrl- and Shift-click select ranges, right-click opens the row menu,
 // a row drags out, and the playing row shows where the transport is.
@@ -542,6 +542,17 @@ export function LibraryTable({
               const at = progress?.id === asset.id ? progress.fraction : 0;
               // One colour per sound, from its tag, on every surface.
               const colour = assetColour(tags, tagColours);
+              // Pin the final digit-bearing token (`bpm-01`) so a truncated
+              // duplicate still says which take it is.
+              const display = asset.displayName ?? asset.filename;
+              const lastSpace = display.lastIndexOf(" ");
+              const lastWord = lastSpace > 0 ? display.slice(lastSpace + 1) : "";
+              const pinTail =
+                display.length > 36 &&
+                lastWord.length <= 20 &&
+                /\d/.test(lastWord);
+              const head = pinTail ? display.slice(0, lastSpace) : display;
+              const tail = pinTail ? lastWord : "";
               const status = gone
                 ? { tone: "red" as const, label: "Missing" }
                 : flagDuplicates && asset.duplicateOf
@@ -594,8 +605,18 @@ export function LibraryTable({
                       >
                         <span className="v8d-tbl__title">
                           <Text as="span" size="md" tone="primary" truncate>
-                            {marked(asset.filename, needle)}
+                            {marked(head, needle)}
                           </Text>
+                          {tail ? (
+                            <Text
+                              as="span"
+                              size="md"
+                              tone="primary"
+                              className="v8d-tbl__title-tail"
+                            >
+                              {marked(tail, needle)}
+                            </Text>
+                          ) : null}
                           {status ? (
                             <Badge color={status.tone} variant="outline" dot>
                               {status.label}
@@ -605,10 +626,10 @@ export function LibraryTable({
                         {dense ? null : (
                           <span className="v8d-tbl__meta">
                             <Text as="span" size="xs" tone="faint" mono truncate>
-                              {asset.folder}
+                              {asset.folderLabel ?? asset.folder}
                             </Text>
                             <Text as="span" size="xs" tone="faint">
-                              Â·
+                              ·
                             </Text>
                             <Text as="span" size="xs" tone="faint">
                               {asset.addedLabel}

@@ -564,9 +564,9 @@ export function Transport({
       onClick={() => asset && onOpen(asset.id)}
     >
       <Text as="span" size="md" weight="medium" truncate className="v8d-tr-name">
-        {asset?.filename ?? "No sound selected"}
+        {asset?.displayName ?? asset?.filename ?? "No sound selected"}
       </Text>
-      <Path>{asset ? asset.folder : "—"}</Path>
+      <Path>{asset ? asset.folderLabel ?? asset.folder : "—"}</Path>
       {attached.length > 0 ? (
         <span className="v8d-tr-tags">
           {attached.slice(0, 2).map((tag) => (

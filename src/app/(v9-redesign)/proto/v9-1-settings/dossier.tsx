@@ -549,8 +549,9 @@ export function Dossier(
   const best = similar[0] ?? null;
   const base = level(asset, 0, work.inPoint, work.outPoint);
   const shown = level(asset, work.gainApplied ? base.gainToTarget : 0, work.inPoint, work.outPoint);
-  const stem = asset.filename.replace(/\.[^.]+$/, "");
-  const ext = asset.filename.slice(stem.length);
+  const rawStem = asset.filename.replace(/\.[^.]+$/, "");
+  const stem = asset.displayName ?? rawStem;
+  const ext = asset.filename.slice(rawStem.length);
   const favorite = isFavorite(asset, api.mods[asset.id]);
   const shelved = isOnShelf(asset, api.mods[asset.id]);
   const accent = assetColour(tags, tagColours ?? NO_TAG_COLOURS);

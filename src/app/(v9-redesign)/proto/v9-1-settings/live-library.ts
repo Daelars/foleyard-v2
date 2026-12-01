@@ -258,6 +258,78 @@ export async function ensureTag(name: string): Promise<string | null> {
   }
 }
 
+export type RuntimeExtension = {
+  id: string;
+  name: string;
+  version: string;
+  enabled: boolean;
+  declaredPermissions: string;
+  effectivePermissions: string;
+};
+
+export type RuntimeInfo = {
+  version: string;
+  extensions: RuntimeExtension[];
+};
+
+export async function fetchRuntime(signal?: AbortSignal): Promise<RuntimeInfo> {
+  try {
+    const res = await fetch("/api/runtime", { signal });
+    if (!res.ok) return { version: "", extensions: [] };
+    const data = (await res.json()) as {
+      identity?: { version?: string };
+      extensionsV2?: Array<{
+        id?: string;
+        name?: string;
+        version?: string;
+        enabled?: boolean;
+        declaredPermissions?: string;
+        effectivePermissions?: string;
+      }>;
+    };
+    return {
+      version: data.identity?.version ?? "",
+      extensions: (data.extensionsV2 ?? []).map((ext) => ({
+        id: String(ext.id ?? ""),
+        name: String(ext.name ?? ext.id ?? ""),
+        version: String(ext.version ?? ""),
+        enabled: Boolean(ext.enabled),
+        declaredPermissions: String(ext.declaredPermissions ?? ""),
+        effectivePermissions: String(ext.effectivePermissions ?? ""),
+      })),
+    };
+  } catch {
+    return { version: "", extensions: [] };
+  }
+}
+
+/** One extension's real setting values, keyed by setting id. */
+export async function fetchExtensionSettings(
+  extensionId: string,
+  signal?: AbortSignal,
+): Promise<Record<string, boolean | string | number>> {
+  try {
+    const res = await fetch(`/api/extensions-v2/settings/${extensionId}`, { signal });
+    if (!res.ok) return {};
+    const data = (await res.json()) as {
+      settings?: Array<{
+        declaration?: { id?: string };
+        value?: boolean | string | number;
+      }>;
+    };
+    const out: Record<string, boolean | string | number> = {};
+    for (const entry of data.settings ?? []) {
+      const id = entry.declaration?.id;
+      if (typeof id === "string" && entry.value !== undefined) {
+        out[id] = entry.value;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export async function fetchRoots(signal?: AbortSignal): Promise<string[]> {
   try {
     const res = await fetch("/api/settings", { signal });

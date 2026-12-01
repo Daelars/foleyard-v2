@@ -31,9 +31,11 @@ import {
 import {
   ensureTag,
   fetchCollections,
+  fetchExtensionSettings,
   fetchLibraryPage,
   fetchLibraryScope,
   fetchRoots,
+  fetchRuntime,
   fetchScan,
   fetchTags,
   fillPeaks,
@@ -44,6 +46,7 @@ import {
   startLibraryScan,
   type ApiCollection,
   type ApiTag,
+  type RuntimeExtension,
   type ScanSnapshot,
 } from "../v9-1-settings/live-library";
 
@@ -242,6 +245,11 @@ export function useInbox() {
     added: 0,
     removed: 0,
   });
+  const [liveVersionName, setLiveVersionName] = useState("");
+  const [liveExtensions, setLiveExtensions] = useState<RuntimeExtension[]>([]);
+  const [liveExtensionSettings, setLiveExtensionSettings] = useState<
+    Record<string, Record<string, boolean | string | number>>
+  >({});
   const liveTagsRef = useRef<ApiTag[]>([]);
   liveTagsRef.current = liveTags;
 
@@ -249,12 +257,13 @@ export function useInbox() {
     const controller = new AbortController();
     let cancelled = false;
     (async () => {
-      const [page, collections, tags, roots, scan] = await Promise.all([
+      const [page, collections, tags, roots, scan, runtime] = await Promise.all([
         fetchLibraryPage(500, controller.signal),
         fetchCollections(controller.signal),
         fetchTags(controller.signal),
         fetchRoots(controller.signal),
         fetchScan(controller.signal),
+        fetchRuntime(controller.signal),
       ]);
       if (cancelled) return;
       replaceAssets(page.assets);
@@ -269,7 +278,22 @@ export function useInbox() {
       setLiveRoots(roots);
       setLiveScanning(scan.running);
       setLiveScan(scan);
+      setLiveVersionName(runtime.version);
+      setLiveExtensions(runtime.extensions);
       setLiveVersion((version) => version + 1);
+      void Promise.all(
+        runtime.extensions.map(
+          async (extension) =>
+            [
+              extension.id,
+              await fetchExtensionSettings(extension.id, controller.signal),
+            ] as const,
+        ),
+      ).then((entries) => {
+        if (cancelled) return;
+        setLiveExtensionSettings(Object.fromEntries(entries));
+        setLiveVersion((version) => version + 1);
+      });
       scopeState.current = {
         scope: "all",
         query: "",
@@ -1028,6 +1052,9 @@ export function useInbox() {
     liveRoots,
     liveScanning,
     liveScan,
+    liveVersionName,
+    liveExtensions,
+    liveExtensionSettings,
     loadScope,
     loadMore,
     addRoot,

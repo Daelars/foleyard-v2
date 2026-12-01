@@ -85,11 +85,23 @@ export const LOOPS = [
 
 export type LoopMode = (typeof LOOPS)[number]["value"];
 
-export const DEVICES = [
+export const DEVICES: Device[] = [
   { id: "studio", name: "Studio Out", sub: "Apollo Twin · 48 kHz", icon: Speaker },
   { id: "headphones", name: "Headphones", sub: "HD 650 · 48 kHz", icon: Headphones },
   { id: "system", name: "System", sub: "Default device", icon: Monitor },
-] as const;
+];
+
+export type Device = {
+  id: string;
+  name: string;
+  sub: string;
+  icon?: LucideIcon;
+};
+
+/** The real outputs replace the fixture list once the browser enumerates them. */
+export function replaceDevices(next: Device[]): void {
+  DEVICES.splice(0, DEVICES.length, ...next);
+}
 
 export const TARGETS = [
   { id: "reaper", name: "Reaper", sub: "drag · time selection", icon: AudioLines },

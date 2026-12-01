@@ -663,6 +663,7 @@ export function SettingsDialog({
   onAddRoot,
   onRemoveRoot,
   scan,
+  version,
   scanning,
   onScan,
   onNotify,
@@ -687,6 +688,7 @@ export function SettingsDialog({
   onAddRoot: (path: string) => void;
   onRemoveRoot: (path: string) => void;
   scan: ScanSnapshot;
+  version: string;
   scanning: boolean;
   onScan: () => void;
   onNotify: (text: string, tone?: "danger") => void;
@@ -788,7 +790,7 @@ export function SettingsDialog({
               <Icon name="gear" size={17} />
               Settings
             </h2>
-            <p>v{APP_VERSION} · Foleyard Core</p>
+            <p>v{version || APP_VERSION} · Foleyard Core</p>
           </div>
           <span className="v8d-set__status" role="status">
             <i data-live={scanning ? "true" : undefined} aria-hidden />
@@ -1088,7 +1090,7 @@ export function SettingsDialog({
                   <b>Foleyard</b>
                   <span>Local-first sound library</span>
                 </span>
-                <Chip>v{APP_VERSION}</Chip>
+                <Chip>v{version || APP_VERSION}</Chip>
                 <Chip>Desktop Core</Chip>
               </Card>
               <p className="v8d-set__bodytext">

@@ -36,7 +36,12 @@ import { usePlayback } from "../v3-redesign/use-playback";
 import { useWorkbench } from "../v4-redesign/dossier/workbench";
 import type { Similar } from "../v4-redesign/dossier/data";
 import { useTagRun, type TagFile } from "../sidebar/auto-tag/tag-model";
-import { useAudition, type TransportMode } from "../v6-redesign/transport/kit";
+import {
+  DEVICES,
+  replaceDevices,
+  useAudition,
+  type TransportMode,
+} from "../v6-redesign/transport/kit";
 import { EXTENSIONS, approved, type Extension } from "../v8-redesign/extensions";
 import { Dossier } from "./dossier";
 import { TagPane } from "./tag-pane";
@@ -75,6 +80,42 @@ export default function V8DotlightPage() {
       setLoop: (value: Parameters<typeof audition.setLoop>[0]) => {
         audition.setLoop(value);
         playback.setLoop(value);
+      },
+      setGain: (value: number) => {
+        audition.setGain(value);
+        playback.setGain(value);
+      },
+      setDevice: (value: string) => {
+        audition.setDevice(value);
+        playback.setSink(value === "default" ? "" : value);
+      },
+      setNormalised: (value: boolean) => {
+        audition.setNormalised(value);
+        if (!value) {
+          playback.setGain(audition.gainDb);
+          return;
+        }
+        const id = transportAsset?.id;
+        if (!id) return;
+        const apply = async (attempt = 0) => {
+          try {
+            const res = await fetch(`/api/analysis?id=${encodeURIComponent(id)}`);
+            const data = (await res.json()) as {
+              analysis?: { integratedLufs?: number };
+            };
+            const lufs = data.analysis?.integratedLufs;
+            if (typeof lufs === "number") {
+              playback.setGain(-23 - lufs);
+              return;
+            }
+            if (res.status === 202 && attempt < 4) {
+              window.setTimeout(() => void apply(attempt + 1), 1200);
+            }
+          } catch {
+            // Analysis is a nicety; the manual gain still works.
+          }
+        };
+        void apply();
       },
     }),
     [audition, playback],
@@ -149,6 +190,40 @@ export default function V8DotlightPage() {
     return () => window.clearTimeout(timer);
   }, [scope, query, loadScope]);
 
+  // Real outputs: replace the fixture list with the browser's own devices.
+  const [devicesReady, setDevicesReady] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const media = navigator.mediaDevices;
+    if (!media?.enumerateDevices) return;
+    void media
+      .enumerateDevices()
+      .then((list) => {
+        if (cancelled) return;
+        const outputs = list.filter((device) => device.kind === "audiooutput");
+        if (outputs.length === 0) return;
+        replaceDevices(
+          outputs.map((device, index) => ({
+            id: device.deviceId || `output-${index}`,
+            name: device.label || `Output ${index + 1}`,
+            sub: index === 0 ? "Default device" : "Audio output",
+          })),
+        );
+        setDevicesReady((version) => version + 1);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (DEVICES.length === 0) return;
+    if (!DEVICES.some((device) => device.id === audition.device)) {
+      audition.setDevice(DEVICES[0].id);
+    }
+  }, [devicesReady, audition.device, audition.setDevice]);
+
   const notify = useCallback(
     (text: string, tone?: "danger", undo?: () => void) =>
       setToast({ id: Date.now(), text, tone, undo }),
@@ -205,6 +280,43 @@ export default function V8DotlightPage() {
   // or, with the pane closed, the one the transport still holds.
   const workAsset = asset ?? (loadedId ? assetById(loadedId) : undefined) ?? ASSETS[0];
   const work = useWorkbench(workAsset);
+
+  // The runtime catalog supplies the real enabled/approved state; the
+  // fixture keeps the descriptions, icons and settings controls.
+  useEffect(() => {
+    if (api.liveExtensions.length === 0) return;
+    setExtensions((current) =>
+      current.map((ext) => {
+        const live = api.liveExtensions.find(
+          (candidate) => candidate.id === ext.id || candidate.id === `${ext.id}-v2`,
+        );
+        if (!live) return ext;
+        const declared = live.declaredPermissions.split(/[\s,]+/).filter(Boolean);
+        const effective = live.effectivePermissions.split(/[\s,]+/).filter(Boolean);
+        const values = api.liveExtensionSettings[live.id] ?? {};
+        return {
+          ...ext,
+          name: live.name || ext.name,
+          enabled: live.enabled,
+          permissions: declared.length > 0 ? declared : ext.permissions,
+          granted: effective,
+          settings: ext.settings.map((setting) => {
+            const value = values[setting.id];
+            return value === undefined
+              ? setting
+              : ({ ...setting, value } as typeof setting);
+          }),
+        };
+      }),
+    );
+  }, [api.liveExtensions, api.liveExtensionSettings]);
+
+  // The pane's in/out points are the region loop's bounds.
+  const setRegion = playback.setRegion;
+  useEffect(() => {
+    if (!workAsset) return;
+    setRegion(workAsset.id, work.inPoint, work.outPoint);
+  }, [workAsset?.id, work.inPoint, work.outPoint, setRegion]);
 
   const viewAssets = useMemo(() => {
     const scoped = assetsFor(api.assets, api.mods, scope).filter(
@@ -381,12 +493,18 @@ export default function V8DotlightPage() {
   };
 
   // --- Extensions ----------------------------------------------------------
-  const setEnabled = (id: string, on: boolean) =>
+  const setEnabled = (id: string, on: boolean) => {
     setExtensions((current) =>
       current.map((ext) => (ext.id === id ? { ...ext, enabled: on } : ext)),
     );
+    void fetch(`/api/extensions-v2/extensions/${id}-v2`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: on }),
+    }).catch(() => {});
+  };
 
-  const setExtSetting = (id: string, settingId: string, value: boolean | string | number) =>
+  const setExtSetting = (id: string, settingId: string, value: boolean | string | number) => {
     setExtensions((current) =>
       current.map((ext) =>
         ext.id === id
@@ -399,16 +517,33 @@ export default function V8DotlightPage() {
           : ext,
       ),
     );
+    void fetch(`/api/extensions-v2/settings/${id}-v2/${settingId}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value }),
+    }).catch(() => {});
+  };
 
   // "Approve all" grants every declared permission (POST approvals).
   const approveExt = (id: string) => {
     setExtensions((current) =>
       current.map((ext) => (ext.id === id ? { ...ext, granted: [...ext.permissions] } : ext)),
     );
+    const runtime = api.liveExtensions.find(
+      (candidate) => candidate.id === id || candidate.id === `${id}-v2`,
+    );
+    const permissions = runtime?.declaredPermissions.split(/[\s,]+/).filter(Boolean) ?? [];
+    if (runtime && permissions.length > 0) {
+      void fetch(`/api/extensions-v2/extensions/${runtime.id}/approvals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permissions }),
+      }).catch(() => {});
+    }
     notify(`${extensions.find((ext) => ext.id === id)?.name ?? "Extension"} approved`);
   };
 
-  const resetExt = (id: string) =>
+  const resetExt = (id: string) => {
     setExtensions((current) =>
       current.map((ext) =>
         ext.id === id
@@ -421,6 +556,12 @@ export default function V8DotlightPage() {
           : ext,
       ),
     );
+    void fetch(`/api/extensions-v2/settings/${id}-v2/reset`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }).catch(() => {});
+  };
 
   const extSetting = (extId: string, settingId: string) =>
     extensions.find((ext) => ext.id === extId)?.settings.find((setting) => setting.id === settingId)
@@ -865,6 +1006,7 @@ export default function V8DotlightPage() {
           onAddRoot={(path) => void api.addRoot(path)}
           onRemoveRoot={(path) => void api.removeRoot(path)}
           scan={api.liveScan}
+          version={api.liveVersionName}
           scanning={scanning}
           onScan={() => void api.startScan()}
           onNotify={notify}

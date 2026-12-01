@@ -313,6 +313,8 @@ export type RuntimeExtension = {
   enabled: boolean;
   declaredPermissions: string;
   effectivePermissions: string;
+  /** The command that lists this extension's shelf, when it contributes one. */
+  shelfCommandId?: string;
 };
 
 export type RuntimeInfo = {
@@ -333,6 +335,7 @@ export async function fetchRuntime(signal?: AbortSignal): Promise<RuntimeInfo> {
         enabled?: boolean;
         declaredPermissions?: string;
         effectivePermissions?: string;
+        contributions?: Array<{ type?: string; commandId?: string }>;
       }>;
     };
     return {
@@ -344,6 +347,9 @@ export async function fetchRuntime(signal?: AbortSignal): Promise<RuntimeInfo> {
         enabled: Boolean(ext.enabled),
         declaredPermissions: String(ext.declaredPermissions ?? ""),
         effectivePermissions: String(ext.effectivePermissions ?? ""),
+        shelfCommandId: (ext.contributions ?? []).find(
+          (contribution) => contribution.type === "shelf",
+        )?.commandId,
       })),
     };
   } catch {
@@ -396,6 +402,62 @@ export async function fetchJobs(signal?: AbortSignal): Promise<LiveJob[]> {
     return data.jobs ?? [];
   } catch {
     return [];
+  }
+}
+
+export type ShelfItem = {
+  id: string;
+  label: string;
+  status?: { tone?: string; label?: string };
+  value?: string;
+  lines?: Array<{ id: string; label: string; value?: string }>;
+};
+
+/** One shelf page: the rows shown and the extension's declared total. */
+export type ShelfPage = { items: ShelfItem[]; total: number };
+
+/** Every enabled extension's real shelf, keyed by extension id. */
+export async function fetchShelves(
+  extensions: RuntimeExtension[],
+  signal?: AbortSignal,
+): Promise<Record<string, ShelfPage>> {
+  const withShelves = extensions.filter(
+    (extension) => extension.enabled && extension.shelfCommandId,
+  );
+  const pages = await Promise.all(
+    withShelves.map(async (extension) => {
+      const page = await fetchShelf(extension.shelfCommandId ?? "", signal);
+      return [extension.id, page] as const;
+    }),
+  );
+  return Object.fromEntries(pages.filter(([, page]) => page.items.length > 0));
+}
+
+export async function fetchShelf(
+  commandId: string,
+  signal?: AbortSignal,
+): Promise<ShelfPage> {
+  if (!commandId) return { items: [], total: 0 };
+  const extensionId = commandId.split(".")[0];
+  try {
+    const res = await fetch("/api/extensions-v2/execute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal,
+      body: JSON.stringify({
+        extensionId,
+        commandId,
+        selection: { fileIds: [] },
+      }),
+    });
+    if (!res.ok) return { items: [], total: 0 };
+    const data = (await res.json()) as {
+      outcome?: { value?: { items?: ShelfItem[]; total?: number } };
+    };
+    const items = data.outcome?.value?.items ?? [];
+    return { items, total: data.outcome?.value?.total ?? items.length };
+  } catch {
+    return { items: [], total: 0 };
   }
 }
 

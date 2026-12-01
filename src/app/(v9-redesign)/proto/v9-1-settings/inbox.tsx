@@ -107,6 +107,15 @@ export const SOURCE_GLYPH: Record<string, IconName> = {
   "library-gatherer": "download",
 };
 
+/** The shelf contract's tones in dotlight's five names. */
+const SHELF_TONE: Record<string, Tone> = {
+  info: "info",
+  warn: "warn",
+  danger: "danger",
+  success: "success",
+  muted: "muted",
+};
+
 /** The word a verb leaves behind in Settled. */
 const PAST: Record<string, string> = {
   remove: "Removed",
@@ -556,6 +565,77 @@ export function Column({
     });
   }
 
+  // The real shelves, one digest card each: the same anatomy the fixture
+  // cards use, with every row coming from the extension that owns it.
+  if (live) {
+    const order = [
+      ["make-pack", "packs", "muted", "Packs", 0],
+      ["folder-janitor", "findings", "warn", "Review", 2],
+      ["auto-tag", "tags to review", "muted", "Suggested", 3],
+      ["library-gatherer", "sources", "muted", "New", 4],
+      ["drop-rules", "drop rules", "muted", "Rules", 4],
+    ] as const;
+    for (const [id, noun, tone, label, rank] of order) {
+      const ext = extensions.find((candidate) => candidate.id === id);
+      if (!ext || !ext.enabled || !approved(ext)) continue;
+      const shelf = api.liveShelves[`${id}-v2`];
+      if (!shelf || shelf.items.length === 0) continue;
+      const shelfItems = shelf.items;
+      const source = sourceOfExt(ext);
+      const rows = shelfItems.map((shelfItem): Item => {
+        const status = shelfItem.status;
+        return {
+          id: shelfItem.id,
+          glyph: <IconGlyph icon={SOURCE_GLYPH[id] ?? "apps"} />,
+          name: shelfItem.label,
+          status:
+            status?.tone && status.label
+              ? { tone: SHELF_TONE[status.tone] ?? "muted", label: status.label }
+              : undefined,
+          time: shelfItem.value,
+          acts: [],
+          lines: (shelfItem.lines ?? []).map((line) => ({
+            id: line.id,
+            name: line.label,
+            value: line.value,
+          })),
+        };
+      });
+      const kinds = new Map<string, number>();
+      for (const row of rows) {
+        const kind = row.status?.label ?? "Other";
+        kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      }
+      const meta =
+        id === "auto-tag"
+          ? rows
+              .slice(0, 3)
+              .map((row) => row.name)
+              .join(" · ")
+          : [...kinds]
+              .slice(0, 3)
+              .map(([kind, count]) => `${count} ${kind.toLowerCase()}`)
+              .join(" · ");
+      needs.push({
+        key: `${source.id}:shelf`,
+        source,
+        name: `${shelf.total} ${noun}`,
+        status: { tone, label, icon: SOURCE_GLYPH[id] ?? "apps" },
+        meta,
+        verbs: [],
+        lines: [],
+        rank,
+        body: (
+          <div className="v8d-col-nest">
+            <ul className="dl-list v8d-col-list">
+              {rows.map((row) => slim(`${source.id}:shelf`, row))}
+            </ul>
+          </div>
+        ),
+      });
+    }
+  }
+
   const janitor = live ? undefined : sourceOf("folder-janitor");
   if (janitor) {
     const model = shelves["folder-janitor"];
@@ -693,7 +773,7 @@ export function Column({
     }
   }
 
-  const gatherer = sourceOf("library-gatherer");
+  const gatherer = live ? undefined : sourceOf("library-gatherer");
   if (gatherer) {
     for (const item of shelves["library-gatherer"].items) {
       const dupes = valueOf(item, "dupes");
@@ -756,20 +836,45 @@ export function Column({
     }
   }
 
-  const soundShelf = sourceOf("sound-shelf") ? shelves["sound-shelf"] : null;
+  const soundShelf = live
+    ? {
+        id: "sound-shelf",
+        items: (api.liveShelves["sound-shelf-v2"]?.items ?? []).map((shelfItem): Item => {
+          const status = shelfItem.status;
+          return {
+            id: shelfItem.id,
+            glyph: <IconGlyph icon={SOURCE_GLYPH["sound-shelf"] ?? "music"} />,
+            name: shelfItem.label,
+            status:
+              status?.tone && status.label
+                ? { tone: SHELF_TONE[status.tone] ?? "muted", label: status.label }
+                : undefined,
+            time: shelfItem.value,
+            acts: [],
+            lines: (shelfItem.lines ?? []).map((line) => ({
+              id: line.id,
+              name: line.label,
+              value: line.value,
+            })),
+          };
+        }),
+      }
+    : sourceOf("sound-shelf")
+      ? shelves["sound-shelf"]
+      : null;
 
   // --- Scope and search ------------------------------------------------------
   const needle = query.trim().toLowerCase();
   const matches = (...parts: (string | undefined)[]) =>
     !needle || parts.some((part) => part?.toLowerCase().includes(needle));
 
-  const shownNeeds = (live ? needs.filter((entry) => entry.key.endsWith(":approval")) : needs).filter(
-    (entry) => matches(entry.name, entry.source.name, entry.meta),
+  const shownNeeds = needs.filter((entry) =>
+    matches(entry.name, entry.source.name, entry.meta),
   );
   const shownWorking = (live ? liveWorking : working).filter((row) =>
     matches(row.item.name, row.source.name),
   );
-  const shownShelf = live || !soundShelf ? [] : soundShelf.items.filter((item) => matches(item.name));
+  const shownShelf = soundShelf ? soundShelf.items.filter((item) => matches(item.name)) : [];
   const shownSettled = (live ? liveSettled : settled).filter((row) =>
     matches(row.item.name, row.source.name),
   );

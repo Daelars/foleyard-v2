@@ -38,6 +38,7 @@ import {
   fetchRoots,
   fetchRuntime,
   fetchScan,
+  fetchShelves,
   fetchTags,
   fillPeaks,
   removeLibraryRoot,
@@ -50,6 +51,7 @@ import {
   type LiveJob,
   type RuntimeExtension,
   type ScanSnapshot,
+  type ShelfPage,
 } from "../v9-1-settings/live-library";
 
 export type DecisionState = "needs" | "later" | "settled" | "resolved";
@@ -254,6 +256,7 @@ export function useInbox() {
     Record<string, Record<string, boolean | string | number>>
   >({});
   const [liveJobs, setLiveJobs] = useState<LiveJob[]>([]);
+  const [liveShelves, setLiveShelves] = useState<Record<string, ShelfPage>>({});
   const liveTagsRef = useRef<ApiTag[]>([]);
   liveTagsRef.current = liveTags;
 
@@ -287,6 +290,11 @@ export function useInbox() {
       setLiveExtensions(runtime.extensions);
       setLiveJobs(jobs);
       setLiveVersion((version) => version + 1);
+      void fetchShelves(runtime.extensions, controller.signal).then((shelves) => {
+        if (cancelled) return;
+        setLiveShelves(shelves);
+        setLiveVersion((version) => version + 1);
+      });
       void Promise.all(
         runtime.extensions.map(
           async (extension) =>
@@ -1076,6 +1084,7 @@ export function useInbox() {
     liveExtensions,
     liveExtensionSettings,
     liveJobs,
+    liveShelves,
     loadScope,
     loadMore,
     addRoot,

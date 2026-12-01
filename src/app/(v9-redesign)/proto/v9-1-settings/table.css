@@ -450,3 +450,8 @@
   flex: none;
   padding-left: 0.3em;
 }
+
+/* The name is the one bold thing in a row; the folder and age stay quiet. */
+.v8d-tbl__title > .dl-text {
+  font-weight: 700;
+}

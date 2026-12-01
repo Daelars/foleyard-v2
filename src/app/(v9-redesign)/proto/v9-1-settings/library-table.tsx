@@ -604,13 +604,14 @@ export function LibraryTable({
                         data-tip={asset.filename}
                       >
                         <span className="v8d-tbl__title">
-                          <Text as="span" size="md" tone="primary" truncate>
+                          <Text as="span" size="md" weight="semibold" tone="primary" truncate>
                             {marked(head, needle)}
                           </Text>
                           {tail ? (
                             <Text
                               as="span"
                               size="md"
+                              weight="semibold"
                               tone="primary"
                               className="v8d-tbl__title-tail"
                             >

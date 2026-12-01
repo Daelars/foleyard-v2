@@ -112,16 +112,67 @@ function folderOf(file: ApiFile): string {
  *  library marker and underscore soup are not part of the sound's name. */
 function cleanDisplayName(filename: string): string {
   let name = filename.replace(/\.[^.]+$/, "");
+
+  // Freesound uploads read `id__uploader__name`; only the name is the sound.
+  const freesound = /^\d{4,}__[^_]+__/.test(name);
+  if (freesound) name = name.replace(/^\d{4,}__[^_]+__/, "");
+
+  // Leading catalogue ids, track numbers and "1." numbering.
+  name = name.replace(/^\d{4,}[ _-]+(?=[A-Za-z])/, "");
+  name = name.replace(/^\d{2,3}\s+(?=[A-Za-z])/, "");
+  name = name.replace(/^\d{1,2}\.\s+(?=[A-Za-z])/, "");
   name = name.replace(/^\d{2,3}[_-]+\s*/, "");
   name = name.replace(/^\d{2,3}\s+-\s+/, "");
+
+  // Upload-site prefixes and rights markers.
+  name = name.replace(/^(?:www\.)?[a-z0-9-]+\.(?:com|net|org|io|ru)\s*[-–—]\s*/i, "");
+  name = name.replace(/^(?:copyright|copyryght|royalty)[- ]free\s+/i, "");
   name = name.replace(
-    /^(?:\(|\[)\s*(?:no copyright music|no copyright|royalty[- ]free|free)\s*(?:\)|\])\s*/i,
+    /[[(][^)\]]*\b(?:no copyright|royalty[- ]free)\b[^)\]]*[\])]/gi,
     "",
   );
-  name = name.replace(/\s*\((?:sfx|mus|music|sound|fx|\d+)\)\s*$/gi, "");
-  name = name.replace(/\s*\[(?:sfx|mus|music|fx)\]\s*$/gi, "");
+  name = name.replace(
+    /[[(][^)\]]*\b(?:official (?:video|audio|music video)|remaster(?:ed)?|lyrics?|mv)\b[^)\]]*[\])]/gi,
+    "",
+  );
+  name = name.replace(/[[(][^)\]]*\.(?:com|net|org)[^)\]]*[\])]/gi, "");
+  name = name.replace(
+    /[[(]\s*(?:sfx|mus|music|vid|fx|sound effects?|sound|audio|download|hd|4k|8k|wav|mp3)\s*[\])]/gi,
+    "",
+  );
+  name = name.replace(/\d{2,3}\s?kbps/gi, " ");
+  name = name.replace(/\bno copyright(?: music)?\b/gi, " ");
+  name = name.replace(/[[(]\s*[\])]/g, "");
+
+  // Separators: underscores are always gaps, Freesound hyphens too.
+  name = name.replace(/__+/g, " ");
   name = name.replace(/_+/g, " ");
+  if (freesound) name = name.replace(/-+/g, " ");
   name = name.replace(/\s+/g, " ").trim();
+  name = name.replace(/^[-–—\s]+|[-–—\s]+$/g, "");
+  name = name.replace(/^(?:sound effects?|sfx)\s*[-–—]\s*/i, "");
+
+  // Trailing metadata, one category word at a time.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = name
+      .replace(/\s*[-–—]\s*sound effects?\s+for\s+\w+$/i, "")
+      .replace(
+        /\s*[-–—]\s*(?:no copyright(?: music)?|royalty[- ]free(?: music)?|sound effects?|download(?: link)?|hd|wav|mp3|4k|8k|free)$/i,
+        "",
+      )
+      .replace(
+        /\s+(?:no copyright(?: music)?|royalty[- ]free(?: music)?|download(?: link)?|hd|wav|mp3|4k|8k)$/i,
+        "",
+      )
+      .replace(/\s+(?:FREE|HD|WAV|MP3|SFX)$/, "")
+      .replace(/\s+download\s+i$/i, "")
+      .trim();
+    if (next === name) break;
+    name = next;
+  }
+
+  // Scraper ids pinned to the end (`-5235566491367750812`).
+  name = name.replace(/[-_]\d{9,}$/, "");
   name = name.replace(/[\s._-]+$/, "");
   return name || filename.replace(/\.[^.]+$/, "");
 }
@@ -131,7 +182,14 @@ function cleanFolderLabel(directory: string | null, libraryRoot: string): string
   const parts = (directory ?? "").split(/[\\/]/).filter(Boolean);
   let label = parts[parts.length - 1] ?? "";
   label = label.replace(/^\d{2,3}[_-]+\s*/, "");
-  label = label.replace(/\s*\((?:sfx|mus|music|sound|fx)\)\s*$/gi, "");
+  label = label.replace(/[[(][^)\]]*\b(?:no copyright|royalty[- ]free)\b[^)\]]*[\])]/gi, "");
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = label
+      .replace(/\s*[[(]\s*(?:sfx|mus|music|vid|fx|sound|audio)\s*[\])]\s*$/i, "")
+      .trim();
+    if (next === label) break;
+    label = next;
+  }
   label = label.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
   if (label) return label;
   return libraryRoot.split(/[\\/]/).filter(Boolean).pop() ?? "";

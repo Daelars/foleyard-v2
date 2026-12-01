@@ -563,7 +563,7 @@ export function Transport({
       disabled={!asset}
       onClick={() => asset && onOpen(asset.id)}
     >
-      <Text as="span" size="md" weight="medium" truncate className="v8d-tr-name">
+      <Text as="span" size="md" weight="semibold" truncate className="v8d-tr-name">
         {asset?.displayName ?? asset?.filename ?? "No sound selected"}
       </Text>
       <Path>{asset ? asset.folderLabel ?? asset.folder : "—"}</Path>

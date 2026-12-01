@@ -278,7 +278,7 @@ export default function V8DotlightPage() {
   const asset = selectedId ? (assetById(selectedId) as Asset | undefined) : undefined;
   // The region belongs to the file in the player: the one open in the pane,
   // or, with the pane closed, the one the transport still holds.
-  const workAsset = asset ?? (loadedId ? assetById(loadedId) : undefined) ?? ASSETS[0];
+  const workAsset = asset ?? (loadedId ? assetById(loadedId) : undefined) ?? ASSETS[0] ?? null;
   const work = useWorkbench(workAsset);
 
   // The runtime catalog supplies the real enabled/approved state; the
@@ -903,7 +903,7 @@ export default function V8DotlightPage() {
                   onToggle={() => transportAsset && audit(transportAsset)}
                   onSeek={seek}
                   onOpen={onAsset}
-                  workId={workAsset.id}
+                  workId={workAsset?.id}
                   tagColours={tagColours}
                   onStep={(delta) => {
                     if (tableAssets.length === 0) return;

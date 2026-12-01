@@ -558,8 +558,10 @@ export function Dossier(
     ? assetColour(tagsFor(best.asset, api.mods[best.asset.id]), tagColours ?? NO_TAG_COLOURS)
     : accent;
   /** The same rule for any file the pane shows, e.g. the blind pair's two sides. */
-  const colourOf = (target: Asset) =>
-    assetColour(tagsFor(target, api.mods[target.id]), tagColours ?? NO_TAG_COLOURS);
+  const colourOf = (target: Asset | undefined) =>
+    target
+      ? assetColour(tagsFor(target, api.mods[target.id]), tagColours ?? NO_TAG_COLOURS)
+      : "slate";
 
   const makePack = source("make-pack");
   const dropRules = source("drop-rules");

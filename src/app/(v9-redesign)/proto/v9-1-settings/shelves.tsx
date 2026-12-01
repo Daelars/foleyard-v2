@@ -359,8 +359,8 @@ export function runItem(api: InboxApi, run: RunView | undefined, lines: Line[]):
 export function buildShelves(ctx: ShelfContext): Record<string, ShelfModel> {
   const { api, colours, gone, drop, onAsset, onPlace, onAudition, onMakePack, onDropPreview } = ctx;
   /** One colour per sound, from its tags. */
-  const colourOf = (asset: Asset) =>
-    assetColour(tagsFor(asset, api.mods[asset.id]), colours);
+  const colourOf = (asset: Asset | undefined) =>
+    asset ? assetColour(tagsFor(asset, api.mods[asset.id]), colours) : "slate";
   const run = (id: string) => api.runs.find((candidate) => candidate.seed.id === id);
   const keep = (shelf: string) => (item: Item) => !gone(`${shelf}:${item.id}`);
 
@@ -527,7 +527,10 @@ export function buildShelves(ctx: ShelfContext): Record<string, ShelfModel> {
   const drops = [
     { id: "d1", asset: byName("rain_gutter_drip_night_01.flac"), into: "Reaper · ep104", did: "Copied", tone: "muted" as Tone },
     { id: "d2", asset: byName("door_oak_creak_long_01.wav"), into: "Pro Tools · ep104", did: "Renamed", tone: "muted" as Tone },
-  ];
+  ].filter(
+    (entry): entry is { id: string; asset: Asset; into: string; did: string; tone: Tone } =>
+      Boolean(entry.asset),
+  );
   const dropRules: ShelfModel = {
     id: "drop-rules",
     items: drops

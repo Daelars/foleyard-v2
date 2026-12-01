@@ -53,6 +53,14 @@ export type LiveLibrary = {
 
 const FORMATS = new Set(["WAV", "FLAC", "MP3", "AIFF", "OGG"]);
 
+/** Peaks outlive a scope swap. Without this every navigation re-decodes the
+ *  same 120 files even though their waveforms are already in memory. */
+const peakCache = new Map<string, number[]>();
+
+export function cachedPeaks(fileId: string): number[] | undefined {
+  return peakCache.get(fileId);
+}
+
 const ORIGINS = new Set<TagOrigin>(["manual", "deterministic", "semantic_ai"]);
 
 function originOf(value: string | undefined): TagOrigin {
@@ -197,7 +205,15 @@ export async function fillPeaks(
   signal?: AbortSignal,
   count = 96,
 ): Promise<void> {
-  const targets = assets.slice(0, count).filter((asset) => asset.peaks.length === 0);
+  const targets: Asset[] = [];
+  for (const asset of assets.slice(0, count)) {
+    const cached = peakCache.get(asset.id);
+    if (cached) {
+      asset.peaks = cached;
+      continue;
+    }
+    if (asset.peaks.length === 0) targets.push(asset);
+  }
   const queue = [...targets];
   const worker = async () => {
     for (;;) {
@@ -211,6 +227,7 @@ export async function fillPeaks(
         const data = (await res.json()) as { peaks?: number[] };
         if (Array.isArray(data.peaks) && data.peaks.length > 0) {
           asset.peaks = data.peaks;
+          peakCache.set(asset.id, data.peaks);
         }
       } catch {
         // A missing waveform is not a failed library read.

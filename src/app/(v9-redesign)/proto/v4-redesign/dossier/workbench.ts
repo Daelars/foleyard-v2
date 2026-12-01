@@ -49,13 +49,27 @@ function initial(asset: Asset): State {
   };
 }
 
-export function useWorkbench(asset: Asset) {
-  const [state, setState] = useState<State>(() => initial(asset));
-  const duration = durationOf(asset);
+const EMPTY_STATE: State = {
+  assetId: "",
+  inPoint: 0,
+  outPoint: 0.2,
+  loop: false,
+  overlay: false,
+  gainApplied: false,
+  regions: [],
+  rejected: [],
+  pick: null,
+  regionSeq: 0,
+};
+
+export function useWorkbench(asset: Asset | null) {
+  const [state, setState] = useState<State>(() => (asset ? initial(asset) : EMPTY_STATE));
+  const duration = asset ? durationOf(asset) : 0;
 
   // Adjust-on-prop-change instead of an effect, so the first frame after
-  // selecting another file never shows the previous file's region.
-  if (state.assetId !== asset.id) setState(initial(asset));
+  // selecting another file never shows the previous file's region. An empty
+  // scope has no file to work on; the pane is closed and the deck is empty.
+  if (asset && state.assetId !== asset.id) setState(initial(asset));
 
   const setRegion = useCallback(
     (next: { inPoint: number; outPoint: number }) => {

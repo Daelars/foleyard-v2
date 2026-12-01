@@ -16,7 +16,7 @@
 // over the file's peaks, in the folder's palette name, in blue while it plays.
 // Files with no peaks fall back to a profile seeded from their id.
 
-import { useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   Badge,
   Button,
@@ -267,6 +267,97 @@ export function LibraryTable({
   const onlyFolders = Boolean(folders && folders.dirs.length > 0 && assets.length === 0);
   const bars = compact ? 28 : 46;
 
+  // --- Windowing -----------------------------------------------------------
+  // The table keeps its full scroll height with spacer rows, but only the
+  // rows in and around the viewport are real DOM. The 40px row + 4px
+  // border-spacing stride matches the v8 table's virtualizer exactly.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [rowWindow, setRowWindow] = useState(() => ({
+    start: 0,
+    end: Math.min(assets.length, 40),
+  }));
+  const stride = dense ? 36 : 44;
+  const columns = compact ? 5 : 6;
+
+  const measure = () => {
+    const scroll = scrollRef.current;
+    const table = tableRef.current;
+    if (!scroll || !table) return;
+    const head = table.tHead?.offsetHeight ?? 28;
+    const scrollRect = scroll.getBoundingClientRect();
+    const tableTop =
+      table.getBoundingClientRect().top - scrollRect.top + scroll.scrollTop;
+    const bodyTop = tableTop + head;
+    const first = Math.max(
+      0,
+      Math.min(
+        assets.length,
+        Math.floor((scroll.scrollTop - bodyTop) / stride) - 6,
+      ),
+    );
+    const last = Math.max(
+      first,
+      Math.min(
+        assets.length,
+        Math.ceil((scroll.scrollTop + scroll.clientHeight - bodyTop) / stride) + 6,
+      ),
+    );
+    setRowWindow((current) =>
+      current.start === first && current.end === last
+        ? current
+        : { start: first, end: Math.max(first, last) },
+    );
+  };
+
+  useEffect(() => {
+    measure();
+    const scroll = scrollRef.current;
+    if (!scroll || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(scroll);
+    return () => observer.disconnect();
+    // Re-measure when the list or its geometry changes.
+  }, [assets.length, dense, compact]);
+
+  // A new scope or a new query is a new list: start at its top.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+    setRowWindow({ start: 0, end: Math.min(assets.length, 40) });
+  }, [query, title]);
+
+  const scrollFrame = useRef(0);
+  useEffect(
+    () => () => {
+      if (scrollFrame.current) cancelAnimationFrame(scrollFrame.current);
+    },
+    [],
+  );
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget;
+    if (scrollFrame.current) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = 0;
+      measure();
+      if (
+        element.scrollHeight - element.scrollTop - element.clientHeight <
+        700
+      ) {
+        onLoadMore?.();
+      }
+    });
+  };
+
+  const visibleAssets = assets.slice(rowWindow.start, rowWindow.end);
+  const topPad =
+    rowWindow.start > 0
+      ? Math.max(0, rowWindow.start * stride - 4)
+      : 0;
+  const bottomPad =
+    rowWindow.end < assets.length
+      ? Math.max(0, (assets.length - rowWindow.end) * stride - 4)
+      : 0;
+
   // ListItem owns its own button, so a right-click on a folder is resolved by
   // the row's position in the list rather than by a handler of its own.
   const dirMenu = (event: MouseEvent<HTMLUListElement>) => {
@@ -386,18 +477,7 @@ export function LibraryTable({
         </div>
       ) : null}
 
-      <div
-        className="v8d-tbl__scroll"
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          if (
-            element.scrollHeight - element.scrollTop - element.clientHeight <
-            700
-          ) {
-            onLoadMore?.();
-          }
-        }}
-      >
+      <div className="v8d-tbl__scroll" ref={scrollRef} onScroll={onScroll}>
         {folders && folders.dirs.length > 0 ? (
           <List className="v8d-tbl__dirs" aria-label="Folders" onContextMenu={dirMenu}>
             {folders.dirs.map((dir) => (
@@ -418,7 +498,7 @@ export function LibraryTable({
           </List>
         ) : null}
 
-        <table className="v8d-tbl__table" hidden={onlyFolders}>
+        <table ref={tableRef} className="v8d-tbl__table" hidden={onlyFolders}>
           <thead>
             <tr>
               <th scope="col" className="v8d-tbl__c-play">
@@ -446,7 +526,12 @@ export function LibraryTable({
             </tr>
           </thead>
           <tbody>
-            {assets.map((asset) => {
+            {topPad > 0 ? (
+              <tr aria-hidden className="v8d-tbl__spacer">
+                <td colSpan={columns} style={{ height: topPad }} />
+              </tr>
+            ) : null}
+            {visibleAssets.map((asset) => {
               const modsFor = mods[asset.id];
               const tags = tagsFor(asset, modsFor);
               const selected = selectedId === asset.id;
@@ -566,7 +651,7 @@ export function LibraryTable({
                           height={dense ? 16 : 24}
                           dot={2}
                           gap={1.4}
-                          glow={playing ? 1 : 0.6}
+                          glow={playing ? 1 : 0}
                           focus={null}
                         />
                       </div>
@@ -643,6 +728,11 @@ export function LibraryTable({
                 </tr>
               );
             })}
+            {bottomPad > 0 ? (
+              <tr aria-hidden className="v8d-tbl__spacer">
+                <td colSpan={columns} style={{ height: bottomPad }} />
+              </tr>
+            ) : null}
           </tbody>
         </table>
 

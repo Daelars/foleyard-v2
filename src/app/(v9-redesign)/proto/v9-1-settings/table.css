@@ -435,3 +435,12 @@
     transition: none;
   }
 }
+
+/* Virtualised body: the spacers preserve the full scroll height, so the
+   scrollbar and load-more threshold stay exact while only the window's rows
+   exist in the DOM. */
+.v8d-tbl__table tbody tr.v8d-tbl__spacer > td {
+  padding: 0;
+  border: 0;
+  background: none;
+}

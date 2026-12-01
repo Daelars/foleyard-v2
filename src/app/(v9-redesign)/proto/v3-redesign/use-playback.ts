@@ -44,7 +44,7 @@ export function usePlayback() {
   const audio = useCallback(() => {
     if (audioRef.current) return audioRef.current;
     const element = new Audio();
-    element.preload = "auto";
+    element.preload = "metadata";
     element.addEventListener("timeupdate", () => {
       if (!idRef.current) return;
       const region = regionRef.current;

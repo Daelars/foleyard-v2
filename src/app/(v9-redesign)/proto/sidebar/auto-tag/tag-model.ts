@@ -304,9 +304,10 @@ export function useTagRun(): TagRunApi {
   const [history, setHistory] = useState<TagFile[][]>([]);
 
   useEffect(() => {
+    if (clock >= TAGGING_DURATION) return;
     const timer = window.setInterval(() => setClock((value) => value + 1), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [clock]);
 
   // A file that finishes tagging lands in review. Promotion is a function of
   // time, so it is derived at render instead of written into state from an

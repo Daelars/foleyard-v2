@@ -209,8 +209,9 @@ export function isOnShelf(asset: Asset, mods: AssetMods | undefined): boolean {
 }
 
 export function useInbox() {
-  const [clock, setClock] = useState(0);
-  const clockRef = useRef(0);
+  // The fixture run clock is gone. It only animated invented run progress,
+  // and it re-rendered the shell (and every row) once a second forever.
+  const [clock] = useState(0);  const clockRef = useRef(0);
   const [decisions, setDecisions] = useState<Record<string, Decision>>(initialDecisions);
   const [mods, setMods] = useState<Record<string, AssetMods>>({});
   const [runAttempts, setRunAttempts] = useState(initialRunAttempts);
@@ -301,8 +302,11 @@ export function useInbox() {
         total: page.total,
         loading: false,
       };
+      peaksControllerRef.current = controller;
       await fillPeaks(page.assets, controller.signal, 120);
-      if (!cancelled) setLiveVersion((version) => version + 1);
+      if (!cancelled && !controller.signal.aborted) {
+        setLiveVersion((version) => version + 1);
+      }
     })().catch(() => {
       // An unread library keeps the prototype's rows rather than a blank app.
     });
@@ -313,6 +317,7 @@ export function useInbox() {
   }, []);
 
   const scopeSeqRef = useRef(0);
+  const peaksControllerRef = useRef<AbortController | null>(null);
   const scopeState = useRef({
     scope: "all",
     query: "",
@@ -325,6 +330,9 @@ export function useInbox() {
   const loadScope = useCallback(async (scope: string, query: string) => {
     const seq = scopeSeqRef.current + 1;
     scopeSeqRef.current = seq;
+    peaksControllerRef.current?.abort();
+    const peaksController = new AbortController();
+    peaksControllerRef.current = peaksController;
     try {
       const page = await fetchLibraryScope({ scope, query });
       if (seq !== scopeSeqRef.current) return;
@@ -338,8 +346,8 @@ export function useInbox() {
       };
       setLiveTotal(page.total);
       setLiveVersion((version) => version + 1);
-      await fillPeaks(page.assets, undefined, 120);
-      if (seq === scopeSeqRef.current) {
+      await fillPeaks(page.assets, peaksController.signal, 120);
+      if (seq === scopeSeqRef.current && !peaksController.signal.aborted) {
         setLiveVersion((version) => version + 1);
       }
     } catch {
@@ -362,9 +370,13 @@ export function useInbox() {
       current.offset += page.assets.length;
       current.total = page.total;
       setLiveVersion((version) => version + 1);
-      void fillPeaks(page.assets, undefined, 120).then(() =>
-        setLiveVersion((version) => version + 1),
-      );
+      const peaksController = new AbortController();
+      peaksControllerRef.current = peaksController;
+      void fillPeaks(page.assets, peaksController.signal, 120).then(() => {
+        if (!peaksController.signal.aborted) {
+          setLiveVersion((version) => version + 1);
+        }
+      });
     } catch {
       // The page already on screen stays.
     } finally {
@@ -408,14 +420,6 @@ export function useInbox() {
   const settleTimerRef = useRef<number | null>(null);
   const toastSeq = useRef(0);
   const announceSeq = useRef(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      clockRef.current += 1;
-      setClock(clockRef.current);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const announce = useCallback((text: string) => {
     announceSeq.current += 1;

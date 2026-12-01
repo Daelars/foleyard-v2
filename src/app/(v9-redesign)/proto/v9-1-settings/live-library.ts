@@ -378,6 +378,27 @@ export async function fetchExtensionSettings(
   }
 }
 
+export type LiveJob = {
+  jobId: string;
+  extensionId: string;
+  commandId: string;
+  state: string;
+  progress?: { completed?: number; total?: number };
+  createdAt?: string;
+  finishedAt?: string;
+};
+
+export async function fetchJobs(signal?: AbortSignal): Promise<LiveJob[]> {
+  try {
+    const res = await fetch("/api/extensions-v2/jobs?limit=20", { signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { jobs?: LiveJob[] };
+    return data.jobs ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchRoots(signal?: AbortSignal): Promise<string[]> {
   try {
     const res = await fetch("/api/settings", { signal });

@@ -366,9 +366,8 @@ export function Column({
   const [menuOpen, setMenuOpen] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [moreTag, setMoreTag] = useState(false);
-  const [collectionsOpen, setCollectionsOpen] = useState(true);
+  const [collectionsOpen, setCollectionsOpen] = useState(allOpen);
   const [workingOpen, setWorkingOpen] = useState(true);
-  const [extensionsOpen, setExtensionsOpen] = useState(true);
   const [shelfOpen, setShelfOpen] = useState(allOpen);
   const [settledOpen, setSettledOpen] = useState(allOpen);
   const [settledAll, setSettledAll] = useState(false);
@@ -459,26 +458,72 @@ export function Column({
 
   const needs: Entry[] = [];
   const working: { source: Source; item: Item }[] = [];
+  const live = api.liveVersion > 0;
 
-  for (const view of api.runs) {
-    const source = sourceOf(TOOL_SOURCE[view.seed.tool]);
-    const item = source ? runItem(api, view, [{ id: "what", name: view.seed.detail }]) : null;
-    if (!source || !item) continue;
-    if (view.state !== "failed") {
-      working.push({ source, item: { ...item, name: view.seed.label } });
-      continue;
+  // Real v2 jobs, in the same shape the fixture runs used. Working shows the
+  // live ones; Settled shows the terminal ones, newest first.
+  const jobSource = (job: (typeof api.liveJobs)[number]): Source => {
+    const extId = job.extensionId.replace(/-v2$/, "");
+    const ext = extensions.find((candidate) => candidate.id === extId);
+    return ext ? sourceOfExt(ext) : LIBRARY;
+  };
+  const jobItem = (job: (typeof api.liveJobs)[number], terminal: boolean): Item => {
+    const extId = job.extensionId.replace(/-v2$/, "");
+    const source = jobSource(job);
+    const total = job.progress?.total ?? 0;
+    const done = job.progress?.completed ?? 0;
+    const status = terminal
+      ? job.state === "succeeded"
+        ? { tone: "success" as const, label: "Done" }
+        : job.state === "failed"
+          ? { tone: "danger" as const, label: "Failed" }
+          : { tone: "muted" as const, label: "Stopped" }
+      : { tone: "info" as const, label: "Running" };
+    return {
+      id: `job:${job.jobId}`,
+      glyph: <IconGlyph icon={SOURCE_GLYPH[extId] ?? "apps"} />,
+      name: job.commandId.split(".").pop()?.replace(/-/g, " ") ?? "job",
+      time: total > 0 ? `${done} / ${total}` : undefined,
+      status,
+      acts: [],
+      lines: [
+        { id: "extension", name: source.name },
+        { id: "command", name: job.commandId },
+      ],
+    };
+  };
+  const liveWorking = live
+    ? api.liveJobs
+        .filter((job) => job.state === "running" || job.state === "queued")
+        .map((job) => ({ source: jobSource(job), item: jobItem(job, false) }))
+    : [];
+  const liveSettled = live
+    ? api.liveJobs
+        .filter((job) => job.state !== "running" && job.state !== "queued")
+        .map((job) => ({ source: jobSource(job), item: jobItem(job, true) }))
+    : [];
+
+  if (!live) {
+    for (const view of api.runs) {
+      const source = sourceOf(TOOL_SOURCE[view.seed.tool]);
+      const item = source ? runItem(api, view, [{ id: "what", name: view.seed.detail }]) : null;
+      if (!source || !item) continue;
+      if (view.state !== "failed") {
+        working.push({ source, item: { ...item, name: view.seed.label } });
+        continue;
+      }
+      needs.push({
+        key: `${source.id}:${item.id}`,
+        source,
+        name: item.name,
+        status: { tone: "danger", label: "Failed", icon: "warning" },
+        meta: view.seed.failReason,
+        aside: `${Math.round((view.progress / 100) * view.seed.total)} / ${view.seed.total}`,
+        verbs: item.acts,
+        lines: item.lines,
+        rank: 0,
+      });
     }
-    needs.push({
-      key: `${source.id}:${item.id}`,
-      source,
-      name: item.name,
-      status: { tone: "danger", label: "Failed", icon: "warning" },
-      meta: view.seed.failReason,
-      aside: `${Math.round((view.progress / 100) * view.seed.total)} / ${view.seed.total}`,
-      verbs: item.acts,
-      lines: item.lines,
-      rank: 0,
-    });
   }
 
   for (const ext of extensions) {
@@ -511,7 +556,7 @@ export function Column({
     });
   }
 
-  const janitor = sourceOf("folder-janitor");
+  const janitor = live ? undefined : sourceOf("folder-janitor");
   if (janitor) {
     const model = shelves["folder-janitor"];
     const findings = model.items.map((item) => ({ ...item, acts: settling(janitor, item) }));
@@ -554,7 +599,7 @@ export function Column({
     }
   }
 
-  const autoTag = sourceOf("auto-tag");
+  const autoTag = live ? undefined : sourceOf("auto-tag");
   const digestTag = run.review.length > DIGEST_OVER && !searching;
   if (autoTag && digestTag) {
     const { confident, unsure, none } = run.tierCounts;
@@ -718,49 +763,18 @@ export function Column({
   const matches = (...parts: (string | undefined)[]) =>
     !needle || parts.some((part) => part?.toLowerCase().includes(needle));
 
-  const live = api.liveVersion > 0;
-  const shownNeeds = live ? [] : needs.filter((entry) => matches(entry.name, entry.source.name, entry.meta));
-  const shownWorking = live ? [] : working.filter((row) => matches(row.item.name, row.source.name));
+  const shownNeeds = (live ? needs.filter((entry) => entry.key.endsWith(":approval")) : needs).filter(
+    (entry) => matches(entry.name, entry.source.name, entry.meta),
+  );
+  const shownWorking = (live ? liveWorking : working).filter((row) =>
+    matches(row.item.name, row.source.name),
+  );
   const shownShelf = live || !soundShelf ? [] : soundShelf.items.filter((item) => matches(item.name));
-  const shownSettled = live ? [] : settled.filter((row) => matches(row.item.name, row.source.name));
+  const shownSettled = (live ? liveSettled : settled).filter((row) =>
+    matches(row.item.name, row.source.name),
+  );
   const settledRows = settledAll ? shownSettled : shownSettled.slice(0, SETTLED_VISIBLE);
 
-  // The real extension catalog, with the host's enabled/approved state. This
-  // is the list the old column had; it stays visible even when nothing is
-  // waiting, because an extension you can manage is not an empty inbox.
-  const extensionItems: Item[] = extensions.map((ext) => {
-    const ready = approved(ext);
-    const status: { tone: Tone; label: string } = !ext.enabled
-      ? { tone: "muted", label: "Off" }
-      : ready
-        ? { tone: "success", label: "On" }
-        : { tone: "warn", label: "Approval" };
-    return {
-      id: `ext:${ext.id}`,
-      glyph: <IconGlyph icon={SOURCE_GLYPH[ext.id] ?? "apps"} />,
-      name: ext.name,
-      status,
-      acts: [
-        ...(ext.enabled && !ready
-          ? [
-              {
-                id: "approve",
-                icon: "check" as const,
-                label: "Approve all",
-                run: () => onApprove(ext.id),
-              },
-            ]
-          : []),
-        {
-          id: "manage",
-          icon: "gear" as const,
-          label: "Manage",
-          run: () => onSettings("extensions"),
-        },
-      ],
-      lines: [{ id: "scope", name: ext.description }],
-    };
-  });
 
   // What an extension can start, where T3 keeps "new thread".
   const makePack = sourceOf("make-pack");
@@ -1041,21 +1055,7 @@ export function Column({
                 ) : null}
               </section>
             ) : null}
-            {extensionItems.length > 0 ? (
-              <section>
-                <ShelfHead
-                  label="Extensions"
-                  count={extensionItems.length}
-                  open={extensionsOpen}
-                  onToggle={() => setExtensionsOpen((open) => !open)}
-                />
-                {extensionsOpen ? (
-                  <ul className="dl-list v8d-col-list">
-                    {extensionItems.map((item) => slim("ext", item))}
-                  </ul>
-                ) : null}
-              </section>
-            ) : null}
+
           </div>
 
           <Divider />

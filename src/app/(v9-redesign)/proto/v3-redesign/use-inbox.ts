@@ -32,6 +32,7 @@ import {
   ensureTag,
   fetchCollections,
   fetchExtensionSettings,
+  fetchJobs,
   fetchLibraryPage,
   fetchLibraryScope,
   fetchRoots,
@@ -46,6 +47,7 @@ import {
   startLibraryScan,
   type ApiCollection,
   type ApiTag,
+  type LiveJob,
   type RuntimeExtension,
   type ScanSnapshot,
 } from "../v9-1-settings/live-library";
@@ -251,6 +253,7 @@ export function useInbox() {
   const [liveExtensionSettings, setLiveExtensionSettings] = useState<
     Record<string, Record<string, boolean | string | number>>
   >({});
+  const [liveJobs, setLiveJobs] = useState<LiveJob[]>([]);
   const liveTagsRef = useRef<ApiTag[]>([]);
   liveTagsRef.current = liveTags;
 
@@ -258,13 +261,14 @@ export function useInbox() {
     const controller = new AbortController();
     let cancelled = false;
     (async () => {
-      const [page, collections, tags, roots, scan, runtime] = await Promise.all([
+      const [page, collections, tags, roots, scan, runtime, jobs] = await Promise.all([
         fetchLibraryPage(500, controller.signal),
         fetchCollections(controller.signal),
         fetchTags(controller.signal),
         fetchRoots(controller.signal),
         fetchScan(controller.signal),
         fetchRuntime(controller.signal),
+        fetchJobs(controller.signal),
       ]);
       if (cancelled) return;
       replaceAssets(page.assets);
@@ -281,6 +285,7 @@ export function useInbox() {
       setLiveScan(scan);
       setLiveVersionName(runtime.version);
       setLiveExtensions(runtime.extensions);
+      setLiveJobs(jobs);
       setLiveVersion((version) => version + 1);
       void Promise.all(
         runtime.extensions.map(
@@ -315,6 +320,17 @@ export function useInbox() {
       controller.abort();
     };
   }, []);
+
+  // Poll only while a job is live; an idle library must not tick.
+  useEffect(() => {
+    if (!liveJobs.some((job) => job.state === "running" || job.state === "queued")) {
+      return;
+    }
+    const timer = window.setInterval(async () => {
+      setLiveJobs(await fetchJobs());
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [liveJobs]);
 
   const scopeSeqRef = useRef(0);
   const peaksControllerRef = useRef<AbortController | null>(null);
@@ -1059,6 +1075,7 @@ export function useInbox() {
     liveVersionName,
     liveExtensions,
     liveExtensionSettings,
+    liveJobs,
     loadScope,
     loadMore,
     addRoot,

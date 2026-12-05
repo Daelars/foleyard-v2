@@ -56,7 +56,13 @@ const validMedian = (combo: Combo | null | undefined): number | null => {
 
 // ── primary comparison ──────────────────────────────────────────────
 
-export function PrimaryView({ rows }: { rows: readonly ViewRow[] }) {
+export function PrimaryView({
+  rows,
+  noun = 'language',
+}: {
+  rows: readonly ViewRow[];
+  noun?: 'language' | 'arm';
+}) {
   const validRows = rows.filter((row) => validMedian(row.combo) !== null);
   const maxMedian = Math.max(1, ...validRows.map((row) => validMedian(row.combo) ?? 0));
   const totalRuns = validRows.reduce((total, row) => total + (row.combo?.latest.runs.length ?? 0), 0);
@@ -68,7 +74,7 @@ export function PrimaryView({ rows }: { rows: readonly ViewRow[] }) {
           title="Median wall clock"
           subtitle={
             <StatusLine icon={<Icon name="clock" />} color="teal">
-              <Strong>{plural(validRows.length, 'language', 'languages')}</Strong>
+              <Strong>{plural(validRows.length, noun, noun === 'arm' ? 'arms' : 'languages')}</Strong>
               <Muted>· {plural(totalRuns, 'run')}</Muted>
             </StatusLine>
           }
@@ -518,8 +524,8 @@ export function DetailView({
 
                       {phases.length > 0 && (
                         <div className="bench-phases">
-                          {phases.map((phase) => (
-                            <span className="phase" key={phase.name}>
+                          {phases.map((phase, phaseIndex) => (
+                            <span className="phase" key={`${phase.name}-${phaseIndex}`}>
                               <span className="phase__name">{phase.name}</span>
                               <span className="phase__value">{phase.value}</span>
                             </span>

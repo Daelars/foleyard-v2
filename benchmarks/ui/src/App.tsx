@@ -225,7 +225,7 @@ export function App() {
           )}
 
           <div className="bench-compare">
-            <PrimaryView rows={rows} />
+            <PrimaryView rows={rows} noun={candidate ? 'arm' : 'language'} />
             <RelativeView rows={rows} />
           </div>
         </Spotlight>

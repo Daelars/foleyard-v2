@@ -44,7 +44,7 @@ export const BENCHMARKS: readonly BenchmarkDef[] = [
     files: 6,
     unit: 'files',
     kind: 'candidate',
-    arms: ['production-fallback', 'optimized-scan', 'ffprobe'],
+    arms: ['baseline', 'optimized-scan', 'ffprobe'],
     description: 'Header-less duration extraction: full parse vs exact frame/atom scans.',
   },
   {
@@ -91,7 +91,7 @@ export const BENCHMARKS: readonly BenchmarkDef[] = [
     files: 20_000,
     unit: 'vectors',
     kind: 'candidate',
-    arms: ['production-uncached', 'cached-matrix', 'int8'],
+    arms: ['baseline', 'cached-matrix', 'int8'],
     description: 'findSimilar top-k: repeated blob reads vs a cached Float32 matrix.',
   },
   {
@@ -350,11 +350,13 @@ const mockModules = import.meta.glob('../mock/**/*.json', {
 export const REAL = collect(realModules, 'real');
 export const MOCK = collect(mockModules, 'mock');
 
-const languageSet = new Set<string>([
-  ...KNOWN_LANGUAGES,
-  ...REAL.map((snapshot) => snapshot.language),
-  ...MOCK.map((snapshot) => snapshot.language),
-]);
+// Only the original five tabs compare languages. Candidate arms must not leak
+// into their checkbox list just because their result files exist.
+const languageBenchmarks = new Set<string>(LANGUAGE_BENCHMARK_IDS);
+const languageSet = new Set<string>([...KNOWN_LANGUAGES]);
+for (const snapshot of [...REAL, ...MOCK]) {
+  if (languageBenchmarks.has(snapshot.benchmark)) languageSet.add(snapshot.language);
+}
 
 export const ALL_LANGUAGES = [...languageSet].sort(compareLanguages);
 

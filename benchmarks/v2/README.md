@@ -7,7 +7,8 @@ implementations, and a result JSON in the shape the dashboard under
 `benchmarks/ui` already reads.
 
 Everything here is local tooling. Generated fixtures and results are ignored
-by git; only the source, the contract and the dashboard are tracked.
+by git; only the source, the contract and the dashboard are tracked. The final
+quiet measurement pass is recorded in `RESULTS.md`.
 
 ## Run
 

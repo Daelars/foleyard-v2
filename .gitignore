@@ -23,6 +23,8 @@ redesign-plan.md
 # The old tree was ignored wholesale; the dashboard and the v2 benchmark code
 # are durable tooling, so only the generated parts stay out of git.
 /benchmarks/*
+!/benchmarks/package.json
+!/benchmarks/tsconfig.json
 !/benchmarks/CONTRACT.md
 !/benchmarks/README.md
 !/benchmarks/RESULTS.md

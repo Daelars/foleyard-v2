@@ -50,6 +50,9 @@
         "wait-on": "^9.0.5",
       },
     },
+    "benchmarks": {
+      "name": "@foleyard/benchmarks",
+    },
     "packages/yard-core": {
       "name": "yard-core",
       "version": "0.1.0",
@@ -320,6 +323,8 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.11", "", {}, "sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg=="],
 
     "@foleyard/auto-tag-v2": ["@foleyard/auto-tag-v2@workspace:packages/yard-tools/auto-tag-v2"],
+
+    "@foleyard/benchmarks": ["@foleyard/benchmarks@workspace:benchmarks"],
 
     "@foleyard/drop-rules-v2": ["@foleyard/drop-rules-v2@workspace:packages/yard-tools/drop-rules-v2"],
 

@@ -4,7 +4,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "packages/yard-tools/*"
+    "packages/yard-tools/*",
+    "benchmarks"
   ],
   "main": "electron/main.cjs",
   "scripts": {

@@ -43,6 +43,15 @@ phases:
    (`GET /api/scan` every 2 s; transient poll errors ignored; settle
    callback fires when `running` flips false).
 
+Between scans, `src/lib/scanner/watcher.ts` keeps the index current without a
+full rescan: recursive `fs.watch` per Library root, 50 ms debounce, one stat
+per changed path, production metadata extraction, then
+`batchUpsertFiles`/`batchMarkRemoved`. Watchers are suspended while a scan
+runs and resumed after it completes (and lazily on the first status poll after
+an app restart). Recursive `fs.watch` unsupported on the platform means the
+watcher is skipped and full scans remain the only path. In-tree renames are
+treated as remove + add; a full scan relinks them.
+
 ## Contracts
 
 - `ScannerService`, `ScanStatus`, `ScanSummary`, `PathValidation`,
@@ -70,7 +79,8 @@ phases:
 - `src/lib/scanner/discovery.ts`, `src/lib/scanner/reconcile.ts`,
   `src/lib/scanner/metadata-queue.ts`, `src/lib/scanner/progress.ts`,
   `src/lib/scanner/validation.ts`, `src/lib/scanner/filesystem.ts`,
-  `src/lib/scanner/types.ts` — phase modules and seams
+  `src/lib/scanner/watcher.ts`, `src/lib/scanner/types.ts` — phase modules,
+  incremental watcher, and seams
 - `src/lib/scanner.ts` — legacy/coordinating scanner surface
 - `src/hooks/use-scan-polling.ts` — client polling
 - `src/app/library/use-settings-scan.ts` — settings scan controls

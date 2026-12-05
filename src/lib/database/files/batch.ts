@@ -1,5 +1,6 @@
 import { v4 as uuid } from "uuid";
 import type { AudioFileTouchEntry, ScanFileRecord } from "@yard-core";
+import { bumpLibraryRevision } from "@/lib/database/library-revision";
 import type { FileRepositoryContext } from "./context";
 
 export function batchTouchFiles(context: FileRepositoryContext, entries: AudioFileTouchEntry[], now: string): void {
@@ -72,6 +73,7 @@ export function batchUpsertFiles(context: FileRepositoryContext, records: ScanFi
     });
 
     txn(records);
+    bumpLibraryRevision();
   }
 
 export function batchUpdateFileMetadata(context: FileRepositoryContext, records: Array<
@@ -124,6 +126,7 @@ export function batchMarkRemoved(context: FileRepositoryContext, paths: string[]
     });
 
     txn(paths);
+    bumpLibraryRevision();
   }
 
 export function reconcileMovedFiles(context: FileRepositoryContext): number {
@@ -217,5 +220,7 @@ export function reconcileMovedFiles(context: FileRepositoryContext): number {
       return relinked;
     });
 
-    return reconcile();
+    const relinked = reconcile();
+    bumpLibraryRevision();
+    return relinked;
   }

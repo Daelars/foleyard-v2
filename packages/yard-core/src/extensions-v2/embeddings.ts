@@ -21,6 +21,13 @@ export type V2EmbeddingPorts = {
   listIds(model: string): string[];
   /** One batched read of every vector for a model (#233). */
   list?(model: string): Array<{ fileId: string; dim: number; vec: Uint8Array }>;
+  /**
+   * Monotonic token for the model's vector/liveness snapshot. When present
+   * alongside `list`, similarity search caches one contiguous matrix and a
+   * live set, rebuilding only when this changes. Omit it (fixtures, tests)
+   * to keep the uncached per-call path.
+   */
+  revision?(model: string): string;
   removeFile(fileId: string): void;
 };
 
@@ -110,6 +117,151 @@ function cosineSimilarityTyped(a: Float32Array, b: Float32Array): number {
   return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
+/**
+ * One model's materialized vectors. Rows keep `port.list` order so ranking
+ * iterates and ties exactly like the uncached path. Vectors are grouped into
+ * one contiguous `Float32Array` per distinct dimension; norms stay float-64
+ * so precomputation reproduces the shipped double-precision accumulation.
+ */
+type CachedEmbeddingMatrix = {
+  revision: string;
+  fileIds: string[];
+  indexById: Map<string, number>;
+  dims: Int32Array;
+  rowOffsets: Int32Array;
+  norms: Float64Array;
+  matrices: Map<number, Float32Array>;
+  live: Uint8Array;
+};
+
+/**
+ * Cache keyed by the ports object (module-level in production hosts, so it
+ * survives per-invocation operation creation) and then by model. A revision
+ * change replaces the snapshot; reassigning `list`/vectors does not require
+ * clearing the WeakMap entry.
+ */
+const embeddingMatrixCache = new WeakMap<
+  V2EmbeddingPorts,
+  Map<string, CachedEmbeddingMatrix>
+>();
+
+function cachedMatrixFor(port: V2EmbeddingPorts): Map<string, CachedEmbeddingMatrix> {
+  let byModel = embeddingMatrixCache.get(port);
+  if (!byModel) {
+    byModel = new Map<string, CachedEmbeddingMatrix>();
+    embeddingMatrixCache.set(port, byModel);
+  }
+  return byModel;
+}
+
+/**
+ * Materialize one model: copy every blob into its dimension's contiguous
+ * matrix, accumulate squared norms in source element order, and resolve
+ * liveness once. Returns null for malformed rows so callers fall back to the
+ * uncached path rather than rank different bytes.
+ */
+function buildCachedMatrix(
+  port: V2EmbeddingPorts,
+  model: string,
+  revision: string,
+  liveIds: (fileIds: string[]) => string[],
+): CachedEmbeddingMatrix | null {
+  const rows = port.list!(model);
+  const count = rows.length;
+  const fileIds = new Array<string>(count);
+  const indexById = new Map<string, number>();
+  const dims = new Int32Array(count);
+  const rowOffsets = new Int32Array(count);
+  const norms = new Float64Array(count);
+  const counts = new Map<number, number>();
+
+  for (let index = 0; index < count; index += 1) {
+    const row = rows[index]!;
+    const dim = row.dim;
+    // The shipped path derives length from bytes; cache only exact shapes.
+    if (!Number.isInteger(dim) || dim <= 0 || row.vec.byteLength !== dim * 4) return null;
+    dims[index] = dim;
+    fileIds[index] = row.fileId;
+    indexById.set(row.fileId, index);
+    counts.set(dim, (counts.get(dim) ?? 0) + 1);
+  }
+
+  const matrices = new Map<number, Float32Array>();
+  const cursors = new Map<number, number>();
+  for (const [dim, size] of counts) {
+    matrices.set(dim, new Float32Array(size * dim));
+    cursors.set(dim, 0);
+  }
+
+  for (let index = 0; index < count; index += 1) {
+    const row = rows[index]!;
+    const dim = dims[index]!;
+    const matrix = matrices.get(dim)!;
+    const offset = cursors.get(dim)!;
+    rowOffsets[index] = offset;
+    const source = bytesToFloat32(row.vec);
+    let norm = 0;
+    for (let element = 0; element < dim; element += 1) {
+      const value = source[element]!;
+      matrix[offset + element] = value;
+      norm += value * value;
+    }
+    norms[index] = norm;
+    cursors.set(dim, offset + dim);
+  }
+
+  const liveSet = new Set(liveIds(fileIds));
+  const live = new Uint8Array(count);
+  for (let index = 0; index < count; index += 1) {
+    live[index] = liveSet.has(fileIds[index]!) ? 1 : 0;
+  }
+
+  return { revision, fileIds, indexById, dims, rowOffsets, norms, matrices, live };
+}
+
+/**
+ * Warm ranking over the cached matrix. Same skip order, cosine expression,
+ * and stable sort as the shipped path; `targetVec` still comes from
+ * `port.get`, so a missing target returns no results exactly as before.
+ */
+function rankCachedMatrix(
+  cache: CachedEmbeddingMatrix,
+  targetFileId: string,
+  targetDim: number,
+  targetVec: Float32Array,
+  topN: number,
+): V2SimilarFile[] {
+  let targetNorm = 0;
+  for (let element = 0; element < targetVec.length; element += 1) {
+    const value = targetVec[element]!;
+    targetNorm += value * value;
+  }
+
+  const matrix = cache.matrices.get(targetDim);
+  const scored: V2SimilarFile[] = [];
+  if (matrix) {
+    for (let index = 0; index < cache.fileIds.length; index += 1) {
+      if (cache.fileIds[index] === targetFileId || cache.live[index] !== 1) continue;
+      if (cache.dims[index] !== targetDim) continue;
+      const offset = cache.rowOffsets[index]!;
+      let dot = 0;
+      for (let element = 0; element < targetDim; element += 1) {
+        dot += targetVec[element]! * matrix[offset + element]!;
+      }
+      const normB = cache.norms[index]!;
+      scored.push({
+        fileId: cache.fileIds[index]!,
+        score:
+          targetNorm === 0 || normB === 0
+            ? 0
+            : dot / (Math.sqrt(targetNorm) * Math.sqrt(normB)),
+      });
+    }
+  }
+  scored.sort((left, right) => right.score - left.score);
+  return scored.slice(0, topN);
+}
+
 export function createV2EmbeddingOperations(args: V2EmbeddingFactoryArgs): V2EmbeddingOperations {
   const extensionId = args.extensionId;
   const granted = new Set(args.effectivePermissions);
@@ -126,6 +278,8 @@ export function createV2EmbeddingOperations(args: V2EmbeddingFactoryArgs): V2Emb
     return args.embeddings;
   };
   const live = (fileId: string): boolean => (args.isLiveFile ? args.isLiveFile(fileId) : true);
+  const liveIds = (fileIds: string[]): string[] =>
+    args.liveFileIds ? args.liveFileIds(fileIds) : fileIds.filter(live);
 
   return {
     store(fileId: string, model: string, vec: ArrayLike<number>): { dim: number } {
@@ -156,6 +310,27 @@ export function createV2EmbeddingOperations(args: V2EmbeddingFactoryArgs): V2Emb
       const target = port.get(fileId, model);
       if (!target) return [];
       const targetVec = bytesToFloat32(target.vec);
+
+      // Hosts that publish a revision get a materialized matrix per model.
+      // The target still comes from `get` (missing target means no results)
+      // and must be a well-formed vector for the cached norms to match.
+      if (port.revision && port.list) {
+        const revision = port.revision(model);
+        const byModel = cachedMatrixFor(port);
+        let cache = byModel.get(model);
+        if (!cache || cache.revision !== revision) {
+          const built = buildCachedMatrix(port, model, revision, liveIds);
+          if (built) {
+            byModel.set(model, built);
+            cache = built;
+          } else {
+            cache = undefined;
+          }
+        }
+        if (cache && targetVec.length === target.dim) {
+          return rankCachedMatrix(cache, fileId, target.dim, targetVec, topN);
+        }
+      }
 
       // One batched read of every vector for the model (#233): the model-first
       // index serves `list`, and the fallback keeps fixture hosts working.

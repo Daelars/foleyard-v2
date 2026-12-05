@@ -28,6 +28,7 @@ node_modules/
 /perf-native/**/*.sqlite
 /perf-native/**/*.sqlite-*
 /perf-native/history/
+/perf-native/results/raw/history/
 CLAUDE.md
 redesign-plan.md
 

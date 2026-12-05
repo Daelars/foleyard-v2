@@ -1,5 +1,13 @@
 # Workstream C: Rust ingest and browse diagnosis
 
+> **Superseded in part by `C-addendum.md`.** The +404 ms indexed-file gap
+> reported below was a single-window result. Two controlled rounds in opposite
+> order, including rusqlite rebuilt against SQLite 3.51.2 and same-compiler C
+> controls, did not reproduce it. The stable finding is that the gap is not
+> explained by SQLite version, compiler, binding or pragmas; non-CPU wait moved
+> 1.2-1.7 s between rounds for every build including Node. Read the addendum
+> for the final verdict.
+
 Date: 2026-12-05. All timed work ran sequentially through `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\run-timed.ps1`, with one warmup and five measured runs. Production `src/` was not changed. Rust experiments used the copy at `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust-c`.
 
 ## Finding

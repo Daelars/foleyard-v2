@@ -30,6 +30,16 @@ type NativeLogFields = Record<
   string | number | boolean | null | undefined
 >;
 
+/**
+ * Native records arrive as microtasks: without a macrotask break, an
+ * unchanged root (no metadata I/O) can be reconciled in one long task and
+ * starve timers/progress for the whole scan. Yield once per batch; the cost is
+ * negligible and the Node path keeps its own async stat cadence.
+ */
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 function logNative(controller: NativeDiscoverController, fields: NativeLogFields) {
   const log = (controller as NativeDiscoverController & {
     log?: (line: string) => void;
@@ -195,6 +205,7 @@ async function discoverRootWithNative(
       );
       batchesApplied += 1;
       recordsApplied += step.value.records.length;
+      await yieldToEventLoop();
     }
   } finally {
     if (!finished) {
@@ -423,6 +434,7 @@ async function discoverRootInShadow(
       }
       nativeRecords.push(...step.value.records);
       batchesCollected += 1;
+      await yieldToEventLoop();
     }
   } finally {
     if (!finished) {

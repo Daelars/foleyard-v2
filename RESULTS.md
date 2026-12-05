@@ -40,15 +40,15 @@ extensions, canonical hash over `path\tsize\tmtime`.
 
 | Path | Median ms | p95 ms | Parity |
 | --- | ---: | ---: | --- |
-| Production Node (740.8 walk + 1,282.2 stat) | 2,023.0 | 2,048.2 | reference |
-| Rust standalone | 270.3 | 286.2 | pass |
-| Rust sidecar: spawn + 2.23 MB TSV + parse | 411.5 | 415.8 | pass |
+| Production Node (735.0 walk + 1,263.2 stat) | 2,147.6 | 2,229.0 | reference |
+| Rust standalone | 305.4 | 326.4 | pass |
+| Rust sidecar: spawn + 2.23 MB TSV + parse | 468.6 | 529.6 | pass |
 
-Rust is 7.5x faster standalone and 4.9x end-to-end; sidecar overhead is about
-140 ms. The standalone figure is after the UTF-16 order fix; the sidecar was
-not re-run after that fix, so its current value is about 10 ms higher than
-shown. A confirmation rerun measured Node at 2,665 ms (walk variance, one
-3.8 s outlier), so read the ratio as ~5-7x, not a fixed constant.
+Rust is 7.0x faster standalone and 4.6x end-to-end; sidecar overhead is about
+163 ms. These three figures come from one post-UTF-16-fix run
+(`raw/a/discover-production-current.json`). An earlier quiet run measured
+2,023 / 262 / 411 ms and a confirmation run measured Node at 2,665 ms, so the
+ratio is ~5-7x under Windows cache/AV variance, not a fixed constant.
 
 Integration: an in-process napi-rs addon removes the measured 150 ms
 serialization/spawn cost; a sidecar keeps Rust out of the runtime bundle but

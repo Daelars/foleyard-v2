@@ -40,16 +40,16 @@ C 3.51.2. Round 2 repeated them in reverse order (C 3.51.2 first, node last).
 | C 3.50.2 clang | 9,360.35 / 11,154.03 | 5,546.88 / 3,910.91 | 9,419.80 / 9,766.15 | 5,609.38 / 3,861.01 |
 | C 3.51.2 clang | 9,357.27 / 9,839.09 | 5,515.63 / 3,841.65 | 9,096.48 / 10,145.25 | 5,359.38 / 3,718.81 |
 
-Raw JSON (also mirrored under
-`C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\results\raw\c-addendum\`):
+Raw JSON is committed under `perf-native/results/raw/c-addendum/`:
 
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\node-sqlite-3512.json`
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\rusqlite-3502-indexed-file.json`
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\better-sqlite3-3530.json`
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\rusqlite-3512-indexed-file.json`
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\c-clang-3502.json`
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\c-clang-3512.json`
+- `node-sqlite-3512.json`
+- `rusqlite-3502-indexed-file.json`
+- `rusqlite-3512-indexed-file.json`
+- `better-sqlite3-3530.json`
+- `c-clang-3502.json`
+- `c-clang-3512.json`
 - Round 2 files use the `r2-` prefix in the same directory.
+- Full-harness ingest files are in `full-ingest/`.
 
 ## Full Rust harness ingest, 3.51.2-patched
 
@@ -63,8 +63,9 @@ node:sqlite and unpatched-rusqlite runs. All three hashes are the unchanged
 | rusqlite 3.50.2 | 9,672.02 / 9,865.81 | 9,178.41 | 192.47 |
 | rusqlite 3.51.2 (patched) | 9,494.74 / 11,965.46 | 9,005.95 | 183.15 |
 
-Files:
-`C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\results\c-addendum\full-ingest\`.
+Audit copies (committed):
+`perf-native/results/raw/c-addendum/full-ingest/node-3512.json`,
+`rusqlite-3502.json` and `rusqlite-3512.json`.
 
 ## Verdict: unresolved, no reproducible version or compiler effect
 

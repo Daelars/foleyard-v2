@@ -30,24 +30,29 @@ All times are milliseconds. Production component medians/p95s are computed from 
 
 | Path | Walk median / p95 | Stat median / p95 | Total median / p95 | Output hash | Matches Node? |
 |---|---:|---:|---:|---|---|
-| Production Node discover | 740.795 / 765.344 | 1,282.243 / 1,287.342 | 2,023.038 / 2,048.168 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | baseline |
-| Rust release standalone | — | — | 261.771 / 263.499 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
-| Rust sidecar, spawn + protocol + parse | — | — | 411.452 / 415.756 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
+| Production Node discover | 735.038 / 756.129 | 1,263.233 / 1,314.232 | 2,147.561 / 2,228.994 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | baseline |
+| Rust release standalone | — | — | 305.433 / 326.362 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
+| Rust sidecar, spawn + protocol + parse | — | — | 468.635 / 529.639 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
 
-Counts were 100,000 tree files, 42,000 production audio records, and 0 total audio bytes. Rust and Node canonical hashes matched exactly. The sidecar wrote 2,233,333 UTF-8 bytes of tab-separated records to stdout. Sidecar end-to-end median minus standalone median estimates 149.681 ms of process launch, stdout transfer, and JS parse/hash overhead. This is an estimate across separate runs, not a separately instrumented IPC-only measurement.
+This is the current coherent run after the UTF-16 sort change; all three paths
+come from one JSON, `perf-native/results/raw/a/discover-production-current.json`.
+An earlier quiet run before that change measured Node 2,023.038 / 2,048.168,
+Rust standalone 261.771 / 263.499 and sidecar 411.452 / 415.756; its raw
+standalone JSON was not saved, which is why the table now uses the auditable
+run. Windows cache/AV variance moves these medians by 10-20%.
 
-Raw component samples (ms):
+Counts were 100,000 tree files, 42,000 production audio records, and 0 total audio bytes. Rust and Node canonical hashes matched exactly. The sidecar wrote 2,233,333 UTF-8 bytes of tab-separated records to stdout. Sidecar end-to-end median minus standalone median estimates 163.202 ms of process launch, stdout transfer, and JS parse/hash overhead. This is an estimate across separate paths in the same invocation, not a separately instrumented IPC-only measurement.
 
-- Node walk: `663.202, 762.415, 731.850, 740.795, 765.344`
-- Node stat: `1182.576, 1267.047, 1287.342, 1282.243, 1282.824`
-- Node walk + stat: `1845.779, 2029.462, 2019.193, 2023.038, 2048.168`
-- Rust standalone: `263.499, 261.771, 255.326, 254.031, 263.206`
-- Rust sidecar: `410.485, 413.794, 401.614, 415.756, 411.452`
+Raw component samples (ms) are in
+`perf-native/results/raw/a/discover-production-current.json`. The harness
+computes the production total as walk + stat per sample; `samplesMs` also
+includes small JS orchestration overhead and is not used for the component
+comparison.
 
 ## Integration notes
 
 - **N-API addon:** Rust can return records directly to Node without spawning or serializing stdout. It removes the measured sidecar launch/transfer/parse overhead, but needs addon build and packaging across supported platforms and a clear policy for panics/native worker cancellation.
-- **Sidecar:** The measured protocol is line-oriented UTF-8 TSV (`relative path`, `size`, integer `mtime`), about 2.23 MB for this fixture. Its estimated ~150 ms overhead is modest beside the ~2.0 s Node production total at this size. The prototype uses synchronous process launch and buffers all stdout, so this result does not represent a streaming production adapter or an isolated IPC cost.
+- **Sidecar:** The measured protocol is line-oriented UTF-8 TSV (`relative path`, `size`, integer `mtime`), about 2.23 MB for this fixture. Its estimated ~163 ms overhead is modest beside the ~2.1 s Node production total at this size. The prototype uses synchronous process launch and buffers all stdout, so this result does not represent a streaming production adapter or an isolated IPC cost.
 - **Rescan semantics:** `reconcile.ts` uses `size` and `Math.trunc(mtimeMs)` (plus prior metadata/ownership/removal state) to decide whether to touch or upsert. This prototype matched those canonical stat values on the shared fixture. A native discovery result can feed the existing Node reconciliation decisions; it does not replace their DB state checks.
 - **Failure behavior:** Production Node reports directory walk errors through `onError`, skips failed stats, and continues. The Rust prototype now skips unreadable directories and failed file metadata and continues too (only a failed root is fatal); it still does not propagate per-directory/per-file error counts to Node. Production integration must retain those failures and scan error counts.
 - **Cancellation and backpressure:** Neither cancellation nor bounded streaming was measured. The current sidecar buffers the full result, and the Node scanner yields batches of 500. A real adapter needs cancellation propagation, bounded record batches, and cleanup of a cancelled child or native task.
@@ -60,8 +65,8 @@ Raw component samples (ms):
 - Pre-1970 mtimes are converted with signed truncation instead of clamping to 0, so they stay negative like `Math.trunc(mtimeMs)` on POSIX. Verified against Node v24.14.0 on Windows: libuv reports a 1960 file's mtime as a positive 2096 date (its seconds wrap through an unsigned 32-bit value), so the signed Rust value intentionally differs from Windows Node for pre-1970 files. Replicating the Windows wrap would match Node there but give wrong timestamps; this remains a documented divergence.
 - Unreadable directories and failed entry/metadata reads are skipped and the walk continues, like production's `onError`; only a failed root is fatal. The prototype does not surface the skipped-error count to Node.
 - Verified on Windows: `fs.readdir({ withFileTypes: true })` reports both symlinks and junctions as `isSymbolicLink: true` with `isFile()`/`isDirectory()` false, so production neither includes symlinked files nor descends junctions. Rust's `DirEntry::file_type().is_file()/is_dir()` has the same result, so `is_file()` matches production and was not changed.
-- A confirmation rerun after the main report measured Node at 2,665 ms median (walk 1,002 ms, stat 1,361 ms) with a 3,837 ms outlier; the 2,023 ms figure is the quiet parity-qualified run. The ~100 ms walks versus 1,000 ms walks show real Windows cache/AV variance.
-- Raw JSON for the rerun: `perf-native/results/raw/a/discover-production.json` (transcoded from the runner's UTF-16LE output to UTF-8; JSON values unchanged). The fixture lives in the gitignored harness tree; the JSON audit copy above is the committed evidence.
+- The current auditable run measured Node at 2,147.561 ms median (735 ms walk, 1,263 ms stat), Rust at 305.433 ms and the sidecar at 468.635 ms. The earlier quiet run (2,023 / 261.771 / 411.452) and a confirmation run (2,665 ms Node, 3,837 ms outlier) show 10-20% Windows cache/AV variance; the table uses the current run because its raw JSON is committed.
+- Raw JSON for the current run: `perf-native/results/raw/a/discover-production-current.json`. The earlier confirmation run is `raw/a/discover-production.json`. The fixture lives in the gitignored harness tree; those JSON audit copies are the committed evidence.
 
 ## Unverified
 

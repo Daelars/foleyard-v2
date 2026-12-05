@@ -100,7 +100,7 @@ Each row includes the immediate browse result on the database produced by that i
 | Uncached statement repeat | 7,985.506 / 8,511.632 | 439.764 / 452.340 | pass; unpaired runs show no dependable gain |
 | synchronous=NORMAL | 7,521.596 / 7,690.482 | 432.345 / 450.891 | pass; 5.81% faster than preceding uncached repeat |
 | synchronous=OFF | 3,727.899 / 3,834.920 | 432.364 / 437.077 | pass; 50.44% faster than NORMAL |
-| cache_size=-65536 | 3,184.615 / 3,832.003 | 422.770 / 427.984 | pass; 14.57% faster than OFF without larger cache |
+| cache_size=-65536 | 3,184.615 / 3,832.003 | 426.497 / 439.021 | pass; 14.57% faster than OFF without larger cache |
 | temp_store=MEMORY | 3,329.999 / 3,354.195 | 433.670 / 448.031 | pass; rejected, 4.57% slower than cache-size trial |
 | locking_mode=EXCLUSIVE | 2,385.070 / 2,587.809 | 445.098 / 455.854 | pass; 25.11% faster than cache-size trial |
 | Multi-row VALUES | 3,099.202 / 3,750.255 | 531.087 / 592.118 | pass; rejected, 29.94% slower than exclusive-lock trial |
@@ -152,13 +152,13 @@ The final checksum reports 10,000 files and 100 failures, matching the reference
 
 | Benchmark | Fresh baseline median / p95 ms | Final median / p95 ms | Total median gain | Final outputHash |
 | --- | ---: | ---: | ---: | --- |
-| discover | 255.054 / 278.830 | 51.089 / 56.880 | 79.97% | sha256:68951af2121539f8cc2a54ed1f99002f5b4c99f50f9cfba01bee53ca2b247bb3 |
+| discover | 255.054 / 278.830 | 74.568 / 76.466 | 70.76% | sha256:68951af2121539f8cc2a54ed1f99002f5b4c99f50f9cfba01bee53ca2b247bb3 |
 | peaks | 147.915 / 148.703 | 103.971 / 114.634 | 29.70% | sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0 |
 | ingest | 11,358.503 / 12,370.966 | 10,648.589 / 10,998.216 | 6.25% | sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680 |
 | browse | 438.935 / 455.893 | 441.138 / 446.695 | -0.50% | sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f |
 | metadata | 1,151.314 / 1,257.443 | 148.928 / 153.771 | 87.06% | sha256:3553fd273b60f76f280a7a18acf4691041701eead4e664ec7a750fe73c2db1ef |
 
-All five final hashes match Node. Every raw baseline, full-suite profile, native, candidate, and final JSON is mirrored under perf-native/results/raw/d/. The ingest and browse finals above are the safe contract-shaped runs; the 93.42% ingest ceiling lives only in the labelled prototype-ceiling subsection and is not a result. The final source has no target-cpu=native setting.
+All five final hashes match Node. Every raw baseline, full-suite profile, native, candidate, and final JSON is mirrored under perf-native/results/raw/d/. The discover final in this table is the post-UTF-16-comparator run (74.568 ms); the earlier 51.089 ms figure is kept only in the discover history above. The ingest and browse finals above are the safe contract-shaped runs; the 93.42% ingest ceiling lives only in the labelled prototype-ceiling subsection and is not a result. The final source has no target-cpu=native setting.
 
 ## Unverified
 

@@ -57,7 +57,9 @@ have not run before. Migration applies `CREATE TABLE IF NOT EXISTS`
 plus `ensureColumn` backfills (`mtime_ms`, `removed_at`, `last_scanned_at`,
 `directory`, `library_root`, `codec`, `is_smart`, `filter`, `color`), creates
 indexes, backfills `library_root` ownership from configured roots, then
-records version 1 in `schema_migrations`.
+records version 1 in `schema_migrations`. Collection sidebar counts are
+served by the covering indexes `idx_file_collections_collection_file`
+(`collection_id, file_id`) and `idx_files_id_removed` (`id, removed_at`).
 
 Baseline behavior: pre-ledger databases are upgraded in place and baselined
 to `CURRENT_SCHEMA_VERSION` without data loss; version recording is wrapped

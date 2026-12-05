@@ -262,6 +262,12 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tag_aliases_tag_id ON tag_aliases(tag_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_id ON file_collections(collection_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_file_id ON file_collections(file_id)`);
+  // Covering indexes for the collection sidebar count query (benchmarks/v2/
+  // collection-counts). The membership join is answered from
+  // (collection_id, file_id), and the active-file lookup from (id, removed_at),
+  // so `getAllCollections` no longer visits the table per membership.
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_file ON file_collections(collection_id, file_id)`);
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_id_removed ON files(id, removed_at)`);
 
   backfillLibraryRoots(sqlite);
 

@@ -42,6 +42,13 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated output, not source:
     "coverage/**",
+    // Vendored dashboard dependency and generated benchmark output.
+    "benchmarks/ui/vendor/**",
+    "benchmarks/ui/dist/**",
+    "benchmarks/ui/node_modules/**",
+    "benchmarks/ui/mock/**",
+    "benchmarks/results/**",
+    "benchmarks/v2/fixtures/**",
   ]),
 ]);
 

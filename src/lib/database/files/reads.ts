@@ -1,11 +1,29 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import type { AudioFile, IndexedAudioFile, FileSearchQuery, TagOrigin } from "@yard-core";
 import { normalizeDirectoryPath } from "@yard-core";
 import { decodeFileCursor, fileKeysetFilter } from "../file-cursor";
-import { filenameSearch } from "../filename-search";
-import { chunkArray, SQLITE_MAX_VARIABLES } from "../sql-parameters";
+import { filenameSearch, hasFilenameFts } from "../filename-search";
+import { chunkArray, filenameLike, SQLITE_MAX_VARIABLES } from "../sql-parameters";
 import * as schema from "@/lib/schema";
 import type { FileRepositoryContext } from "./context";
+
+const audioFileColumns = {
+  id: schema.files.id,
+  path: schema.files.path,
+  filename: schema.files.filename,
+  libraryRoot: schema.files.libraryRoot,
+  directory: schema.files.directory,
+  format: schema.files.format,
+  duration: schema.files.duration,
+  sampleRate: schema.files.sampleRate,
+  bitDepth: schema.files.bitDepth,
+  channels: schema.files.channels,
+  fileSize: schema.files.fileSize,
+  mtimeMs: schema.files.mtimeMs,
+  isFavorite: schema.files.isFavorite,
+  removedAt: schema.files.removedAt,
+  createdAt: schema.files.createdAt,
+};
 
 function tagIdSubselect(context: FileRepositoryContext, tagId: string) {
   return inArray(
@@ -52,9 +70,15 @@ function buildCollectionFilters(context: FileRepositoryContext, options: FileSea
   return collectionFilters;
 }
 
-function buildFileFilters(context: FileRepositoryContext, options: FileSearchQuery) {
+type FilenameFilterMode = "search" | "like" | "none";
+
+function buildFileFilters(
+  context: FileRepositoryContext,
+  options: FileSearchQuery,
+  filenameMode: FilenameFilterMode = "search",
+) {
   const { query, favorites, directory, libraryRoot, atLibraryRoot, tagId, tagOrigin, showRemoved, cursor } = options;
-  const filters = [];
+  const filters: SQL[] = [];
 
   if (cursor) {
     const decoded = decodeFileCursor(cursor);
@@ -90,7 +114,11 @@ function buildFileFilters(context: FileRepositoryContext, options: FileSearchQue
   }
 
   if (query) {
-    filters.push(filenameSearch(context.sqlite, query));
+    if (filenameMode === "like") {
+      filters.push(filenameLike(query));
+    } else if (filenameMode === "search") {
+      filters.push(filenameSearch(context.sqlite, query));
+    }
   }
 
   if (directory) {
@@ -100,7 +128,7 @@ function buildFileFilters(context: FileRepositoryContext, options: FileSearchQue
         eq(schema.files.directory, directory),
         eq(schema.files.directory, normalizedDirectory),
         eq(schema.files.directory, normalizedDirectory.replace(/\//g, "\\")),
-      ),
+      )!,
     );
   }
 
@@ -114,7 +142,7 @@ function buildFileFilters(context: FileRepositoryContext, options: FileSearchQue
  * ascending and first when descending. Filename and id tiebreakers keep
  * LIMIT/OFFSET paging deterministic.
  */
-function buildFileOrderBy(options: FileSearchQuery) {
+function buildFileOrderBy(options: FileSearchQuery): SQL[] {
   const descending = options.sortDir === "desc";
 
   if (options.sortKey === "duration") {
@@ -130,6 +158,86 @@ function buildFileOrderBy(options: FileSearchQuery) {
     descending ? desc(schema.files.filename) : asc(schema.files.filename),
     asc(schema.files.id),
   ];
+}
+
+function selectAudioFiles(
+  context: FileRepositoryContext,
+  filters: SQL[],
+  orderBy: SQL[],
+  limit: number,
+  offset: number,
+): AudioFile[] {
+  return context.db
+    .select(audioFileColumns)
+    .from(schema.files)
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(...orderBy)
+    .limit(limit)
+    .offset(offset)
+    .all() as AudioFile[];
+}
+
+function isPrintableAscii(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code > 0x7e) return false;
+  }
+  return true;
+}
+
+/**
+ * Ordered filename prefix fast path for type-ahead.
+ *
+ * A `LIMIT`-sized prefix range result means the query is common in the active
+ * filename index, so `filename LIKE %query%` can also fill the page from the
+ * same ordered scan. A sparse prefix keeps the FTS path so a rare substring
+ * never pays for a full LIKE scan.
+ *
+ * The probe only predicts density; it never supplies rows. The returned rows
+ * come from the LIKE predicate, which matches the FTS set row-for-row (see
+ * filename-search.ts), so this is the same list the FTS path would return.
+ */
+function getOrderedPrefixFastPath(
+  context: FileRepositoryContext,
+  options: FileSearchQuery,
+  limit: number,
+): AudioFile[] | null {
+  const { query, offset = 0, cursor, sortKey, sortDir } = options;
+
+  if (
+    !query ||
+    query.length < 3 ||
+    !isPrintableAscii(query) ||
+    offset !== 0 ||
+    cursor ||
+    (sortKey !== undefined && sortKey !== "filename") ||
+    sortDir === "desc" ||
+    limit <= 0 ||
+    !hasFilenameFts(context.sqlite)
+  ) {
+    return null;
+  }
+
+  // Prefix range over the same filters but with no substring predicate. This
+  // is a cheap index probe: it stops after `limit` rows.
+  const prefixFilters = buildFileFilters(context, options, "none");
+  prefixFilters.push(gte(schema.files.filename, query));
+  prefixFilters.push(lt(schema.files.filename, `${query}\uffff`));
+
+  const prefixRows = context.db
+    .select({ id: schema.files.id })
+    .from(schema.files)
+    .where(and(...prefixFilters))
+    .orderBy(asc(schema.files.filename), asc(schema.files.id))
+    .limit(limit)
+    .all();
+
+  if (prefixRows.length < limit) return null;
+
+  const likeFilters = buildFileFilters(context, options, "like");
+  const rows = selectAudioFiles(context, likeFilters, buildFileOrderBy(options), limit, 0);
+
+  return rows.length === limit ? rows : null;
 }
 
 export function getFiles(context: FileRepositoryContext, options?: FileSearchQuery): AudioFile[] {
@@ -190,7 +298,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
       return rows as AudioFile[];
     }
 
-    const filters = buildFileFilters(context, {
+    const filterOptions: FileSearchQuery = {
       query,
       favorites,
       directory,
@@ -202,32 +310,15 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
       sortKey,
       sortDir,
       cursor,
-    });
+      offset,
+    };
 
-    return context.db
-      .select({
-        id: schema.files.id,
-        path: schema.files.path,
-        filename: schema.files.filename,
-        libraryRoot: schema.files.libraryRoot,
-        directory: schema.files.directory,
-        format: schema.files.format,
-        duration: schema.files.duration,
-        sampleRate: schema.files.sampleRate,
-        bitDepth: schema.files.bitDepth,
-        channels: schema.files.channels,
-        fileSize: schema.files.fileSize,
-        mtimeMs: schema.files.mtimeMs,
-        isFavorite: schema.files.isFavorite,
-        removedAt: schema.files.removedAt,
-        createdAt: schema.files.createdAt,
-      })
-      .from(schema.files)
-      .where(filters.length ? and(...filters) : undefined)
-      .orderBy(...orderBy)
-      .limit(limit)
-      .offset(offset)
-      .all() as AudioFile[];
+    const fastPath = getOrderedPrefixFastPath(context, filterOptions, limit);
+    if (fastPath !== null) return fastPath;
+
+    const filters = buildFileFilters(context, filterOptions);
+
+    return selectAudioFiles(context, filters, orderBy, limit, offset);
   }
 
 export function getFileCount(context: FileRepositoryContext, options?: FileSearchQuery): number {

@@ -31,6 +31,8 @@ asarUnpack:
 extraResources:
   - from: staged-docs/foleyard-docs
     to: foleyard-docs
+  - from: native/bin/win32-x64
+    to: native
 win:
   icon: icon.ico
   target: nsis

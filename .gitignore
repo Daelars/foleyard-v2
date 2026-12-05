@@ -78,4 +78,10 @@ Thumbs.db
 # local CLAP model weights (downloaded, too large for git)
 /foleyard-models/
 
+# native discovery sidecar build output
+native/bin/
+native/**/target/
+benchmarks/native-discover/
+perf/native-discover/fixtures/
+
 # generated benchmark output

@@ -107,7 +107,10 @@ export function getScanStatus() {
 
 export function saveLibraryRoot(libraryRoot: string) {
   setLibraryRoots([libraryRoot]);
-  syncWatchers();
+  // Do not construct the runner just to change settings; a scan that is
+  // already active owns the index and will resync watchers when it finishes.
+  if (_runner?.getStatus().running) return;
+  watcherManager.sync(getLibraryRoots());
 }
 
 export function startScan() {

@@ -132,7 +132,7 @@ Browse already reused one prepared statement per query. I tested mmap_size, cach
 | prepare_cached | 432.047 / 438.350 | pass; 0.56% faster, too small to keep |
 | Final after safe ingest (4096-byte pages) | 441.138 / 446.695 | pass; 0.50% slower median, 2.01% better p95 than fresh baseline |
 
-The variant rows above were measured on the prototype-ceiling (8192-byte page) database, so their absolute numbers are not the safe final. On the safe 4096-byte database, the final Rust browse is 441.138 / 446.695 ms: 0.50% slower median and 2.01% better p95 than the fresh baseline, and 7.69% slower than the paired Node browse. The final source keeps cache_size only. Final q-level p50/p95 in ms: q1 0.060/0.074, q2 1.167/1.202, q3 0.060/0.072, q4 0.088/0.103, q5 2.546/2.600, q6 0.247/0.268.
+The variant rows above were measured on the prototype-ceiling (8192-byte page) database, so their absolute numbers are not the safe final. On the safe 4096-byte database, the final Rust browse is 441.138 / 446.695 ms: 0.50% slower median and 2.01% better p95 than the fresh baseline, and 7.69% slower than the paired Node browse. The final source keeps cache_size only. Final q-level p50/p95 in ms (`raw/d/safe-browse.json`): q1 0.060/0.081, q2 1.185/1.267, q3 0.060/0.087, q4 0.089/0.112, q5 2.618/2.918, q6 0.246/0.278.
 
 ## Metadata
 

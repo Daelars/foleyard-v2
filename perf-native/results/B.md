@@ -1,6 +1,6 @@
 # Workstream B: production peaks and Rust prototype
 
-Machine: Windows x64, AMD Ryzen 7 5700X, rustc 1.95.0, Node production bundle from this checkout. Fixture root: `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\fixtures\peaks`. Fixture bytes: 80,640,132 across the three supplied WAVs. No fixture was regenerated. Every timed invocation below used `benchmarks/cross-lang/run-timed.ps1`; each harness used one warmup and five measured runs. P95 is the maximum of five samples (nearest-rank p95).
+Machine: Windows x64, AMD Ryzen 7 5700X, rustc 1.95.0, Node production bundle from this checkout. Fixture root: `benchmarks/cross-lang/fixtures/peaks`. Fixture bytes: 80,640,132 across the three supplied WAVs. No fixture was regenerated. Every timed invocation below used `benchmarks/cross-lang/run-timed.ps1`; each harness used one warmup and five measured runs. P95 is the maximum of five samples (nearest-rank p95).
 
 ## Timings
 
@@ -36,8 +36,8 @@ The Rust prototype accumulates `f64` samples frame ascending then channel ascend
 Builds (not timed):
 
 ```powershell
-cargo build --release # from C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust
-cargo build --release # from C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\peaks-rust
+cargo build --release # from benchmarks/cross-lang/bench-rust
+cargo build --release # from perf-native/peaks-rust
 ```
 
 Timed commands, each invoked as `powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/cross-lang/run-timed.ps1 -Command "<command>"` from the workspace root:

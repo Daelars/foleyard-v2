@@ -1,7 +1,7 @@
 # Workstream C addendum: SQLite version, compiler and binding
 
 Date: 2026-12-05. Follow-up to `perf-native/results/C.md`. Every timed run used
-`C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\run-timed.ps1`,
+`benchmarks/cross-lang/run-timed.ps1`,
 1 warmup + 5 measured runs, strictly one process at a time. Production `src/`
 was not changed. The microbenchmark is the same 100,000-row, 15-column,
 500-row-transaction, DELETE-journal, `synchronous=FULL` indexed-file insert used

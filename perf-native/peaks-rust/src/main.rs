@@ -92,12 +92,17 @@ fn reduce(b: &[u8]) -> Vec<f64> {
 
 fn process(path: &Path, mode: &str) -> Vec<f64> {
     if mode == "mmap" {
-        let f = File::open(path).unwrap();
-        let map = unsafe { Mmap::map(&f).unwrap() };
-        reduce(&map)
+        // `mmap` is an optional experiment; open/map failures fall back to the
+        // same neutral all-zero waveform production returns for bad input.
+        match File::open(path).and_then(|f| unsafe { Mmap::map(&f) }) {
+            Ok(map) => reduce(&map),
+            Err(_) => vec![0.0; N],
+        }
     } else {
-        let data = fs::read(path).unwrap();
-        reduce(&data)
+        match fs::read(path) {
+            Ok(data) => reduce(&data),
+            Err(_) => vec![0.0; N],
+        }
     }
 }
 
@@ -145,4 +150,31 @@ fn main() {
         files.push(format!("{{\"file\":\"{name}\",\"medianMs\":{a:.3},\"p95Ms\":{b:.3}}}"));
     }
     println!("{{\"implementation\":\"peaks-rust\",\"mode\":\"{mode}\",\"warmup\":1,\"runs\":5,\"warmupMs\":{:.3},\"files\":[{}],\"total\":{{\"medianMs\":{med:.3},\"p95Ms\":{p95:.3}}},\"outputHash\":\"{hash}\"}}", warm.0, files.join(","));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn missing_fixture() -> std::path::PathBuf {
+        std::env::temp_dir().join("peaks-rust-missing-fixture-does-not-exist.wav")
+    }
+
+    #[test]
+    fn read_missing_file_is_neutral() {
+        assert_eq!(process(&missing_fixture(), "read"), vec![0.0; N]);
+    }
+
+    #[test]
+    fn mmap_missing_file_is_neutral() {
+        assert_eq!(process(&missing_fixture(), "mmap"), vec![0.0; N]);
+    }
+
+    #[test]
+    fn invalid_file_is_neutral() {
+        let path = std::env::temp_dir().join("peaks-rust-invalid-fixture.wav");
+        fs::write(&path, b"not a wav").unwrap();
+        assert_eq!(process(&path, "read"), vec![0.0; N]);
+        let _ = fs::remove_file(&path);
+    }
 }

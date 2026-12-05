@@ -8,7 +8,7 @@
 > 1.2-1.7 s between rounds for every build including Node. Read the addendum
 > for the final verdict.
 
-Date: 2026-12-05. All timed work ran sequentially through `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\run-timed.ps1`, with one warmup and five measured runs. Production `src/` was not changed. Rust experiments used the copy at `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust-c`.
+Date: 2026-12-05. All timed work ran sequentially through `benchmarks/cross-lang/run-timed.ps1`, with one warmup and five measured runs. Production `src/` was not changed. Rust experiments used the copy at `benchmarks/cross-lang/bench-rust-c`.
 
 ## Finding
 
@@ -90,7 +90,7 @@ All variants used the same generated 100,000 rows and 500-row transactions. Ever
 | Multi-row VALUES, 500 rows/statement | 5,696.217 | 5,977.688 | Both improve versus their earlier runs, but the runs were later and environmental drift prevents attributing the full change. Hash parity passed. |
 | Rust cached vs uncached prepare, paired rerun | - | 7,268.346 vs 7,533.076 | `prepare_cached` saved 265 ms (3.5% of uncached insert); uncached preparation does not explain Rust being slower. |
 
-The row generator and prepared statement do not account for the disk gap. The Rust generator creates three `String`s per row (`directory`, `filename`, and `path`), or 300,000 owned string allocations over the run. `params!` expands to a fixed slice of 15 `&dyn ToSql` references on the stack. It does not allocate a parameter vector. `String::to_sql` returns a borrowed string view. Node's generator creates one row object and three strings per row. In the in-memory microbenchmark, generator-only medians were 8.119 ms for Node and 26.996 ms for Rust. That 19 ms difference is far smaller than the indexed-file gap. The exact macro and `ToSql` implementation used by this crate are in `C:\Users\doddg\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\rusqlite-0.37.0\src\lib.rs:177` and `C:\Users\doddg\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\rusqlite-0.37.0\src\types\to_sql.rs:250`. The Rust row-generator source is `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust-c\src\bench\ingest.rs`.
+The row generator and prepared statement do not account for the disk gap. The Rust generator creates three `String`s per row (`directory`, `filename`, and `path`), or 300,000 owned string allocations over the run. `params!` expands to a fixed slice of 15 `&dyn ToSql` references on the stack. It does not allocate a parameter vector. `String::to_sql` returns a borrowed string view. Node's generator creates one row object and three strings per row. In the in-memory microbenchmark, generator-only medians were 8.119 ms for Node and 26.996 ms for Rust. That 19 ms difference is far smaller than the indexed-file gap. The exact macro and `ToSql` implementation used by this crate are in `$CARGO_HOME/registry/src/index.crates.io-1949cf8c6b5b557f/rusqlite-0.37.0/src/lib.rs:177` and `$CARGO_HOME/registry/src/index.crates.io-1949cf8c6b5b557f/rusqlite-0.37.0/src/types/to_sql.rs:250`. The Rust row-generator source is `benchmarks/cross-lang/bench-rust-c/src/bench/ingest.rs`.
 
 Node prepares its insert once before the 200 transaction batches. The Rust baseline calls `prepare_cached` in each batch. In the paired Rust rerun, disabling the cache made insert 265 ms slower. Cached preparation helps Rust; it does not cause the gap.
 
@@ -154,12 +154,12 @@ SQLite version from compiler/build in `C-addendum.md`.
 
 ## Reproduction scripts and remaining limits
 
-Scripts are in `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments`:
+Scripts are in `perf-native/ingest-experiments`:
 
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\run-ingest-variants.ps1` and `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\node-ingest.mjs`: pragma, transaction, prepared-statement, multi-row, and pregeneration variants.
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\node-binding-micro.mjs`, `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust-c\src\bin\binding_micro.rs`, and `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\run-binding-micro.ps1`: generator, binding, SQLite page, index, and file-write controls.
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\node-sqlite-state.mjs` and `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\bench-rust-c\src\bin\sqlite_state.rs`: runtime defaults and complete compile options.
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\node-browse.mjs` and `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\run-browse-variants.ps1`: browse cache/mmap checks and query plans.
-- `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\ingest-experiments\run-rust-profiles.ps1`: fat-LTO and panic-abort builds; restores the thin-LTO profile.
+- `perf-native/ingest-experiments/run-ingest-variants.ps1` and `perf-native/ingest-experiments/node-ingest.mjs`: pragma, transaction, prepared-statement, multi-row, and pregeneration variants.
+- `perf-native/ingest-experiments/node-binding-micro.mjs`, `benchmarks/cross-lang/bench-rust-c/src/bin/binding_micro.rs`, and `perf-native/ingest-experiments/run-binding-micro.ps1`: generator, binding, SQLite page, index, and file-write controls.
+- `perf-native/ingest-experiments/node-sqlite-state.mjs` and `benchmarks/cross-lang/bench-rust-c/src/bin/sqlite_state.rs`: runtime defaults and complete compile options.
+- `perf-native/ingest-experiments/node-browse.mjs` and `perf-native/ingest-experiments/run-browse-variants.ps1`: browse cache/mmap checks and query plans.
+- `perf-native/ingest-experiments/run-rust-profiles.ps1`: fat-LTO and panic-abort builds; restores the thin-LTO profile.
 
 No fixture was regenerated and `bench-rust` was not edited. The main remaining unknown is which part of the two different SQLite native builds produces the additional indexed-file commit delay. A same-version, same-compiler SQLite cross-build is needed to divide that 404 ms microbenchmark difference between SQLite release, compiler, and Windows VFS/sync behavior. The original 1.22 s full-harness insert delta is not fully reproduced; 818 ms of that first-run gap remains unexplained amid the observed 2-3 s run-to-run shifts.

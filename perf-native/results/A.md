@@ -2,8 +2,8 @@
 
 ## Scope and environment
 
-- Fixture: `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\fixtures\discover` (the supplied 100,000-file tree; no regeneration). It contains 42,000 files matching production's seven audio extensions and 58,000 other files. Supported audio bytes: 0.
-- Production Node path: bundled `streamAudioFileBatches`, `RealFileSystemSeam.stat`, and `mapConcurrent(..., 32)` from `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\node\production.mjs`.
+- Fixture: `benchmarks/cross-lang/fixtures/discover` (the supplied 100,000-file tree; no regeneration). It contains 42,000 files matching production's seven audio extensions and 58,000 other files. Supported audio bytes: 0.
+- Production Node path: bundled `streamAudioFileBatches`, `RealFileSystemSeam.stat`, and `mapConcurrent(..., 32)` from `perf-native/node/production.mjs`.
 - Rust: `rustc 1.95.0 (59807616e 2026-04-14)`, release build. Node: `v24.14.0`. Windows x64, AMD Ryzen 7 5700X 8-Core Processor.
 - Production filter: `.mp3`, `.wav`, `.ogg`, `.flac`, `.aiff`, `.m4a`, `.aac` (case-insensitive, matching production). Canonical records are sorted relative paths using `/`, with `<rel>\t<size>\t<Math.trunc(mtimeMs)>` lines hashed by SHA-256.
 - Measurements below are from one locked invocation with 1 warmup and 5 measured samples per implementation. The harness p95 uses nearest-rank (the maximum with five samples). Windows filesystem/cache conditions varied during earlier parity-debug runs; only the final parity-qualified run is reported.
@@ -13,14 +13,14 @@
 Build (not timed):
 
 ```powershell
-Set-Location 'C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\discover-rust'
+Set-Location 'perf-native/discover-rust'
 cargo build --release
 ```
 
 All measured runs, including warmups, were run under the shared mutex:
 
 ```powershell
-Set-Location 'C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2'
+Set-Location '<repo-root>'
 powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/cross-lang/run-timed.ps1 -Command "node perf-native/node/discover-production.mjs"
 ```
 

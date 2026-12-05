@@ -76,6 +76,15 @@ runs through `node scripts/prepare-docs.cjs` into
 `*.node` and `ffmpeg-static` unpacked (`asarUnpack`); staged docs live
 under `resources/` outside the archive, readable without extracting app code.
 
+Native sidecar: `scripts/native-discover/build.cjs` stages the Windows x64
+`foleyard-discover.exe` into `native/bin/win32-x64`, declared in
+`electron-builder.yml` `extraResources` as `resources/native/`. The packaged
+Next server resolves it from `process.resourcesPath`; the dev `node` server
+falls back to `<cwd>/native/bin/win32-x64`. Missing or unsupported binaries
+fall back to the Node walker, so the sidecar is not required to start. It is
+built by `build:desktop`/`release*` and by the `native-discover` CI job;
+`FOLEYARD_SKIP_NATIVE=1` stages an empty directory for fallback-only builds.
+
 ## Contracts
 
 - Internal IPC contracts: channel names, kinds, and payload fields in

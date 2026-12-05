@@ -99,7 +99,10 @@ uses `70`.
   ASCII, match the supplied set. `.mp3` matches, `foo.` does not,
   `a.b.c.FLAC` matches `flac`.
 - Names are emitted as-is (no case folding, no Unicode normalization).
-  `to_string_lossy` is used for Windows UTF-16 names.
+  `to_string_lossy` is used for Windows UTF-16 names. A lone-surrogate
+  filename probe on Windows returned `U+FFFD` from Node `readdir` as well, so
+  the two runtimes agreed on the tested case; the wire format stays UTF-8 and a
+  protocol v2 UTF-16/WTF-8 encoding is not needed for that observation.
 - For a file, `entry.metadata()` failing emits `S`; `size`/`mtimeMs` come from
   the directory entry metadata, not a second `stat`.
 

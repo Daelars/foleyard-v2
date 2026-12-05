@@ -1,0 +1,65 @@
+{
+  "benchmark": "ingest",
+  "language": "rust",
+  "implementation": "bench-rust 0.1.0",
+  "runAt": "2026-12-05T16:53:39.032Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "fixture": {
+    "path": "cross-lang/fixtures/db",
+    "files": 100000,
+    "bytes": 28880896
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 8825.57,
+      "cpuMs": 5828.125,
+      "rssMiB": 11
+    },
+    {
+      "ms": 9168.517,
+      "cpuMs": 6109.375,
+      "rssMiB": 11
+    },
+    {
+      "ms": 9918.308,
+      "cpuMs": 6687.5,
+      "rssMiB": 11
+    },
+    {
+      "ms": 9106.499,
+      "cpuMs": 5625.0,
+      "rssMiB": 11
+    },
+    {
+      "ms": 11954.405,
+      "cpuMs": 5562.5,
+      "rssMiB": 11
+    }
+  ],
+  "medianMs": 9168.517,
+  "p95Ms": 11954.405,
+  "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+  "checksum": "rows=100000",
+  "notes": [
+    "phase:schema=9.498",
+    "phase:insert=8620.378",
+    "phase:fts=150.830",
+    "phase:touch=53.514",
+    "phase:analyze=86.314",
+    "phase:stat4=2.015",
+    "phase:digest=190.541",
+    "100000 pinned generated rows, batches of 500, one transaction per batch",
+    "then fts5 rebuild, 10000-row timestamp touch, ANALYZE, DELETE FROM sqlite_stat4 when present",
+    "outputHash is sha256 of the final table digest in id order; checksum is rows only",
+    "dbBytes is main+wal bytes; page layout and free pages differ between SQLite builds, so it is not comparable across languages",
+    "dbBytes=28880896",
+    "sqlite=3.50.2"
+  ],
+  "error": null
+}

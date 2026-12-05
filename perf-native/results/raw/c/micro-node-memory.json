@@ -1,0 +1,77 @@
+{
+  "language": "node",
+  "runtime": "v24.14.0",
+  "sqlite": "3.51.2",
+  "mode": "memory",
+  "warmup": 1,
+  "runs": [
+    {
+      "generatorMs": 8.062099999999987,
+      "generatorCpuMs": 31,
+      "generatorChecksum": 4530411680,
+      "insertMs": 170.94759999999997,
+      "insertCpuMs": 187,
+      "digestMs": 529.3519,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 9.640699999999924,
+      "generatorCpuMs": 0,
+      "generatorChecksum": 4530411680,
+      "insertMs": 166.97989999999982,
+      "insertCpuMs": 204,
+      "digestMs": 444.1892,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 2.558100000000195,
+      "generatorCpuMs": 0,
+      "generatorChecksum": 4530411680,
+      "insertMs": 171.08200000000033,
+      "insertCpuMs": 173,
+      "digestMs": 471.76240000000007,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 8.11850000000004,
+      "generatorCpuMs": 15,
+      "generatorChecksum": 4530411680,
+      "insertMs": 171.32300000000032,
+      "insertCpuMs": 172,
+      "digestMs": 469.7983000000004,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 13.155999999999949,
+      "generatorCpuMs": 16,
+      "generatorChecksum": 4530411680,
+      "insertMs": 171.9716000000003,
+      "insertCpuMs": 172,
+      "digestMs": 518.0256999999997,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    }
+  ],
+  "medianMs": 171.08200000000033,
+  "p95Ms": 171.9716000000003,
+  "generatorMedianMs": 8.11850000000004,
+  "generatorCpuMedianMs": 15,
+  "insertCpuMedianMs": 173,
+  "digestMedianMs": 471.76240000000007,
+  "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+  "count": 100000,
+  "pragmas": {
+    "journal_mode": "memory",
+    "synchronous": 2,
+    "cache_size": -2000,
+    "page_size": 4096,
+    "temp_store": 0,
+    "mmap_size": 0,
+    "locking_mode": "normal",
+    "foreign_keys": 1
+  }
+}

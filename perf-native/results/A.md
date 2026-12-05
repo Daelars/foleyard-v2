@@ -1,0 +1,71 @@
+# Workstream A: production discover/rescan prototype
+
+## Scope and environment
+
+- Fixture: `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\benchmarks\cross-lang\fixtures\discover` (the supplied 100,000-file tree; no regeneration). It contains 42,000 files matching production's seven audio extensions and 58,000 other files. Supported audio bytes: 0.
+- Production Node path: bundled `streamAudioFileBatches`, `RealFileSystemSeam.stat`, and `mapConcurrent(..., 32)` from `C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\node\production.mjs`.
+- Rust: `rustc 1.95.0 (59807616e 2026-04-14)`, release build. Node: `v24.14.0`. Windows x64, AMD Ryzen 7 5700X 8-Core Processor.
+- Production filter: `.mp3`, `.wav`, `.ogg`, `.flac`, `.aiff`, `.m4a`, `.aac` (case-insensitive, matching production). Canonical records are sorted relative paths using `/`, with `<rel>\t<size>\t<Math.trunc(mtimeMs)>` lines hashed by SHA-256.
+- Measurements below are from one locked invocation with 1 warmup and 5 measured samples per implementation. The harness p95 uses nearest-rank (the maximum with five samples). Windows filesystem/cache conditions varied during earlier parity-debug runs; only the final parity-qualified run is reported.
+
+## Commands
+
+Build (not timed):
+
+```powershell
+Set-Location 'C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2\perf-native\discover-rust'
+cargo build --release
+```
+
+All measured runs, including warmups, were run under the shared mutex:
+
+```powershell
+Set-Location 'C:\Users\doddg\.t3\worktrees\v2\perf-native-discover-pe-2a253efac0bf5be2'
+powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/cross-lang/run-timed.ps1 -Command "node perf-native/node/discover-production.mjs"
+```
+
+## Results
+
+All times are milliseconds. Production component medians/p95s are computed from five raw samples; the production total is the sum of walk and stat per sample. The overall production `samplesMs` also includes small JS orchestration overhead and is not used for the component comparison.
+
+| Path | Walk median / p95 | Stat median / p95 | Total median / p95 | Output hash | Matches Node? |
+|---|---:|---:|---:|---|---|
+| Production Node discover | 740.795 / 765.344 | 1,282.243 / 1,287.342 | 2,023.038 / 2,048.168 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | baseline |
+| Rust release standalone | — | — | 261.771 / 263.499 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
+| Rust sidecar, spawn + protocol + parse | — | — | 411.452 / 415.756 | `f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752` | yes |
+
+Counts were 100,000 tree files, 42,000 production audio records, and 0 total audio bytes. Rust and Node canonical hashes matched exactly. The sidecar wrote 2,233,333 UTF-8 bytes of tab-separated records to stdout. Sidecar end-to-end median minus standalone median estimates 149.681 ms of process launch, stdout transfer, and JS parse/hash overhead. This is an estimate across separate runs, not a separately instrumented IPC-only measurement.
+
+Raw component samples (ms):
+
+- Node walk: `663.202, 762.415, 731.850, 740.795, 765.344`
+- Node stat: `1182.576, 1267.047, 1287.342, 1282.243, 1282.824`
+- Node walk + stat: `1845.779, 2029.462, 2019.193, 2023.038, 2048.168`
+- Rust standalone: `263.499, 261.771, 255.326, 254.031, 263.206`
+- Rust sidecar: `410.485, 413.794, 401.614, 415.756, 411.452`
+
+## Integration notes
+
+- **N-API addon:** Rust can return records directly to Node without spawning or serializing stdout. It removes the measured sidecar launch/transfer/parse overhead, but needs addon build and packaging across supported platforms and a clear policy for panics/native worker cancellation.
+- **Sidecar:** The measured protocol is line-oriented UTF-8 TSV (`relative path`, `size`, integer `mtime`), about 2.23 MB for this fixture. Its estimated ~150 ms overhead is modest beside the ~2.0 s Node production total at this size. The prototype uses synchronous process launch and buffers all stdout, so this result does not represent a streaming production adapter or an isolated IPC cost.
+- **Rescan semantics:** `reconcile.ts` uses `size` and `Math.trunc(mtimeMs)` (plus prior metadata/ownership/removal state) to decide whether to touch or upsert. This prototype matched those canonical stat values on the shared fixture. A native discovery result can feed the existing Node reconciliation decisions; it does not replace their DB state checks.
+- **Failure behavior:** Production Node reports directory walk errors through `onError`, skips failed stats, and continues. The Rust prototype currently returns an error on a directory read or metadata failure, so it does not yet match partial-failure semantics. Production integration must retain per-directory/per-file failures and scan error counts.
+- **Cancellation and backpressure:** Neither cancellation nor bounded streaming was measured. The current sidecar buffers the full result, and the Node scanner yields batches of 500. A real adapter needs cancellation propagation, bounded record batches, and cleanup of a cancelled child or native task.
+- **Node responsibilities:** Database reads/writes, unchanged-row touches, upserts/removal reconciliation, metadata queue admission, metadata extraction, and progress/error reporting remain in Node. No production behavior was changed.
+
+## Review caveats (added after independent review)
+
+- The Node `totalMs` excludes the final path sort (it is done later, inside the hash), while the Rust standalone total includes its sort. That asymmetry is small but favours Node; the sidecar total also excludes nothing.
+- Sorting is byte-wise on UTF-8 in Rust (`main.rs:32`) and UTF-16 code-unit order in Node's `<` comparator. They agree on this ASCII fixture; non-BMP names or invalid UTF-8 (`to_string_lossy`) can order or encode differently.
+- `main.rs:26` clamps pre-1970 mtimes to 0 instead of a negative `mtimeMs`; the fixture has no such files.
+- The first unreadable directory or stat aborts the Rust walk. Production keeps scanning and counts errors. Symlinks/junctions are skipped by `is_file()`; production stats them.
+- A confirmation rerun after the main report measured Node at 2,665 ms median (walk 1,002 ms, stat 1,361 ms) with a 3,837 ms outlier; the 2,023 ms figure is the quiet parity-qualified run. The ~100 ms walks versus 1,000 ms walks show real Windows cache/AV variance.
+- Raw JSON for the rerun: `perf-native/results/raw/a/discover-production.json` (transcoded from the runner's UTF-16LE output to UTF-8; JSON values unchanged). The fixture lives in the gitignored harness tree; the JSON audit copy above is the committed evidence.
+
+## Unverified
+
+- No addon-equivalent in-process parser benchmark was run; the requested minimum sidecar estimate is reported above.
+- No parallel Rust walker (`rayon`/`jwalk`) was attempted.
+- The single fixture does not establish behavior for permission failures, symlinks, junctions, changing files during a scan, cancellation, or other OS/filesystem timestamp implementations.
+- Rust's Windows `DirEntry::metadata` cached-metadata behavior was used as specified, but syscall counts were not independently profiled.
+- This is discovery plus stat only; DB work, metadata parsing/queueing, and full rescan reconciliation are excluded from timing.

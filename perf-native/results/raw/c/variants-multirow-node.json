@@ -1,0 +1,165 @@
+{
+  "language": "node",
+  "implementation": "diagnostic copy of bench-node ingest",
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 6449.0067,
+      "phases": {
+        "schema": 1.934200000000601,
+        "insert": 5696.217000000001,
+        "fts": 216.6172999999999,
+        "touch": 5.699300000000221,
+        "analyze": 34.35360000000037,
+        "stat4": 0.051500000001396984,
+        "digest": 463.22810000000027
+      },
+      "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+      "checksum": "rows=100000",
+      "sqlite": "3.51.2",
+      "dbBytes": 37965528,
+      "pragmas": {
+        "journalMode": "wal",
+        "synchronous": 1,
+        "cacheSize": -20000,
+        "tempStore": 2,
+        "mmapSize": 0,
+        "lockingMode": "exclusive",
+        "foreignKeys": 1
+      }
+    },
+    {
+      "ms": 6074.351100000002,
+      "phases": {
+        "schema": 1.8527000000012777,
+        "insert": 5241.973900000001,
+        "fts": 204.0077999999994,
+        "touch": 5.987199999999575,
+        "analyze": 33.90469999999914,
+        "stat4": 0.050899999998364365,
+        "digest": 477.02390000000014
+      },
+      "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+      "checksum": "rows=100000",
+      "sqlite": "3.51.2",
+      "dbBytes": 37965528,
+      "pragmas": {
+        "journalMode": "wal",
+        "synchronous": 1,
+        "cacheSize": -20000,
+        "tempStore": 2,
+        "mmapSize": 0,
+        "lockingMode": "exclusive",
+        "foreignKeys": 1
+      }
+    },
+    {
+      "ms": 6944.6170999999995,
+      "phases": {
+        "schema": 3.650099999998929,
+        "insert": 6151.9614,
+        "fts": 215.93680000000313,
+        "touch": 5.786799999998038,
+        "analyze": 34.28740000000107,
+        "stat4": 0.05229999999937718,
+        "digest": 502.09950000000026
+      },
+      "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+      "checksum": "rows=100000",
+      "sqlite": "3.51.2",
+      "dbBytes": 37965528,
+      "pragmas": {
+        "journalMode": "wal",
+        "synchronous": 1,
+        "cacheSize": -20000,
+        "tempStore": 2,
+        "mmapSize": 0,
+        "lockingMode": "exclusive",
+        "foreignKeys": 1
+      }
+    },
+    {
+      "ms": 6385.769600000003,
+      "phases": {
+        "schema": 1.8214000000007218,
+        "insert": 5647.605800000001,
+        "fts": 199.65820000000167,
+        "touch": 6.941400000003341,
+        "analyze": 35.259799999999814,
+        "stat4": 0.05410000000119908,
+        "digest": 456.10280000000057
+      },
+      "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+      "checksum": "rows=100000",
+      "sqlite": "3.51.2",
+      "dbBytes": 37965528,
+      "pragmas": {
+        "journalMode": "wal",
+        "synchronous": 1,
+        "cacheSize": -20000,
+        "tempStore": 2,
+        "mmapSize": 0,
+        "lockingMode": "exclusive",
+        "foreignKeys": 1
+      }
+    },
+    {
+      "ms": 8088.652000000002,
+      "phases": {
+        "schema": 11.013700000003155,
+        "insert": 6841.066700000003,
+        "fts": 332.1619999999966,
+        "touch": 9.525900000000547,
+        "analyze": 58.64280000000144,
+        "stat4": 0.0650999999998021,
+        "digest": 793.4713999999949
+      },
+      "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+      "checksum": "rows=100000",
+      "sqlite": "3.51.2",
+      "dbBytes": 37965528,
+      "pragmas": {
+        "journalMode": "wal",
+        "synchronous": 1,
+        "cacheSize": -20000,
+        "tempStore": 2,
+        "mmapSize": 0,
+        "lockingMode": "exclusive",
+        "foreignKeys": 1
+      }
+    }
+  ],
+  "medianMs": 6449.0067,
+  "p95Ms": 8088.652000000002,
+  "phaseMedianMs": {
+    "schema": 1.934200000000601,
+    "insert": 5696.217000000001,
+    "fts": 215.93680000000313,
+    "touch": 5.987199999999575,
+    "analyze": 34.35360000000037,
+    "stat4": 0.05229999999937718,
+    "digest": 477.02390000000014
+  },
+  "outputHash": "sha256:1d7482e3f9668cd23bfedb284e6dbbbbdfd213ce82b694a281f04644296be680",
+  "checksum": "rows=100000",
+  "sqlite": "3.51.2",
+  "dbBytes": 37965528,
+  "pragmas": {
+    "journalMode": "wal",
+    "synchronous": 1,
+    "cacheSize": -20000,
+    "tempStore": 2,
+    "mmapSize": 0,
+    "lockingMode": "exclusive",
+    "foreignKeys": 1
+  },
+  "labels": {
+    "PERF_BEGIN_MODE": "immediate",
+    "PERF_CACHE_SIZE": "-20000",
+    "PERF_INSERT_MODE": "multirow",
+    "PERF_JOURNAL_MODE": "WAL",
+    "PERF_LOCKING_MODE": "EXCLUSIVE",
+    "PERF_SYNC": "NORMAL",
+    "PERF_TEMP_STORE": "MEMORY"
+  }
+}

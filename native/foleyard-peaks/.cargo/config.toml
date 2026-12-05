@@ -1,0 +1,4 @@
+# Windows x64 is the only shipping target. Link the CRT statically so the
+# sidecar does not need the VC++ redistributable on a user machine.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -2,17 +2,110 @@ import { open } from "node:fs/promises";
 import { setImmediate } from "node:timers/promises";
 import path from "node:path";
 import { decodeWaveform } from "./waveform-decoder";
+import {
+  getNativePeaksController,
+  type NativePeaksController,
+} from "./native/native-peaks";
 
 export const WAVEFORM_PEAK_COUNT = 512;
 export type WaveformPeaks = { peaks: number[]; supported: boolean };
 const neutral = (): WaveformPeaks => ({ peaks: Array(WAVEFORM_PEAK_COUNT).fill(0), supported: false });
 
-/** Read bounded blocks, including every channel and the final partial peak bin. */
+const COMPRESSED_EXTENSIONS = new Set([
+  ".mp3", ".ogg", ".opus", ".flac", ".aif", ".aiff", ".aac", ".m4a", ".mp4",
+]);
+
+/** Only the controller surface the generator needs, so tests can fake it. */
+export type WaveformNativeController = Pick<
+  NativePeaksController,
+  "mode" | "enabled" | "request" | "disable"
+>;
+
+function isCompressed(filePath: string): boolean {
+  return COMPRESSED_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+}
+
+/** Compressed audio always uses the existing FFmpeg decoder. */
+async function generateWaveformCompressed(filePath: string): Promise<WaveformPeaks> {
+  const peaks = await decodeWaveform(filePath, WAVEFORM_PEAK_COUNT);
+  return peaks ? { peaks, supported: true } : neutral();
+}
+
 export async function generateWaveform(filePath: string): Promise<WaveformPeaks> {
-  if ([".mp3", ".ogg", ".opus", ".flac", ".aif", ".aiff", ".aac", ".m4a", ".mp4"].includes(path.extname(filePath).toLowerCase())) {
-    const peaks = await decodeWaveform(filePath, WAVEFORM_PEAK_COUNT);
-    return peaks ? { peaks, supported: true } : neutral();
+  if (isCompressed(filePath)) return generateWaveformCompressed(filePath);
+  return generateWaveformWithController(filePath, getNativePeaksController());
+}
+
+/**
+ * WAV peaks with the native sidecar in front of the Node reader.
+ *
+ * `on` prefers native and falls back for the current file on any transport
+ * failure, permanently disabling native for the process. `shadow` always
+ * returns Node and only reports differences. `off` is the historical path.
+ */
+export async function generateWaveformWithController(
+  filePath: string,
+  controller: WaveformNativeController,
+  nodeGenerator: (filePath: string) => Promise<WaveformPeaks> = generateWaveformNode,
+): Promise<WaveformPeaks> {
+  if (controller.mode === "off" || !controller.enabled()) {
+    return nodeGenerator(filePath);
   }
+
+  if (controller.mode === "shadow") {
+    const [native, node] = await Promise.allSettled([
+      controller.request(filePath),
+      nodeGenerator(filePath),
+    ]);
+    if (node.status === "rejected") throw node.reason;
+    if (native.status === "rejected") {
+      disableNative(filePath, controller, native.reason);
+      return node.value;
+    }
+    const mismatch = firstMismatch(native.value, node.value);
+    if (mismatch !== null) {
+      console.warn(`native_peaks shadow mismatch path=${JSON.stringify(filePath)} ${mismatch}`);
+    }
+    return node.value;
+  }
+
+  try {
+    return await controller.request(filePath);
+  } catch (error) {
+    disableNative(filePath, controller, error);
+    return nodeGenerator(filePath);
+  }
+}
+
+function disableNative(
+  filePath: string,
+  controller: WaveformNativeController,
+  error: unknown,
+): void {
+  const reason = error instanceof Error ? error.message : String(error);
+  console.warn(`native_peaks request failed path=${JSON.stringify(filePath)}: ${reason}`);
+  controller.disable(reason);
+}
+
+/** First exact difference (no epsilon), or null when the results are identical. */
+function firstMismatch(native: WaveformPeaks, node: WaveformPeaks): string | null {
+  if (native.supported !== node.supported) {
+    return `supported native=${String(native.supported)} node=${String(node.supported)}`;
+  }
+  const shared = Math.min(native.peaks.length, node.peaks.length);
+  for (let index = 0; index < shared; index++) {
+    if (native.peaks[index] !== node.peaks[index]) {
+      return `index=${index} native=${String(native.peaks[index])} node=${String(node.peaks[index])}`;
+    }
+  }
+  if (native.peaks.length !== node.peaks.length) {
+    return `length native=${native.peaks.length} node=${node.peaks.length}`;
+  }
+  return null;
+}
+
+/** Read bounded blocks, including every channel and the final partial peak bin. */
+export async function generateWaveformNode(filePath: string): Promise<WaveformPeaks> {
   const file = await open(filePath, "r");
   try {
     const size = (await file.stat()).size;

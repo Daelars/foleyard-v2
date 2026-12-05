@@ -1,0 +1,197 @@
+{
+  "generatedAt": "2026-12-05T21:18:27.630Z",
+  "implementations": [
+    "node",
+    "native"
+  ],
+  "environment": {
+    "node": "v24.3.0",
+    "bun": "1.3.13",
+    "platform": "win32",
+    "arch": "x64",
+    "os": "Windows_NT 10.0.26300",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "cpuCount": 16
+  },
+  "binary": {
+    "path": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-peaks-c9bee9c04155ba11\\native\\bin\\win32-x64\\foleyard-peaks.exe",
+    "version": "foleyard-peaks 0.1.0",
+    "buildId": "6ab781e4",
+    "sha256": "sha256:ce635cc1f41d7acf7d25e4f1fb36a5ab8b6e5a412a32df01d5d5bb0c84c91e5b",
+    "bytes": 220672,
+    "versionError": null
+  },
+  "fixtures": [
+    {
+      "name": "long-5m-stereo16.wav",
+      "path": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\perf-native-discover-pe-2a253efac0bf5be2\\benchmarks\\cross-lang\\fixtures\\peaks\\long-5m-stereo16.wav",
+      "bytes": 57600044,
+      "sha256": "sha256:6f5a889524944b897ee643079971c654f706af1d81cc0da2d38b3010ed5a771b",
+      "format": {
+        "channels": 2,
+        "bits": 16,
+        "sampleRate": 48000,
+        "durationSeconds": 300
+      }
+    },
+    {
+      "name": "mono-1m-16.wav",
+      "path": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\perf-native-discover-pe-2a253efac0bf5be2\\benchmarks\\cross-lang\\fixtures\\peaks\\mono-1m-16.wav",
+      "bytes": 5760044,
+      "sha256": "sha256:fa84211c5a5615d40eba3d4deecfacd3241f4ddeb8053a3597a70181448db1ee",
+      "format": {
+        "channels": 1,
+        "bits": 16,
+        "sampleRate": 48000,
+        "durationSeconds": 60
+      }
+    },
+    {
+      "name": "short-1m-stereo24.wav",
+      "path": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\perf-native-discover-pe-2a253efac0bf5be2\\benchmarks\\cross-lang\\fixtures\\peaks\\short-1m-stereo24.wav",
+      "bytes": 17280044,
+      "sha256": "sha256:a301f09478c73c9bd8d2d76abec49e577d35db8d3757d065d23c6c357285d69b",
+      "format": {
+        "channels": 2,
+        "bits": 24,
+        "sampleRate": 48000,
+        "durationSeconds": 60
+      }
+    }
+  ],
+  "knownFixtureSet": true,
+  "parityOk": true,
+  "warmup": 1,
+  "runs": 5,
+  "nativeStartup": {
+    "fixture": "mono-1m-16.wav",
+    "coldStartMs": 36.08939999999984,
+    "estimatedSpawnMs": 19.90009999999984
+  },
+  "timing": {
+    "node": {
+      "name": "node",
+      "files": [
+        {
+          "name": "long-5m-stereo16.wav",
+          "runsMs": [
+            153.37829999999985,
+            121.64799999999968,
+            123.69399999999996,
+            122.08999999999924,
+            124.79730000000018
+          ],
+          "medianMs": 123.69399999999996,
+          "p95Ms": 153.37829999999985,
+          "minMs": 121.64799999999968,
+          "maxMs": 153.37829999999985
+        },
+        {
+          "name": "mono-1m-16.wav",
+          "runsMs": [
+            12.09190000000035,
+            14.37310000000025,
+            12.189600000000155,
+            12.632100000000719,
+            12.550599999999577
+          ],
+          "medianMs": 12.550599999999577,
+          "p95Ms": 14.37310000000025,
+          "minMs": 12.09190000000035,
+          "maxMs": 14.37310000000025
+        },
+        {
+          "name": "short-1m-stereo24.wav",
+          "runsMs": [
+            488.35249999999996,
+            511.27469999999994,
+            503.4403000000002,
+            497.3683000000001,
+            522.0738000000001
+          ],
+          "medianMs": 503.4403000000002,
+          "p95Ms": 522.0738000000001,
+          "minMs": 488.35249999999996,
+          "maxMs": 522.0738000000001
+        }
+      ],
+      "total": {
+        "runsMs": [
+          653.8227000000002,
+          647.2957999999999,
+          639.3239000000003,
+          632.0904,
+          659.4216999999999
+        ],
+        "medianMs": 647.2957999999999,
+        "p95Ms": 659.4216999999999,
+        "minMs": 632.0904,
+        "maxMs": 659.4216999999999
+      },
+      "outputHash": "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0",
+      "outputHashStable": true
+    },
+    "native": {
+      "name": "native",
+      "files": [
+        {
+          "name": "long-5m-stereo16.wav",
+          "runsMs": [
+            117.75749999999971,
+            118.29639999999927,
+            120.10879999999997,
+            121.34680000000026,
+            119.98170000000027
+          ],
+          "medianMs": 119.98170000000027,
+          "p95Ms": 121.34680000000026,
+          "minMs": 117.75749999999971,
+          "maxMs": 121.34680000000026
+        },
+        {
+          "name": "mono-1m-16.wav",
+          "runsMs": [
+            16.189300000000003,
+            17.102100000000064,
+            17.258499999999913,
+            16.115600000000086,
+            16.047499999999673
+          ],
+          "medianMs": 16.189300000000003,
+          "p95Ms": 17.258499999999913,
+          "minMs": 16.047499999999673,
+          "maxMs": 17.258499999999913
+        },
+        {
+          "name": "short-1m-stereo24.wav",
+          "runsMs": [
+            27.96820000000025,
+            28.35109999999986,
+            29.35990000000038,
+            28.045999999999367,
+            28.39800000000014
+          ],
+          "medianMs": 28.35109999999986,
+          "p95Ms": 29.35990000000038,
+          "minMs": 27.96820000000025,
+          "maxMs": 29.35990000000038
+        }
+      ],
+      "total": {
+        "runsMs": [
+          161.91499999999996,
+          163.7495999999992,
+          166.72720000000027,
+          165.5083999999997,
+          164.42720000000008
+        ],
+        "medianMs": 164.42720000000008,
+        "p95Ms": 166.72720000000027,
+        "minMs": 161.91499999999996,
+        "maxMs": 166.72720000000027
+      },
+      "outputHash": "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0",
+      "outputHashStable": true
+    }
+  }
+}

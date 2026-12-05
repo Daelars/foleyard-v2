@@ -63,3 +63,35 @@ jobs:
         run: node_modules/electron/dist/electron.exe scripts/native-discover/parity.mjs --files 5000
       - name: Native discover adapter parity test
         run: npx vitest run src/lib/scanner/native-discover.parity.test.ts
+  # Exercises the native peaks sidecar end to end. Kept separate so the general
+  # suite does not need Rust; the parity test is required here.
+  native-peaks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "native/foleyard-peaks -> target"
+      - name: cargo fmt
+        run: cargo fmt --manifest-path native/foleyard-peaks/Cargo.toml --check
+      - name: cargo clippy
+        run: cargo clippy --manifest-path native/foleyard-peaks/Cargo.toml --all-targets --locked -- -D warnings
+      - name: cargo test
+        run: cargo test --manifest-path native/foleyard-peaks/Cargo.toml --locked
+      - name: cargo build (release)
+        run: cargo build --release --locked --manifest-path native/foleyard-peaks/Cargo.toml
+      - name: Stage sidecar
+        run: node scripts/native-peaks/build.cjs
+      - name: Native peaks parity test
+        env:
+          FOLEYARD_NATIVE_PEAKS_REQUIRED: "1"
+        run: npx vitest run src/lib/native/native-peaks.parity.test.ts

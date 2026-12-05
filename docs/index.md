@@ -100,6 +100,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Filesystem access ADR | `adr/filesystem-access` | current |
 | New surface promotion ADR | `adr/new-surface-promotion` | current |
 | Native discovery sidecar ADR | `adr/native-discovery` | current |
+| Native peaks sidecar ADR | `adr/native-peaks` | current |
 | Product overview | `readme` | current |
 
 ## Document status table

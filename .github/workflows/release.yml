@@ -82,6 +82,28 @@ jobs:
           if (!(Test-Path $packagedSidecar)) {
             throw "packaged app is missing the native discovery sidecar at $packagedSidecar"
           }
+          # Native peaks is also a required Windows x64 artifact.
+          $peaks = "native/bin/win32-x64/foleyard-peaks.exe"
+          if (!(Test-Path $peaks)) {
+            throw "native peaks sidecar missing at $peaks; the Windows x64 build did not stage it"
+          }
+          $peaksVersion = & $peaks --version 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            throw "$peaks --version exited with code $LASTEXITCODE"
+          }
+          if ($peaksVersion -notmatch "foleyard-peaks") {
+            throw "peaks --version did not report program 'foleyard-peaks': $peaksVersion"
+          }
+          if ($peaksVersion -notmatch 'protocol[\s:="]*1\b') {
+            throw "peaks --version did not report protocol 1: $peaksVersion"
+          }
+          if ($peaksVersion -notmatch [regex]::Escape($expectedBuildId)) {
+            throw "peaks --version did not report expected build id $expectedBuildId: $peaksVersion"
+          }
+          $packagedPeaks = "dist-electron/win-unpacked/resources/native/foleyard-peaks.exe"
+          if (!(Test-Path $packagedPeaks)) {
+            throw "packaged app is missing the native peaks sidecar at $packagedPeaks"
+          }
       - uses: softprops/action-gh-release@v2
         with:
           fail_on_unmatched_files: true

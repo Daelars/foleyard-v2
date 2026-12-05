@@ -99,6 +99,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Extension architecture | `architecture/extensions` | current |
 | Filesystem access ADR | `adr/filesystem-access` | current |
 | New surface promotion ADR | `adr/new-surface-promotion` | current |
+| Native discovery sidecar ADR | `adr/native-discovery` | current |
 | Product overview | `readme` | current |
 
 ## Document status table

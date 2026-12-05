@@ -43,6 +43,21 @@ phases:
    (`GET /api/scan` every 2 s; transient poll errors ignored; settle
    callback fires when `running` flips false).
 
+**Native discovery (Windows x64, opt-in).** `FOLEYARD_NATIVE_DISCOVER` is read
+once per process: unset/`0` keeps the Node walker (the default), `shadow` runs
+both and compares canonical hashes without applying native results, and
+`1`/`on` uses the Rust sidecar (`native/foleyard-discover`) with fail-closed
+fallback. The sidecar enumerates files and reads size/mtime from the directory
+entry; validation, database reconciliation, metadata extraction and progress
+stay in Node. Its `mtimeMs` is the Node/libuv oracle value, including the
+Windows 32-bit seconds wrap for pre-1970 (and far-future) timestamps. UNC roots
+always use Node, as do missing/unreadable binaries. A startup failure
+re-walks that root with Node immediately; a mid-scan crash keeps already
+applied batches, marks the root unhealthy (no removals, no inline re-walk),
+counts one error, and disables native for the rest of the process. The
+transport at `src/lib/native/sidecar.ts` is generic so native peaks can reuse
+the same process lifecycle and framing. See `docs/adr/native-discovery.md`.
+
 Between scans, `src/lib/scanner/watcher.ts` keeps the index current without a
 full rescan: recursive `fs.watch` per Library root, 50 ms debounce, one stat
 per changed path, production metadata extraction, then
@@ -59,6 +74,12 @@ treated as remove + add; a full scan relinks them.
   `packages/yard-core/src/services/library/{scanner-service,scan-types}.ts`.
 - `FileSystemSeam` / `MetadataSeam` in `src/lib/scanner/types.ts`:
   seams tests and tools implement instead of touching disk.
+- `NativeDiscoverSource` / `NativeDiscoverController` in
+  `src/lib/scanner/native-discover.ts` (types in
+  `native-discover-contract.ts`): per-root record stream, mode/availability
+  state and process-wide disable.
+- `SidecarProcess` / `resolveSidecarBinary` in `src/lib/native/sidecar.ts`:
+  generic async process transport shared with a future native peaks path.
 
 ## Failure behavior and limitations
 
@@ -70,6 +91,12 @@ treated as remove + add; a full scan relinks them.
   roots attribute files by scan order (#139).
 - The old 5,000-file transport cap (finding B06, #138) is fixed; a large
   scan is no longer silently truncated.
+- Native mode treats an unreadable directory or a depth rejection as an
+  unhealthy root and suppresses removals for it, matching `onError`. A file
+  whose metadata cannot be read stays in `seenPaths` and is not removed.
+- Native mode uses directory-entry metadata, so a file deleted between
+  enumeration and reconciliation can be one scan stale; the next scan marks
+  it removed. This is accepted to avoid a second `stat` per file.
 
 ## Source map (real file paths)
 
@@ -81,6 +108,10 @@ treated as remove + add; a full scan relinks them.
   `src/lib/scanner/validation.ts`, `src/lib/scanner/filesystem.ts`,
   `src/lib/scanner/watcher.ts`, `src/lib/scanner/types.ts` — phase modules,
   incremental watcher, and seams
+- `src/lib/scanner/native-discover.ts`, `src/lib/scanner/native-discover-contract.ts`,
+  `src/lib/native/sidecar.ts` — native record adapter, shared contract and
+  generic sidecar transport
+- `native/foleyard-discover/` — Rust sidecar crate, protocol doc and tests
 - `src/lib/scanner.ts` — legacy/coordinating scanner surface
 - `src/hooks/use-scan-polling.ts` — client polling
 - `src/app/library/use-settings-scan.ts` — settings scan controls

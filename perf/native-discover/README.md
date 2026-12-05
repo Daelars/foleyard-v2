@@ -1,7 +1,7 @@
 # Native discovery: end-to-end scan benchmark
 
-Status: current harness documentation. Raw JSON is produced by the harness and
-added after the serialized run; this file does not contain measured results.
+Status: current harness documentation plus the measured 2026-12-05 result.
+Raw JSON is in `perf/native-discover/raw/scan-e2e.json`.
 
 This benchmark answers one question the discovery-only numbers cannot: **does
 native discovery move a real `ScanRunner` scan, after SQLite reconciliation and
@@ -77,6 +77,37 @@ Per variant and scenario:
 The harness asserts an exact DB checksum match between Node and native, and for
 an unchanged rescan also against the Node-seeded baseline. A checksum mismatch
 fails the run instead of producing a report.
+
+## Measured result (2026-12-05)
+
+Machine: AMD Ryzen 7 5700X (8C/16T), 32 GB, Windows 10.0.26300, Node 24.14.0
+(plain Node, not packaged Electron). Warm OS cache. 1 warmup + 5 measured runs
+per variant, alternating ABBA, strictly sequential.
+
+| Fixture / scenario | Node median / p95 (ms) | Native median / p95 (ms) | Median speedup | DB checksum |
+| --- | ---: | ---: | ---: | --- |
+| sharded / new index | 3692.19 / 4210.95 | 2874.00 / 4462.38 | 1.285x | equal |
+| sharded / unchanged | 439.51 / 932.65 | 341.48 / 343.58 | 1.287x | equal |
+| flat / new index | 1296.90 / 1391.95 | 1328.02 / 1424.34 | 0.977x | equal |
+| flat / unchanged | 175.02 / 181.36 | 154.01 / 186.11 | 1.136x | equal |
+
+All four scenarios used native discovery (`outcome=used`), and all four
+produced byte-identical active-row checksums.
+
+Reading the table:
+
+- New-index scans are dominated by metadata extraction (8,000 / 4,000 valid
+  WAVs). Discovery is a small share, so the sharded result is 1.29x while flat
+  is within noise (0.98x). Do not read this as a scan-wide multiplier.
+- Unchanged rescans isolate discovery plus reconciliation: 1.29x sharded and
+  1.14x flat. The flat case has only 4,000 records in one directory.
+- The native `discovering` phase includes size/mtime reads; Node performs its
+  `stat` pass in `indexing`, so phase-to-phase comparison across variants is
+  misleading. Use the totals.
+- After a per-batch event-loop yield, event-loop p95 is 1.9-34.1 ms (no block
+  over 100 ms). Native unchanged is 33-34 ms versus Node's 5-12 ms because the
+  reconciliation/DB work is synchronous; total is still lower.
+- Peak RSS differs by at most ~1.4 MiB.
 
 ## Reproduce
 

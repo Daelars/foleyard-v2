@@ -2,6 +2,8 @@ import { open, stat } from 'fs/promises';
 import * as mm from 'music-metadata';
 import * as path from 'path';
 
+import { extractDurationFast } from './metadata-duration';
+
 export interface AudioMetadata {
   filename: string;
   format: string | null;
@@ -14,6 +16,8 @@ export interface AudioMetadata {
 }
 
 const HEADER_READ_BYTES = 32768;
+
+const FAST_DURATION_FORMATS = new Set(['aac', 'm4a', 'mp3']);
 
 const MIME_TYPES: Record<string, string> = {
   aac: 'audio/aac',
@@ -41,6 +45,10 @@ function toAudioMetadata(
     channels: metadata.format.numberOfChannels ?? null,
     fileSize,
   };
+}
+
+function hasFastDurationReader(format: string | null) {
+  return format !== null && FAST_DURATION_FORMATS.has(format.toLowerCase());
 }
 
 function needsFullParse(metadata: mm.IAudioMetadata, format: string | null) {
@@ -93,6 +101,22 @@ export async function extractMetadata(
 
     if (!fullParse || !needsFullParse(headerMetadata, ext)) {
       return toAudioMetadata(headerMetadata, filename, ext, fileSize);
+    }
+
+    if (hasFastDurationReader(ext)) {
+      try {
+        const fastDuration = await extractDurationFast(filePath);
+        if (fastDuration !== null) {
+          return {
+            ...toAudioMetadata(headerMetadata, filename, ext, fileSize),
+            duration: fastDuration.durationMs / 1000,
+            sampleRate: fastDuration.sampleRate,
+            channels: fastDuration.channels,
+          };
+        }
+      } catch {
+        // Malformed for the fast reader: fall through to the full parse.
+      }
     }
 
     const fullMetadata = await mm.parseFile(filePath, { duration: true, skipCovers: true });

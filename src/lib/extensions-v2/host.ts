@@ -51,6 +51,14 @@ import { createRecentSelectionSource, createShelfSelectionSource } from "./sourc
 const registry = new ExtensionV2Registry();
 
 /**
+ * Stateless embedding ports shared across invocations. Yard-core keys its
+ * similarity matrix cache by this object, so a fresh ports object per
+ * invocation would rebuild the matrix on every search. The ports carry no
+ * per-invocation state: defaults read the process-wide repository.
+ */
+const sharedEmbeddingPorts = createV2EmbeddingPorts();
+
+/**
  * Enablement lives on `globalThis`, not module state. Next compiles
  * each route into its own bundle, so plain module-level state can
  * split per route subtree in development: enabling in one bundle
@@ -235,7 +243,7 @@ function createOperations(binding: {
       mutations: createV2LibraryMutationPorts(),
       collections: createV2CollectionPorts(),
       tags: createV2TagPorts(),
-      embeddings: createV2EmbeddingPorts(),
+      embeddings: sharedEmbeddingPorts,
       analysis: createV2AnalysisPorts(),
       shelf: createV2ShelfPorts(),
       folders: createV2FolderScanPorts(),

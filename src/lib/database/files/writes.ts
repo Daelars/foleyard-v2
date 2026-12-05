@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { v4 as uuid } from "uuid";
 import type { ScanFileRecord } from "@yard-core";
+import { bumpLibraryRevision } from "@/lib/database/library-revision";
 import { getFileById } from "./reads";
 import * as schema from "@/lib/schema";
 import type { FileRepositoryContext } from "./context";
@@ -45,6 +46,7 @@ export function upsertFile(context: FileRepositoryContext, record: ScanFileRecor
         },
       })
       .run();
+    bumpLibraryRevision();
   }
 
 export function touchFileAsSeen(context: FileRepositoryContext, pathValue: string, lastScannedAt: string) {
@@ -52,6 +54,7 @@ export function touchFileAsSeen(context: FileRepositoryContext, pathValue: strin
       .set({ removedAt: null, lastScannedAt, updatedAt: new Date().toISOString() })
       .where(eq(schema.files.path, pathValue))
       .run();
+    bumpLibraryRevision();
   }
 
 export function markFileRemoved(context: FileRepositoryContext, pathValue: string, removedAt: string) {
@@ -59,6 +62,7 @@ export function markFileRemoved(context: FileRepositoryContext, pathValue: strin
       .set({ removedAt, updatedAt: new Date().toISOString() })
       .where(and(eq(schema.files.path, pathValue), isNull(schema.files.removedAt)))
       .run();
+    bumpLibraryRevision();
   }
 
 export function toggleFavorite(context: FileRepositoryContext, id: string): boolean {

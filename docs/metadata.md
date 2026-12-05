@@ -27,11 +27,15 @@ There is no embedded-tag writing API.
 `src/lib/metadata.ts` parses in two stages: a 32 KB header read
 (`HEADER_READ_BYTES = 32768`) via `parseHeader`, then a full parse only
 when needed (`needsFullParse`: duration missing, sample-rate/channels
-missing, or `wav`/`flac`/`aiff` missing bit depth). `AudioMetadata`
-records `filename, format, codec, duration, sampleRate, bitDepth,
-channels, fileSize`. MIME mapping covers `aac, aiff, flac, m4a, mp3, ogg,
-wav`. The scan metadata-queue (concurrency 16, write batches of 250)
-persists results through the file repository writes.
+missing, or `wav`/`flac`/`aiff` missing bit depth). For `aac`, `m4a` and
+`mp3`, a missing duration is filled by the pure-Node frame/box scanner in
+`src/lib/metadata-duration.ts` (ADTS frames, MPEG frames, MP4 `mdhd`)
+instead of `music-metadata`'s whole-file parse; malformed files fall back
+to the full parse. `AudioMetadata` records `filename, format, codec,
+duration, sampleRate, bitDepth, channels, fileSize`. MIME mapping covers
+`aac, aiff, flac, m4a, mp3, ogg, wav`. The scan metadata-queue
+(concurrency 16, write batches of 250) persists results through the file
+repository writes.
 
 ## Contracts
 
@@ -55,6 +59,7 @@ persists results through the file repository writes.
 ## Source map (real file paths)
 
 - `src/lib/metadata.ts` — header fallback + full parse, `AudioMetadata`
+- `src/lib/metadata-duration.ts` — ADTS/MPEG/MP4 `mdhd` duration fast path
 - `src/lib/scanner/metadata-queue.ts` — queued extraction during scans
 - `src/lib/scanner/types.ts` — `MetadataSeam` contract
 - `src/lib/database/files/writes.ts` — metadata persistence

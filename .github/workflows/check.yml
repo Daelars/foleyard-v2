@@ -94,4 +94,4 @@ jobs:
       - name: Native peaks parity test
         env:
           FOLEYARD_NATIVE_PEAKS_REQUIRED: "1"
-        run: npx vitest run src/lib/native/native-peaks.parity.test.ts
+        run: npx vitest run --reporter=verbose src/lib/native/native-peaks.parity.test.ts

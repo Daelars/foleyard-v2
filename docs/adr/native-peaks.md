@@ -76,7 +76,11 @@ The parity gate (`src/lib/native/native-peaks.parity.test.ts`) generates WAV
 fixtures and deep-compares Node against native for PCM16, 24-bit, 32-bit,
 float, extensible, mono/stereo/multichannel, odd lengths, silence, clipping,
 corrupt and truncated input. It skips when no binary is available and is
-required in CI via `FOLEYARD_NATIVE_PEAKS_REQUIRED=1`.
+required in CI via `FOLEYARD_NATIVE_PEAKS_REQUIRED=1`. The three-file golden
+benchmark set is regenerated deterministically from the contract signal in
+the test (about 77 MB, never committed), and both Node and native must match
+its pinned peak hash `sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0`;
+that block runs in CI instead of skipping.
 
 ## Benchmark
 

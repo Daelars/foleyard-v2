@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,6 +9,11 @@ import {
   createNativePeaksClient,
   type NativePeaksClient,
 } from "./native-peaks";
+import {
+  PEAKS_FIXTURE_SPECS,
+  writePeaksWav,
+  type PeaksFixtureSpec,
+} from "./native-peaks-golden-fixtures";
 import { resolveSidecarBinary } from "./sidecar";
 import {
   WAVEFORM_PEAK_COUNT,
@@ -365,12 +369,15 @@ corrupt("bad-alignment", (bytes) => {
 corrupt("empty", () => Buffer.alloc(0));
 
 // ---------------------------------------------------------------------------
-// Optional benchmark fixtures
+// Golden benchmark fixtures
 // ---------------------------------------------------------------------------
 
-const FIXTURE_DIR =
-  process.env.FOLEYARD_PEAKS_FIXTURES ??
-  path.join("benchmarks", "cross-lang", "fixtures", "peaks");
+/**
+ * The cross-language contract hashes 512 f32 peaks per file, with the files in
+ * sorted filename order (see the `outputHash` note in the benchmark results).
+ * The fixture set is about 77 MB, so it is regenerated here rather than
+ * committed; `native-peaks-golden-fixtures.ts` writes the contract's exact bytes.
+ */
 const BENCHMARK_FILES = [
   "long-5m-stereo16.wav",
   "mono-1m-16.wav",
@@ -378,6 +385,12 @@ const BENCHMARK_FILES = [
 ];
 const EXPECTED_HASH =
   "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0";
+
+function goldenSpec(name: string): PeaksFixtureSpec {
+  const spec = PEAKS_FIXTURE_SPECS.find((entry) => entry.name === name);
+  if (!spec) throw new Error(`Unknown golden fixture ${name}`);
+  return spec;
+}
 
 /** The perf harness hashes every peak, as f32 LE, in file order. */
 function peaksSha256(sets: number[][]): string {
@@ -412,6 +425,8 @@ if (!BINARY && REQUIRED) {
 } else {
   const binaryPath = BINARY.path;
   let root = "";
+  let goldenDir = "";
+  let goldenBytes = 0;
   let client: NativePeaksClient;
 
   beforeAll(async () => {
@@ -420,6 +435,13 @@ if (!BINARY && REQUIRED) {
     client = createNativePeaksClient({ binaryPath });
     for (const fixture of FIXTURES) {
       await writeFile(path.join(root, `${fixture.name}.wav`), fixture.bytes);
+    }
+    // Regenerate the shared benchmark fixtures instead of committing 77 MB.
+    goldenDir = path.join(root, "golden-peaks");
+    await mkdir(goldenDir, { recursive: true });
+    for (const name of BENCHMARK_FILES) {
+      const spec = goldenSpec(name);
+      goldenBytes += await writePeaksWav(path.join(goldenDir, name), spec);
     }
   });
 
@@ -449,24 +471,29 @@ if (!BINARY && REQUIRED) {
     });
   });
 
-  describe("benchmark fixture peak hashes", () => {
-    const available =
-      existsSync(FIXTURE_DIR) &&
-      BENCHMARK_FILES.every((name) => existsSync(path.join(FIXTURE_DIR, name)));
-
-    it.skipIf(!available)("matches the golden f32 peak hash for Node and native", async () => {
+  describe("golden benchmark fixture peak hashes", () => {
+    it("matches the golden f32 peak hash for Node and native", async () => {
       const nodePeaks: number[][] = [];
       const nativePeaks: number[][] = [];
       for (const name of BENCHMARK_FILES) {
-        const filePath = path.join(FIXTURE_DIR, name);
+        const filePath = path.join(goldenDir, name);
         const node = await generateWaveformNode(filePath);
         const native = await client.request(filePath);
+        // Per-file parity: supported plus every one of the 512 peaks.
         expect(native).toEqual(node);
+        expect(node.peaks).toHaveLength(WAVEFORM_PEAK_COUNT);
         nodePeaks.push(node.peaks);
         nativePeaks.push(native.peaks);
       }
-      expect(peaksSha256(nodePeaks)).toBe(EXPECTED_HASH);
-      expect(peaksSha256(nativePeaks)).toBe(EXPECTED_HASH);
+      const nodeHash = peaksSha256(nodePeaks);
+      const nativeHash = peaksSha256(nativePeaks);
+      // Node and native must agree before either is compared to the contract.
+      expect(nodeHash).toBe(nativeHash);
+      expect(nodeHash).toBe(EXPECTED_HASH);
+      console.log(
+        `[native-peaks parity] golden fixtures generated (${goldenBytes} bytes); ` +
+          `nodeHash=${nodeHash}; nativeHash=${nativeHash}`,
+      );
     });
   });
 }

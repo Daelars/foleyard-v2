@@ -4,7 +4,8 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "packages/yard-tools/*"
+    "packages/yard-tools/*",
+    "benchmarks"
   ],
   "main": "electron/main.cjs",
   "scripts": {
@@ -13,6 +14,14 @@
     "dev:desktop": "node scripts/dev-desktop.cjs",
     "bench:scan": "tsx scripts/benchmark-scan.ts",
     "bench:performance": "node scripts/performance/run.mjs",
+    "bench:all": "tsx benchmarks/v2/run-all.ts",
+    "bench:duration-fallback": "tsx benchmarks/v2/duration-fallback/run.ts",
+    "bench:rescan-100k": "tsx benchmarks/v2/rescan-100k/run.ts",
+    "bench:audio-ai-batch": "tsx benchmarks/v2/audio-ai-batch/run.ts",
+    "bench:watch-incremental": "tsx benchmarks/v2/watch-incremental/run.ts",
+    "bench:search-typeahead": "tsx benchmarks/v2/search-typeahead/run.ts",
+    "bench:find-similar": "tsx benchmarks/v2/find-similar/run.ts",
+    "bench:collection-counts": "tsx benchmarks/v2/collection-counts/run.ts",
     "prebuild": "node scripts/verify-workspace-root.cjs",
     "build": "next build",
     "start": "next start",
@@ -75,6 +84,7 @@
     "eslint-config-next": "16.2.6",
     "jsdom": "^30.0.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^4.1.5",
     "wait-on": "^9.0.5"

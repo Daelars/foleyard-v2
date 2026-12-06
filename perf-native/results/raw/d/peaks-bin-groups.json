@@ -1,0 +1,57 @@
+{
+  "benchmark": "peaks",
+  "language": "rust",
+  "implementation": "bench-rust 0.1.0",
+  "runAt": "2026-12-05T17:01:40.478Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "fixture": {
+    "path": "cross-lang/fixtures/peaks",
+    "files": 3,
+    "bytes": 80640132
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 135.855,
+      "cpuMs": 125.0,
+      "rssMiB": 60
+    },
+    {
+      "ms": 135.333,
+      "cpuMs": 140.625,
+      "rssMiB": 60
+    },
+    {
+      "ms": 135.225,
+      "cpuMs": 140.625,
+      "rssMiB": 60
+    },
+    {
+      "ms": 135.576,
+      "cpuMs": 125.0,
+      "rssMiB": 60
+    },
+    {
+      "ms": 136.21,
+      "cpuMs": 140.625,
+      "rssMiB": 60
+    }
+  ],
+  "medianMs": 135.576,
+  "p95Ms": 136.21,
+  "outputHash": "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0",
+  "checksum": "files=3,peakSum=1534.676",
+  "notes": [
+    "phase:file:long-5m-stereo16.wav=102.316",
+    "phase:file:mono-1m-16.wav=10.921",
+    "phase:file:short-1m-stereo24.wav=22.126",
+    "peakCount=512; per-bin mean absolute amplitude, normalized by max (fallback 0.001)",
+    "fileOrder=long-5m-stereo16.wav,mono-1m-16.wav,short-1m-stereo24.wav"
+  ],
+  "error": null
+}

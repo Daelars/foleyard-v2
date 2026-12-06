@@ -1,0 +1,390 @@
+{
+  "language": "node",
+  "runtime": "v24.14.0",
+  "sqlite": "3.51.2",
+  "warmup": 1,
+  "runs": [
+    {
+      "timings": {
+        "q1": {
+          "p50": 0.09220000000004802,
+          "p95": 0.1098999999999819
+        },
+        "q2": {
+          "p50": 1.0957999999999402,
+          "p95": 1.4207999999999856
+        },
+        "q3": {
+          "p50": 0.0928000000000111,
+          "p95": 0.12120000000004438
+        },
+        "q4": {
+          "p50": 0.10520000000008167,
+          "p95": 0.12440000000003693
+        },
+        "q5": {
+          "p50": 2.3396000000000186,
+          "p95": 2.4879999999999427
+        },
+        "q6": {
+          "p50": 0.2666999999999007,
+          "p95": 0.2984000000000151
+        }
+      },
+      "plans": {
+        "q1": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q2": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q3": [
+          "SCAN files USING INDEX idx_files_active_duration"
+        ],
+        "q4": [
+          "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "q5": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+          "CREATE BLOOM FILTER"
+        ],
+        "q6": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ]
+      },
+      "pragmaState": {
+        "cache_size": -20000,
+        "mmap_size": 0
+      },
+      "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+      "counts": [
+        100,
+        100,
+        100,
+        50,
+        100,
+        100
+      ]
+    },
+    {
+      "timings": {
+        "q1": {
+          "p50": 0.09120000000007167,
+          "p95": 0.11019999999996344
+        },
+        "q2": {
+          "p50": 1.0920999999999594,
+          "p95": 1.1458999999999833
+        },
+        "q3": {
+          "p50": 0.09129999999993288,
+          "p95": 0.11540000000002237
+        },
+        "q4": {
+          "p50": 0.10649999999998272,
+          "p95": 0.12590000000000146
+        },
+        "q5": {
+          "p50": 2.3431000000000495,
+          "p95": 2.404600000000073
+        },
+        "q6": {
+          "p50": 0.2665999999999258,
+          "p95": 0.2961999999999989
+        }
+      },
+      "plans": {
+        "q1": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q2": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q3": [
+          "SCAN files USING INDEX idx_files_active_duration"
+        ],
+        "q4": [
+          "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "q5": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+          "CREATE BLOOM FILTER"
+        ],
+        "q6": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ]
+      },
+      "pragmaState": {
+        "cache_size": -20000,
+        "mmap_size": 0
+      },
+      "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+      "counts": [
+        100,
+        100,
+        100,
+        50,
+        100,
+        100
+      ]
+    },
+    {
+      "timings": {
+        "q1": {
+          "p50": 0.08920000000011896,
+          "p95": 0.11089999999990141
+        },
+        "q2": {
+          "p50": 1.0919999999998709,
+          "p95": 1.1446000000000822
+        },
+        "q3": {
+          "p50": 0.09249999999997272,
+          "p95": 0.16459999999983665
+        },
+        "q4": {
+          "p50": 0.10419999999999163,
+          "p95": 0.13789999999994507
+        },
+        "q5": {
+          "p50": 2.3573999999998705,
+          "p95": 2.6786000000001877
+        },
+        "q6": {
+          "p50": 0.2619999999999436,
+          "p95": 0.28929999999991196
+        }
+      },
+      "plans": {
+        "q1": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q2": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q3": [
+          "SCAN files USING INDEX idx_files_active_duration"
+        ],
+        "q4": [
+          "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "q5": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+          "CREATE BLOOM FILTER"
+        ],
+        "q6": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ]
+      },
+      "pragmaState": {
+        "cache_size": -20000,
+        "mmap_size": 0
+      },
+      "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+      "counts": [
+        100,
+        100,
+        100,
+        50,
+        100,
+        100
+      ]
+    },
+    {
+      "timings": {
+        "q1": {
+          "p50": 0.08749999999986358,
+          "p95": 0.11290000000008149
+        },
+        "q2": {
+          "p50": 1.087400000000116,
+          "p95": 1.1178999999999633
+        },
+        "q3": {
+          "p50": 0.0910999999998694,
+          "p95": 0.12109999999984211
+        },
+        "q4": {
+          "p50": 0.10390000000006694,
+          "p95": 0.12609999999995125
+        },
+        "q5": {
+          "p50": 2.357300000000123,
+          "p95": 2.643199999999979
+        },
+        "q6": {
+          "p50": 0.26549999999997453,
+          "p95": 0.28720000000021173
+        }
+      },
+      "plans": {
+        "q1": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q2": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q3": [
+          "SCAN files USING INDEX idx_files_active_duration"
+        ],
+        "q4": [
+          "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "q5": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+          "CREATE BLOOM FILTER"
+        ],
+        "q6": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ]
+      },
+      "pragmaState": {
+        "cache_size": -20000,
+        "mmap_size": 0
+      },
+      "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+      "counts": [
+        100,
+        100,
+        100,
+        50,
+        100,
+        100
+      ]
+    },
+    {
+      "timings": {
+        "q1": {
+          "p50": 0.08980000000019572,
+          "p95": 0.12509999999974752
+        },
+        "q2": {
+          "p50": 1.0877000000000407,
+          "p95": 1.1295000000000073
+        },
+        "q3": {
+          "p50": 0.08809999999994034,
+          "p95": 0.11589999999978318
+        },
+        "q4": {
+          "p50": 0.10410000000001673,
+          "p95": 0.1841999999996915
+        },
+        "q5": {
+          "p50": 2.3448999999995976,
+          "p95": 2.5563999999999396
+        },
+        "q6": {
+          "p50": 0.2638999999999214,
+          "p95": 0.28419999999960055
+        }
+      },
+      "plans": {
+        "q1": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q2": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ],
+        "q3": [
+          "SCAN files USING INDEX idx_files_active_duration"
+        ],
+        "q4": [
+          "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "q5": [
+          "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+          "CREATE BLOOM FILTER"
+        ],
+        "q6": [
+          "SCAN files USING INDEX idx_files_active_filename_id"
+        ]
+      },
+      "pragmaState": {
+        "cache_size": -20000,
+        "mmap_size": 0
+      },
+      "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+      "counts": [
+        100,
+        100,
+        100,
+        50,
+        100,
+        100
+      ]
+    }
+  ],
+  "medianMs": 399.23,
+  "p95Ms": 399.7299999999768,
+  "phaseMedianMs": {
+    "q1": {
+      "p50": 0.08980000000019572,
+      "p95": 0.11089999999990141
+    },
+    "q2": {
+      "p50": 1.0919999999998709,
+      "p95": 1.1446000000000822
+    },
+    "q3": {
+      "p50": 0.09129999999993288,
+      "p95": 0.12109999999984211
+    },
+    "q4": {
+      "p50": 0.10419999999999163,
+      "p95": 0.12609999999995125
+    },
+    "q5": {
+      "p50": 2.3448999999995976,
+      "p95": 2.5563999999999396
+    },
+    "q6": {
+      "p50": 0.26549999999997453,
+      "p95": 0.28929999999991196
+    }
+  },
+  "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+  "pragmas": {
+    "cache_size": -20000,
+    "mmap_size": 0
+  },
+  "plans": {
+    "q1": [
+      "SCAN files USING INDEX idx_files_active_filename_id"
+    ],
+    "q2": [
+      "SCAN files USING INDEX idx_files_active_filename_id"
+    ],
+    "q3": [
+      "SCAN files USING INDEX idx_files_active_duration"
+    ],
+    "q4": [
+      "SEARCH files USING INDEX idx_files_active_root_directory (ANY(library_root) AND directory=?)",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ],
+    "q5": [
+      "SEARCH files USING INTEGER PRIMARY KEY (rowid=?)",
+      "LIST SUBQUERY 1",
+      "SCAN files_fts VIRTUAL TABLE INDEX 0:M1",
+      "CREATE BLOOM FILTER"
+    ],
+    "q6": [
+      "SCAN files USING INDEX idx_files_active_filename_id"
+    ]
+  }
+}

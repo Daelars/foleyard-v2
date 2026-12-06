@@ -1,0 +1,10 @@
+{
+  "implementation": "Rust process + binary float32 stdout batch IPC + hash",
+  "warmup": 1,
+  "runs": 5,
+  "medianMs": 164.98539999999997,
+  "p95Ms": 167.4877,
+  "payloadBytes": 6144,
+  "floats": 1536,
+  "outputHash": "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0"
+}

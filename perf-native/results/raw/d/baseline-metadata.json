@@ -1,0 +1,56 @@
+{
+  "benchmark": "metadata",
+  "language": "rust",
+  "implementation": "bench-rust 0.1.0",
+  "runAt": "2026-12-05T16:40:27.382Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "fixture": {
+    "path": "cross-lang/fixtures/metadata",
+    "files": 10000,
+    "bytes": 177273547
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 1257.443,
+      "cpuMs": 1234.375,
+      "rssMiB": 9
+    },
+    {
+      "ms": 1150.83,
+      "cpuMs": 1140.625,
+      "rssMiB": 9
+    },
+    {
+      "ms": 1160.451,
+      "cpuMs": 1156.25,
+      "rssMiB": 9
+    },
+    {
+      "ms": 1151.314,
+      "cpuMs": 1125.0,
+      "rssMiB": 9
+    },
+    {
+      "ms": 1142.584,
+      "cpuMs": 1140.625,
+      "rssMiB": 9
+    }
+  ],
+  "medianMs": 1151.314,
+  "p95Ms": 1257.443,
+  "outputHash": "sha256:3553fd273b60f76f280a7a18acf4691041701eead4e664ec7a750fe73c2db1ef",
+  "checksum": "files=10000,failed=100",
+  "notes": [
+    "reads at most the first 32768 bytes per file",
+    "tuples are [durationMs, sampleRate, channels, bitDepth, codec]; a failed parse hashes as [null,null,null,null,null]",
+    "durationMs is round(samples/sampleRate*1000); bitDepth null for mp3 and aac",
+    "parsed=9900 failed=100"
+  ],
+  "error": null
+}

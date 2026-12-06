@@ -1,0 +1,77 @@
+{
+  "language": "node",
+  "runtime": "v24.14.0",
+  "sqlite": "3.51.2",
+  "mode": "indexed_file",
+  "warmup": 1,
+  "runs": [
+    {
+      "generatorMs": 9.176000000001295,
+      "generatorCpuMs": 0,
+      "generatorChecksum": 4530411680,
+      "insertMs": 8626.475100000001,
+      "insertCpuMs": 5953,
+      "digestMs": 502.84000000000015,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 11.613799999999173,
+      "generatorCpuMs": 31,
+      "generatorChecksum": 4530411680,
+      "insertMs": 8237.0534,
+      "insertCpuMs": 5656,
+      "digestMs": 542.4194000000025,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 15.878099999998085,
+      "generatorCpuMs": 16,
+      "generatorChecksum": 4530411680,
+      "insertMs": 7483.463500000005,
+      "insertCpuMs": 5469,
+      "digestMs": 485.2317000000039,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 7.051899999998568,
+      "generatorCpuMs": 16,
+      "generatorChecksum": 4530411680,
+      "insertMs": 8196.294399999999,
+      "insertCpuMs": 5749,
+      "digestMs": 578.5930999999982,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    },
+    {
+      "generatorMs": 12.603100000000268,
+      "generatorCpuMs": 31,
+      "generatorChecksum": 4530411680,
+      "insertMs": 7890.520799999998,
+      "insertCpuMs": 5593,
+      "digestMs": 525.609000000004,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+      "count": 100000
+    }
+  ],
+  "medianMs": 8196.294399999999,
+  "p95Ms": 8626.475100000001,
+  "generatorMedianMs": 11.613799999999173,
+  "generatorCpuMedianMs": 16,
+  "insertCpuMedianMs": 5656,
+  "digestMedianMs": 525.609000000004,
+  "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+  "count": 100000,
+  "pragmas": {
+    "journal_mode": "delete",
+    "synchronous": 2,
+    "cache_size": -2000,
+    "page_size": 4096,
+    "temp_store": 0,
+    "mmap_size": 0,
+    "locking_mode": "normal",
+    "foreign_keys": 1
+  }
+}

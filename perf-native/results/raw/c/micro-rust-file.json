@@ -1,0 +1,76 @@
+{
+  "count": 100000,
+  "digestMedianMs": 172.1725,
+  "generatorMedianMs": 27.336,
+  "insertCpuMedianMs": 359.375,
+  "language": "rust",
+  "medianMs": 579.1121999999999,
+  "mode": "file",
+  "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6",
+  "p95Ms": 596.9816,
+  "pragmas": {
+    "cache_size": -2000,
+    "foreign_keys": 1,
+    "journal_mode": "delete",
+    "locking_mode": "normal",
+    "mmap_size": 0,
+    "page_size": 4096,
+    "synchronous": 2,
+    "temp_store": 0
+  },
+  "runs": [
+    {
+      "count": 100000,
+      "digestMs": 172.1725,
+      "generatorChecksum": 4530366680,
+      "generatorCpuMs": 15.625,
+      "generatorMs": 27.336,
+      "insertCpuMs": 359.375,
+      "insertMs": 596.9816,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6"
+    },
+    {
+      "count": 100000,
+      "digestMs": 170.9641,
+      "generatorChecksum": 4530366680,
+      "generatorCpuMs": 31.25,
+      "generatorMs": 28.020799999999998,
+      "insertCpuMs": 421.875,
+      "insertMs": 579.1121999999999,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6"
+    },
+    {
+      "count": 100000,
+      "digestMs": 182.0273,
+      "generatorChecksum": 4530366680,
+      "generatorCpuMs": 31.25,
+      "generatorMs": 26.986,
+      "insertCpuMs": 406.25,
+      "insertMs": 575.6447999999999,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6"
+    },
+    {
+      "count": 100000,
+      "digestMs": 182.5272,
+      "generatorChecksum": 4530366680,
+      "generatorCpuMs": 15.625,
+      "generatorMs": 27.467,
+      "insertCpuMs": 359.375,
+      "insertMs": 585.3277,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6"
+    },
+    {
+      "count": 100000,
+      "digestMs": 170.0761,
+      "generatorChecksum": 4530366680,
+      "generatorCpuMs": 31.25,
+      "generatorMs": 27.1984,
+      "insertCpuMs": 343.75,
+      "insertMs": 570.3906,
+      "outputHash": "sha256:65d2baf9eec1cdff049eeb7ee23402cef72cbc85d3c6da5b773da4a5cd09e6e6"
+    }
+  ],
+  "runtime": "rusqlite",
+  "sqlite": "3.50.2",
+  "warmup": 1
+}

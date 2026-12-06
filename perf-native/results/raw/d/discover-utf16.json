@@ -1,0 +1,56 @@
+{
+  "benchmark": "discover",
+  "language": "rust",
+  "implementation": "bench-rust 0.1.0",
+  "runAt": "2026-12-05T18:08:23.567Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "fixture": {
+    "path": "benchmarks/cross-lang/fixtures/discover",
+    "files": 100000,
+    "bytes": 0
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 70.065,
+      "cpuMs": 390.625,
+      "rssMiB": 15
+    },
+    {
+      "ms": 74.568,
+      "cpuMs": 328.125,
+      "rssMiB": 15
+    },
+    {
+      "ms": 75.59,
+      "cpuMs": 296.875,
+      "rssMiB": 15
+    },
+    {
+      "ms": 72.487,
+      "cpuMs": 296.875,
+      "rssMiB": 15
+    },
+    {
+      "ms": 76.466,
+      "cpuMs": 390.625,
+      "rssMiB": 15
+    }
+  ],
+  "medianMs": 74.568,
+  "p95Ms": 76.466,
+  "outputHash": "sha256:68951af2121539f8cc2a54ed1f99002f5b4c99f50f9cfba01bee53ca2b247bb3",
+  "checksum": "files=100000",
+  "notes": [
+    "audio extensions: wav,mp3,flac,aiff,aif,ogg,opus,m4a,aac,mp4",
+    "relative paths use / separators and are hashed as sortedPaths.join('\\n')",
+    "paths sort by UTF-16 code units, matching JavaScript's default string order",
+    "fileCount=100000 audioCount=60000 totalBytes=0"
+  ],
+  "error": null
+}

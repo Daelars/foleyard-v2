@@ -1,0 +1,92 @@
+{
+  "fixture": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\perf-native-discover-pe-2a253efac0bf5be2\\benchmarks\\cross-lang\\fixtures\\discover",
+  "warmup": 1,
+  "measuredRuns": 5,
+  "production": {
+    "label": "node-production",
+    "samplesMs": [
+      2107.42,
+      2265.858,
+      3837.084,
+      2665.21,
+      2936.288
+    ],
+    "medianMs": 2665.21,
+    "p95Ms": 3837.084,
+    "walkMs": 1331.836,
+    "statMs": 1360.712,
+    "totalMs": 2692.548,
+    "outputHash": "f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752",
+    "files": 42000,
+    "audioFiles": 42000,
+    "audioBytes": 0,
+    "walkMsSamplesMs": [
+      681.151,
+      788.679,
+      2138.995,
+      1002.058,
+      1331.836
+    ],
+    "walkMsMedianMs": 1002.058,
+    "walkMsP95Ms": 2138.995,
+    "statMsSamplesMs": [
+      1270.877,
+      1303.694,
+      1507.907,
+      1500.151,
+      1360.712
+    ],
+    "statMsMedianMs": 1360.712,
+    "statMsP95Ms": 1507.907,
+    "totalMsSamplesMs": [
+      1952.028,
+      2092.373,
+      3646.902,
+      2502.21,
+      2692.548
+    ],
+    "totalMsMedianMs": 2502.21,
+    "totalMsP95Ms": 3646.902
+  },
+  "rustStandalone": {
+    "audioBytes": 0,
+    "audioFiles": 42000,
+    "files": 42000,
+    "implementation": "discover-rust 0.1.0",
+    "language": "rust",
+    "medianMs": 256.17240000000004,
+    "outputHash": "f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752",
+    "p95Ms": 261.3826,
+    "runs": [
+      261.3826,
+      253.16870000000003,
+      251.9902,
+      256.86179999999996,
+      256.17240000000004
+    ],
+    "warmup": 1
+  },
+  "rustSidecar": {
+    "label": "rust-sidecar-end-to-end",
+    "samplesMs": [
+      406.832,
+      397.305,
+      388.398,
+      399.406,
+      398.915
+    ],
+    "medianMs": 398.915,
+    "p95Ms": 406.832,
+    "outputHash": "f802f86493a55ef0c10461954ae43f3555c355a460f21c8dfa9b94f8f21a4752",
+    "files": 42000,
+    "audioFiles": 42000,
+    "audioBytes": 0,
+    "protocolBytes": 2233333
+  },
+  "overheadMs": 142.743,
+  "firstMismatch": null,
+  "parity": {
+    "nodeRust": true,
+    "nodeSidecar": true
+  }
+}

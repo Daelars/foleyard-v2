@@ -1,0 +1,68 @@
+{
+  "benchmark": "browse",
+  "language": "rust",
+  "implementation": "bench-rust 0.1.0",
+  "runAt": "2026-12-05T17:23:30.759Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "rustc 1.95.0 (59807616e 2026-04-14)"
+  },
+  "fixture": {
+    "path": "cross-lang/fixtures/db",
+    "files": 1,
+    "bytes": 28880896
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 427.849,
+      "cpuMs": 421.875,
+      "rssMiB": 8
+    },
+    {
+      "ms": 428.38,
+      "cpuMs": 421.875,
+      "rssMiB": 8
+    },
+    {
+      "ms": 431.84,
+      "cpuMs": 421.875,
+      "rssMiB": 8
+    },
+    {
+      "ms": 433.885,
+      "cpuMs": 406.25,
+      "rssMiB": 8
+    },
+    {
+      "ms": 425.988,
+      "cpuMs": 437.5,
+      "rssMiB": 8
+    }
+  ],
+  "medianMs": 428.38,
+  "p95Ms": 433.885,
+  "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+  "checksum": "queries=6,ids=550",
+  "notes": [
+    "query:q1:p50=0.055",
+    "query:q1:p95=0.069",
+    "query:q2:p50=1.186",
+    "query:q2:p95=1.252",
+    "query:q3:p50=0.055",
+    "query:q3:p95=0.064",
+    "query:q4:p50=0.082",
+    "query:q4:p95=0.095",
+    "query:q5:p50=2.599",
+    "query:q5:p95=2.763",
+    "query:q6:p50=0.234",
+    "query:q6:p95=0.274",
+    "params:q4=root/17,q5=sfx_1,q6=root/1%",
+    "rowsReturned=q1=100,q2=100,q3=100,q4=50,q5=100,q6=100",
+    "outputHash=sha256(six id lists joined by ',' and '\\n'); ids of iteration 0",
+    "sqlite=3.50.2"
+  ],
+  "error": null
+}

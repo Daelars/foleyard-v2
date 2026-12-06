@@ -1,0 +1,70 @@
+{
+  "benchmark": "browse",
+  "language": "node",
+  "implementation": "bench-node 0.1.0",
+  "runAt": "2026-12-05T16:39:51.697Z",
+  "machine": {
+    "os": "win32",
+    "arch": "x64",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor",
+    "runtime": "node v24.14.0"
+  },
+  "fixture": {
+    "path": "cross-lang/fixtures/db",
+    "files": 1,
+    "bytes": 28880896
+  },
+  "warmup": 1,
+  "runs": [
+    {
+      "ms": 411.307,
+      "cpuMs": 422,
+      "rssMiB": 68
+    },
+    {
+      "ms": 408.536,
+      "cpuMs": 407,
+      "rssMiB": 70
+    },
+    {
+      "ms": 410.35,
+      "cpuMs": 406,
+      "rssMiB": 71
+    },
+    {
+      "ms": 411.074,
+      "cpuMs": 406,
+      "rssMiB": 71
+    },
+    {
+      "ms": 417.709,
+      "cpuMs": 484,
+      "rssMiB": 71
+    }
+  ],
+  "medianMs": 411.074,
+  "p95Ms": 417.709,
+  "outputHash": "sha256:43c643be9f30857bfaad0f7ccc68a098e3956915381f08398ea8e051b515671f",
+  "checksum": "queries=6,ids=550",
+  "notes": [
+    "wall ms around one whole benchmark iteration; cpuMs = user+system from process.cpuUsage() deltas",
+    "rssMiB = max(process.memoryUsage.rss sampled every 2 ms and at each work unit, ru_maxrss peak), rounded to MiB",
+    "outputHash is sha256 of the documented byte stream; parity across languages requires an identical hash",
+    "six pinned SQL strings, 100 iterations each, statements prepared once; ids of iteration 0 are hashed",
+    "hash input is the six id lists joined by ',' and '\\n'; p50/p95 are per query over the 100 iterations, medians across runs",
+    "bindings: q4 directory='root/17', q5 MATCH 'sfx_1', q6 favorite=1 AND duration 1..60 AND directory LIKE 'root/1%'",
+    "query:q1:p50=0.091",
+    "query:q1:p95=0.144",
+    "query:q2:p50=1.133",
+    "query:q2:p95=1.297",
+    "query:q3:p50=0.091",
+    "query:q3:p95=0.15",
+    "query:q4:p50=0.108",
+    "query:q4:p95=0.187",
+    "query:q5:p50=2.357",
+    "query:q5:p95=2.472",
+    "query:q6:p50=0.262",
+    "query:q6:p95=0.367"
+  ],
+  "error": null
+}

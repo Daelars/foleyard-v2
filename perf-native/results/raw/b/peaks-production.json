@@ -1,0 +1,27 @@
+{
+  "implementation": "production generateWaveform",
+  "warmup": 1,
+  "runs": 5,
+  "files": [
+    {
+      "file": "long-5m-stereo16.wav",
+      "medianMs": 158.76609999999982,
+      "p95Ms": 160.21610000000004
+    },
+    {
+      "file": "mono-1m-16.wav",
+      "medianMs": 20.011000000000195,
+      "p95Ms": 21.007000000000062
+    },
+    {
+      "file": "short-1m-stereo24.wav",
+      "medianMs": 219.73759999999993,
+      "p95Ms": 225.87509999999997
+    }
+  ],
+  "total": {
+    "medianMs": 396.4732,
+    "p95Ms": 407.1127
+  },
+  "outputHash": "sha256:86546006c014dbbe84fb7531b7feefba67c9dccb5811a9e3ca8b024e02f395f0"
+}

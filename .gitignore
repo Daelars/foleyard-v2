@@ -16,6 +16,18 @@ node_modules/
 /.agents
 /.skills
 /plan
+
+# perf-native prototype build output and vendored/raw experiment inputs
+/perf-native/**/target/
+/perf-native/ingest-experiments/libsqlite3-sys-*/
+/perf-native/ingest-experiments/sqlite-amalgamation-*/
+/perf-native/**/*.zip
+/perf-native/**/*.exe
+/perf-native/**/*.pdb
+/perf-native/**/*.sqlite
+/perf-native/**/*.sqlite-*
+/perf-native/history/
+/perf-native/results/raw/history/
 CLAUDE.md
 redesign-plan.md
 

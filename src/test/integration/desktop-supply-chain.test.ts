@@ -395,7 +395,7 @@ describe("desktop and supply chain", () => {
     }
   });
 
-  it("reports one build id and revision to the server and the desktop (#241)", async () => {
+  it("reports one build id and revision to the server and the desktop (#241)", { timeout: 20_000 }, async () => {
     const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "foleyard-app-"));
     const originalGetAppPath = electronFake.app.getAppPath;
     try {

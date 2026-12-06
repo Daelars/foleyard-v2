@@ -39,6 +39,10 @@ effect — records the file as a recent Make Pack candidate
 same way, calls `getWaveformPeaks` (`src/lib/waveform-cache.ts`), decodes
 via `src/lib/waveform-decoder.ts`, generates with FFmpeg
 (`src/lib/waveform-generator.ts`, `resizeWaveform` for the requested count).
+On Windows x64, WAV peak reduction can use the native peaks sidecar behind
+`FOLEYARD_NATIVE_PEAKS` (`0` default, `shadow`, or `1`); compressed formats
+always stay on FFmpeg, and the Node WAV reader is the permanent fallback
+(`docs/adr/native-peaks.md`).
 
 Format matrix (`SUPPORTED_AUDIO_EXTENSIONS` in
 `packages/yard-core/src/services/library/scan-types.ts`:
@@ -72,6 +76,11 @@ must not be read as a playback guarantee for every browser.
   per `parseByteRange` outcome; unsatisfiable starts return null.
 - Waveform failure logs server-side and returns 500
   (`Failed to generate waveform`); the player still streams audio.
+- Unsupported, corrupt or truncated WAV input returns the neutral waveform
+  (512 zeros, `supported: false`) rather than inventing peaks.
+- A native peaks transport failure (spawn, timeout, crash, malformed
+  response) falls back to the Node reader for that request and disables
+  native peaks for the rest of the process.
 - `/api/audio` unconditionally records a recent Make Pack entry on
   success — clients cannot opt out per request.
 
@@ -86,6 +95,10 @@ must not be read as a playback guarantee for every browser.
 - `src/lib/waveform-cache.ts`, `src/lib/waveform-generator.ts`,
   `src/lib/waveform-decoder.ts`, `src/lib/client-waveform.ts` — cache, FFmpeg
   generation, decoding, client fetch
+- `src/lib/native/native-peaks.ts`, `src/lib/native/native-peaks-contract.ts`
+  — native WAV peaks worker, flag and fallback
+- `native/foleyard-peaks`, `scripts/native-peaks/build.cjs` — Rust worker crate
+  and staging script
 - `packages/yard-core/src/services/library/scan-types.ts` — `SUPPORTED_AUDIO_EXTENSIONS`
 - `src/lib/extensions-v2/recent-source-store.ts` — recent side effect store
 

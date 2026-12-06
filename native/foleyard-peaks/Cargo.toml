@@ -1,0 +1,29 @@
+[package]
+name = "foleyard-peaks"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+description = "Native peaks worker for Foleyard: reduces WAV files to 512 peaks over a line protocol."
+build = "build.rs"
+
+[lib]
+name = "foleyard_peaks"
+path = "src/lib.rs"
+
+[[bin]]
+name = "foleyard-peaks"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# Requests that panic are caught with catch_unwind so the worker stays alive;
+# abort would kill the process instead.
+panic = "unwind"
+strip = "symbols"

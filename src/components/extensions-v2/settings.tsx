@@ -5,7 +5,7 @@ import type { ExtensionV2Setting } from "@yard-core";
  *
  * The generic settings form that used to render these rows was never
  * mounted: the promoted surface renders hand-built settings sections in
- * `src/app/(variant-i)/components/extensions/`, consuming these types.
+ * `src/app/(v8-redesign)/components/extensions/`, consuming these types.
  */
 
 export type V2SettingRow = {

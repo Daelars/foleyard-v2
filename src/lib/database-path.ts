@@ -7,9 +7,18 @@ const LEGACY_DATABASE_FILENAMES = ["soundslop.sqlite"];
 const DESKTOP_APP_NAME = "Foleyard";
 const LEGACY_DESKTOP_APP_NAMES = ["SoundSlop"];
 const DESKTOP_ENV_KEYS = ["FOLEYARD_DESKTOP", "SOUNDSLOP_DESKTOP"];
+// An explicit path wins over both web and desktop resolution. Tests set it
+// so a run can never read or write the checkout's `foleyard.sqlite`; any
+// caller that needs an isolated database gets the same guarantee.
+const DATABASE_PATH_ENV_KEY = "FOLEYARD_DATABASE_PATH";
 
 export function isDesktopDatabaseMode() {
   return DESKTOP_ENV_KEYS.some((key) => process.env[key] === "1");
+}
+
+function getExplicitDatabasePath() {
+  const configured = process.env[DATABASE_PATH_ENV_KEY];
+  return configured ? path.resolve(configured) : null;
 }
 
 function getProjectDatabasePath() {
@@ -31,6 +40,11 @@ function getLegacyDesktopUserDataDirs() {
 }
 
 export function getDatabasePath() {
+  const explicit = getExplicitDatabasePath();
+  if (explicit) {
+    return explicit;
+  }
+
   if (isDesktopDatabaseMode()) {
     return path.join(getDesktopUserDataDir(), DATABASE_FILENAME);
   }
@@ -40,12 +54,19 @@ export function getDatabasePath() {
 
 export function ensureDesktopDatabaseInitialized(databasePath = getDatabasePath()) {
   const isDesktopMode = isDesktopDatabaseMode();
+  const explicit = getExplicitDatabasePath() === path.resolve(databasePath);
 
-  if (isDesktopMode) {
+  if (isDesktopMode || explicit) {
     fs.mkdirSync(path.dirname(databasePath), { recursive: true });
   }
 
   if (fs.existsSync(databasePath)) {
+    return;
+  }
+
+  // An explicit path is an isolated database (tests, fixtures): it is never
+  // seeded from the checkout or the developer's desktop library.
+  if (explicit) {
     return;
   }
 

@@ -49,6 +49,12 @@ vi.mock("@/lib/db", () => ({
   detachTagFromFile: (fileId: string, tagId: string) =>
     state.tags!.detachTagFromFile(fileId, tagId),
   getAllTags: () => state.tags!.getAllTags(),
+  getTagAliases: () => state.tags!.getTagAliases(),
+  getTagFileCounts: () => state.tags!.getTagFileCounts(),
+  mergeTags: (source: string, target: string) =>
+    state.tags!.mergeTags(source, target),
+  renameTagPreservingAlias: (id: string, name: string) =>
+    state.tags!.renameTagPreservingAlias(id, name),
   getTagsForFile: (fileId: string) => state.tags!.getTagsForFile(fileId),
   createTag: (name: string) => state.tags!.createTag(name),
   deleteTag: (id: string) => state.tags!.deleteTag(id),
@@ -56,6 +62,8 @@ vi.mock("@/lib/db", () => ({
   updateTagColor: (id: string, color: string | null) =>
     state.tags!.updateTagColor(id, color),
   getAllCollections: () => state.collections!.getAllCollections(),
+  getCollectionsForFiles: (ids: string[]) =>
+    state.collections!.getCollectionsForFiles(ids),
   collectionExists: (id: string) => state.collections!.collectionExists(id),
   collectionNameExists: (name: string, exceptId?: string) =>
     state.collections!.collectionNameExists(name, exceptId),
@@ -355,8 +363,10 @@ describe("database correctness", () => {
     expect(unknownAction.status, "an unknown action is a 400").toBe(400);
 
     // Deletion goes through the DELETE route against real files on disk: only
-    // indexed files inside the Library roots are unlinked, the rest — outside
-    // files, unknown ids, soft deletes, malformed ids — stay put or fail shut.
+    // indexed files inside the Library roots are disposed of, the rest —
+    // outside files, unknown ids, soft deletes, malformed ids — stay put or
+    // fail shut. No desktop trash is installed here, so the route reports the
+    // unlink fallback instead of claiming recoverability.
     const scratch = createScratchLibrary("foleyard-db-delete-");
     try {
       const libDir = scratch.directory("library");
@@ -375,7 +385,12 @@ describe("database correctness", () => {
       const softId = indexed.find((f) => f.path === soft)!.id;
       state.libraryRoots = [libDir];
 
-      const deleted = await callRoute<{ removed: string[]; failed: Array<{ id: string }> }>(
+      const deleted = await callRoute<{
+        removed: string[];
+        failed: Array<{ id: string }>;
+        trashed: string[];
+        unlinked: string[];
+      }>(
         deleteFilesRoute,
         {
           method: "DELETE",
@@ -386,6 +401,11 @@ describe("database correctness", () => {
       expect(deleted.status).toBe(200);
       expect(deleted.body.removed).toEqual([insideId]);
       expect(deleted.body.failed.map((f) => f.id)).toEqual([outsideId, "unknown"]);
+      expect(
+        deleted.body.unlinked,
+        "the test runtime has no OS trash, so the fallback unlinks and says so",
+      ).toEqual([insideId]);
+      expect(deleted.body.trashed).toEqual([]);
 
       const kept = await callRoute(deleteFilesRoute, {
         method: "DELETE",
@@ -483,6 +503,23 @@ describe("database correctness", () => {
       url: `http://localhost/api/files?collectionId=${state.collections!.getAllCollections()[0].id}&tagId=${tagId}`,
     });
     expect(filtered.status).toBe(200);
+
+    // A page carries each file's regular-collection membership so the detail
+    // pane can show placement without one request per row.
+    const withPlacement = await callRoute<{
+      files: Array<{
+        id: string;
+        collections: Array<{ id: string; name: string }>;
+      }>;
+    }>(getFilesRoute, { method: "GET", url: "http://localhost/api/files" });
+    expect(
+      withPlacement.body.files.find((file) => file.id === listed[0].id)
+        ?.collections,
+    ).toEqual([{ id: state.collections!.getAllCollections()[0].id, name: "Session" }]);
+    expect(
+      withPlacement.body.files.find((file) => file.id !== listed[0].id)
+        ?.collections,
+    ).toEqual([]);
 
     // The single-record lookups behind the routes: missing ids and paths are
     // null rather than throws, and path batches partition the same way pages do.
@@ -781,6 +818,72 @@ describe("database correctness", () => {
     } finally {
       legacy.close();
     }
+  });
+
+  it("merges tags through the route and lists counts and retired names", async () => {
+    const [kick, snare] = seedStandardFiles();
+    const storm = tags.createTag("Storm");
+    const thunder = tags.createTag("Thunder");
+    tags.attachTagToFile(kick.id, storm);
+    tags.attachTagToFile(snare.id, thunder);
+    tags.attachTagToFile(kick.id, thunder);
+
+    // Merge moves both attachments into the target, retires the source name
+    // as an alias, and deletes the source tag — one transaction.
+    const merged = await callRoute<{ moved: number }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: thunder, mergeInto: storm },
+    });
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    expect(merged.body.moved).toBe(2);
+    expect(tags.getAllTags().map((tag) => tag.name)).toEqual(["Storm"]);
+    expect(tags.getTagsForFile(kick.id).map((tag) => tag.id)).toEqual([storm]);
+    expect(tags.resolveTagAlias("thunder")).toBe(storm);
+
+    // Renaming keeps the old name resolvable too.
+    const renamed = await callRoute(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: storm, name: "Tempest" },
+    });
+    expect(renamed.status).toBe(200);
+    expect(tags.resolveTagAlias("storm")).toBe(storm);
+
+    const listed = await callRoute<{
+      tags: Array<{
+        id: string;
+        name: string;
+        fileCount: number;
+        aliases: string[];
+      }>;
+    }>(getTagsRoute, { method: "GET", url: "http://localhost/api/tags" });
+    expect(listed.status).toBe(200);
+    expect(listed.body.tags).toHaveLength(1);
+    expect(listed.body.tags[0]).toMatchObject({
+      id: storm,
+      name: "Tempest",
+      fileCount: 2,
+      aliases: ["storm", "thunder"],
+    });
+
+    // A rename of a tag that is no longer there reads as missing, not failed.
+    const missing = await callRoute<{ error: string }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: "not-a-tag", name: "Nope" },
+    });
+    expect(missing.status).toBe(404);
+    expect(missing.body.error).toMatch(/does not exist/i);
+
+    // A tag cannot be merged into itself.
+    const self = await callRoute<{ error: string }>(patchTag, {
+      method: "PATCH",
+      url: "http://localhost/api/tags",
+      body: { tagId: storm, mergeInto: storm },
+    });
+    expect(self.status).toBe(400);
+    expect(self.body.error).toMatch(/itself/i);
   });
 
   it("normalises separators identically for parent and child directories", () => {

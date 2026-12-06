@@ -8,6 +8,8 @@ export interface AudioPlayerFileRecord {
   mtimeMs?: number | null;
   isFavorite: boolean;
   tags: { id: string; name: string }[];
+  /** Regular-collection membership, as `/api/files` returns it. */
+  collections?: { id: string; name: string }[];
 }
 
 export interface AudioPlayerProps {
@@ -24,6 +26,10 @@ export interface AudioPlayerProps {
   collections: { id: string; name: string; fileCount?: number; isSmart?: boolean }[];
   onAddToCollection: (collectionId: string) => Promise<void>;
   onCreateCollection?: () => void;
+  /** Every tag in the library, for the player's tag layer. */
+  tags?: { id: string; name: string }[];
+  /** Attach or detach one tag on the playing file (POST /api/tags). */
+  onToggleTag?: (fileId: string, tagId: string) => Promise<void>;
 }
 
 export interface AudioPlayerRef {

@@ -1,0 +1,121 @@
+/*
+ * Command palette in the V8 visual language (V8 redesign): the prototype's
+ * 520px panel on the safer `--fy-panel`, one 46px search row, then plain 34px
+ * rows with the bound key on the right. Restyle only.
+ */
+
+/* --- Command palette ------------------------------------------------------ */
+
+.v8f-pal {
+  width: min(520px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 12px;
+  background: var(--fy-panel);
+  color: var(--fy-text-1);
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.4px;
+  -webkit-font-smoothing: antialiased;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+.v8f-pal-search {
+  display: flex;
+  height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--fy-line);
+  color: var(--fy-text-3);
+}
+
+.v8f-pal-search svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.v8f-pal-search input {
+  flex: 1;
+  background: transparent;
+  color: var(--fy-text-1);
+  font-size: 14px;
+  outline: none;
+}
+
+.v8f-pal-search input:focus,
+.v8f-pal-search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.v8f-pal-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.v8f-pal-row {
+  display: flex;
+  width: 100%;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--fy-text-2);
+  font-size: 13px;
+  text-align: left;
+  outline: none;
+}
+
+.v8f-pal-row span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8f-pal-row[data-on="true"] {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+}
+
+.v8f-pal-row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--fy-focus);
+}
+
+.v8f-pal-hint {
+  flex-shrink: 0;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.v8f-pal kbd.v8f-pal-hint {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 10px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.v8f-pal-empty {
+  padding: 24px 12px;
+  color: var(--fy-text-4);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* The palette opens in place and its rows highlight without a crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  .v8f-pal,
+  .v8f-pal-search,
+  .v8f-pal-row {
+    animation: none;
+    transition: none;
+  }
+}

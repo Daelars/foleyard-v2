@@ -1,5 +1,14 @@
 import type { ScanStatusResponse } from "@/lib/scanner/types";
 import type { RemoveDefault, ShortcutAction, ShortcutBindings } from "@/components/Shortcuts/shortcuts";
+/** The settings dialog's top tab bar, in display order. */
+export type SettingsTab =
+  | "library"
+  | "metadata"
+  | "extensions"
+  | "appearance"
+  | "customisation"
+  | "about";
+
 export type ValidationResult = {
   valid: boolean;
   normalizedPath: string | null;
@@ -12,6 +21,8 @@ export type ValidationResult = {
 export interface SettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Tab the dialog opens on; the sidebar's Manage extensions asks for `extensions`. */
+  initialTab?: SettingsTab;
   settings: {
     libraryRoot: string | null;
     libraryRoots: string[];
@@ -42,6 +53,7 @@ export interface SettingsDialogProps {
 
 export type SettingsDialogBodyProps = Pick<
   SettingsDialogProps,
+  | "initialTab"
   | "settings"
   | "onSaveRoot"
   | "onRemoveRoot"

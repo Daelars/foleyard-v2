@@ -1,6 +1,6 @@
 import type { AudioFile, IndexedAudioFile } from "../domain/audio-file";
 import type { FileSearchQuery } from "../domain/search";
-import type { ScanFileRecord } from "../services/library/scan-types";
+import type { ScanExistingFileRow, ScanFileRecord } from "../services/library/scan-types";
 
 export interface AudioFileTouchEntry {
   path: string;
@@ -21,13 +21,20 @@ export interface AudioFileRepository {
   getFileById(id: string): IndexedAudioFile | null;
   getFileByPath(filePath: string): IndexedAudioFile | null;
   getFilesByPaths(paths: string[]): IndexedAudioFile[];
+  /**
+   * Narrow projection reconcile consults before deciding a discovered file is
+   * unchanged: identity columns plus the recorded metadata outcome, without
+   * the full-record mapping. Callers chunk large path lists themselves.
+   */
+  getScanExistingRows(paths: string[]): ScanExistingFileRow[];
   upsertFile(record: ScanFileRecord): void;
   batchTouchFiles(entries: AudioFileTouchEntry[], now: string): void;
   /**
-   * Timestamp-only touch for rows already known to be active with
-   * unchanged ownership: updates last_scanned_at and updated_at without
-   * rewriting removed_at or library_root. Cheaper under the browse indexes
-   * than the generic touch, which is kept for restore/ownership changes.
+   * Timestamp-only touch for rows already known to be active: updates
+   * last_scanned_at and updated_at without rewriting removed_at or
+   * library_root, and so stays out of the browse indexes. The scan no longer
+   * calls it — unchanged rows are not rewritten at all — but restore and
+   * ownership flows keep the narrower write.
    */
   batchTouchActiveFiles(paths: string[], now: string): void;
   batchUpsertFiles(records: ScanFileRecord[], now: string): void;
@@ -35,14 +42,30 @@ export interface AudioFileRepository {
     records: Array<
       Pick<
         ScanFileRecord,
-        "path" | "codec" | "duration" | "sampleRate" | "bitDepth" | "channels" | "fileSize"
+        | "path"
+        | "codec"
+        | "duration"
+        | "sampleRate"
+        | "bitDepth"
+        | "channels"
+        | "fileSize"
+        | "metadataOutcome"
       >
     >,
     now: string,
   ): void;
   batchMarkRemoved(paths: string[], removedAt: string, now: string): void;
-  reconcileMovedFiles(): number;
-  /** Refresh SQLite query statistics after a substantial import/migration. */
-  analyzeStatistics(): void;
+  /**
+   * Relink organization data for a removed row whose identity now matches a
+   * single active row. Pass the paths this scan removed to keep the work
+   * bounded to them; omitting the argument keeps the full removed-row sweep.
+   */
+  reconcileMovedFiles(removedPaths?: string[]): number;
+  /**
+   * Refresh SQLite query statistics after a substantial import/migration. With
+   * change counts the scan decides between `ANALYZE` and `PRAGMA optimize`;
+   * without them it always runs `ANALYZE`.
+   */
+  analyzeStatistics(options?: { changedRows?: number; totalRows?: number }): void;
   toggleFavorite(id: string): boolean;
 }

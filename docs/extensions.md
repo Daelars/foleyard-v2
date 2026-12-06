@@ -89,6 +89,13 @@ Nothing here changes meaning: the table above stays the complete
 - `docs/extensions-v2-make-pack.md` — reference walkthrough
 - `docs/extensions-v2-troubleshooting.md` — v2 failure diagnosis
 
+The retired v1 shape had no shelf list contract: a `sidebar` surface was
+only a command reference and never described rows, verbs or badges. The
+live shelf contract (list pages, declared verbs, tail, inline
+confirmation, and the jobs badge rollup) is documented in
+`docs/extensions-v2.md` under "Extension shelves"; it is part of the
+additive API version 2 vocabulary and does not revive v1.
+
 ## Contracts
 
 - Internal, API version 1: `YardExtensionManifest`, `YardCommand`,

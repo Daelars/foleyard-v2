@@ -16,6 +16,7 @@ vi.mock("@/lib/db", () => ({
   getFileCount: (...args: never[]) => state.files!.getFileCount(...args),
   getTagsForFiles: () => new Map(),
   getAttachmentsForFiles: () => new Map(),
+  getCollectionsForFiles: () => new Map(),
   getFileById: () => null,
   getFilesByIds: () => [],
 }));

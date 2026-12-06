@@ -13,8 +13,8 @@ Settings have three owners, and every value is local-first:
   `definition.ts` and stored in the SQLite `settings` table, namespaced
   per extension. The v2 settings routes read and write them.
 - **Renderer preferences** (shortcut bindings, remove-default, volume,
-  zoom) live in `localStorage` and are owned by their hooks; the server
-  never reads them.
+  zoom, sidebar pins) live in `localStorage` and are owned by their hooks;
+  the server never reads them.
 - **Library settings** (`libraryRoots`, onboarding version) live in the
   SQLite settings repository behind `/api/settings`.
 
@@ -30,12 +30,16 @@ settings provider.
   extension. It never stores values.
 - `src/lib/extensions-v2/settings-state.ts` reads and writes the
   `settings` table: authored settings under
-  `extension:<extensionId>:setting:<settingId>`, workflow state under
-  `v2state:<extensionId>`, approvals under `v2:approvals`, and the job
-  snapshot under `v2:jobs:snapshot`. No new migration is needed.
-- `src/lib/database/settings-repository.ts` owns library roots and the
-  onboarding version (`onboarding_version`), including validation and
-  removal through `/api/settings`.
+  `extension:<extensionId>:setting:<settingId>`, extension state under
+  `v2state:<extensionId>:key:<key>` (one row per state key; the legacy
+  whole-extension `v2state:<extensionId>` blob is migrated on first
+  read), approvals under `v2:approvals`, and the job snapshot under
+  `v2:jobs:snapshot`. No new migration is needed.
+- `src/lib/database/settings-repository.ts` owns library roots, the
+  onboarding version (`onboarding_version`) and the extractor marker
+  (`metadata_extraction_version`, read by the scanner to decide whether a
+  one-time metadata refresh is due), including validation and removal
+  through `/api/settings`.
 - `src/lib/settings-schema.ts` owns discovery:
   `getRendererSettingsSchema()` returns defaults and bounds only;
   `getSettingsSchemaRefs()` lists the guides that describe them.
@@ -66,12 +70,18 @@ Renderer preferences:
 | Remove default | `src/components/Shortcuts/shortcuts.ts` | `foleyard-remove-default` | `library` \| `disk` |
 | Volume | `src/components/AudioPlayer/use-volume-preferences.ts` | `foleyard-volume` | clamped 0–1, default 0.72 |
 | Zoom | `src/hooks/use-zoom.ts` | `foleyard-zoom` | 50–200, desktop applies `setZoomFactor` |
+| Sidebar pinned tools | `src/app/(v8-redesign)/components/sidebar/pins.ts` | `foleyard-sidebar-pins` | JSON array of extension IDs, defaults Auto Tag and Sound Shelf |
 
 Library settings are read and written through `GET`/`POST /api/settings`
 actions (`validate`, `save`, `remove`, `onboarding_complete`); the scanner
 validates a root before it is stored.
 
-Workflow state is one versioned envelope per extension with transactional
+Workflow state is stored one key per row so a small write (a last-run
+summary) does not rewrite a large neighbor (a candidate queue or the
+latest arrivals page). Older installs that still hold one
+whole-extension blob are migrated lazily on the first read: each key
+becomes its own row and the blob is removed. Versioned workflow
+envelopes keep their single-row shape and their transactional
 migrations; a failed migration preserves prior data or disables the
 extension with a diagnosis. Host-owned job records and approvals live
 apart from authored settings.
@@ -114,6 +124,7 @@ apart from authored settings.
 - `src/components/Shortcuts/shortcuts.ts` — shortcut/remove-default storage
 - `src/components/AudioPlayer/use-volume-preferences.ts` — volume storage
 - `src/hooks/use-zoom.ts` — zoom storage
+- `src/app/(v8-redesign)/components/sidebar/pins.ts` — sidebar pinned-tools storage
 
 ## Examples
 

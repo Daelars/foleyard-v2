@@ -42,6 +42,7 @@ export function useLibraryOrganization(callbacks: LibraryOrganizationCallbacks) 
     createTag: tagsApi.createTag,
     deleteTag: tagsApi.deleteTag,
     renameTag: tagsApi.renameTag,
+    mergeTags: tagsApi.mergeTags,
     updateTagColor: tagsApi.updateTagColor,
   };
 }

@@ -114,8 +114,8 @@ one source per fact, verify it in CI, and expose it through the existing snapsho
 
 ### 2.1 Application (Next.js App Router, `src/`)
 
-- Renderer/workspace: `src/app/(variant-i)/page.tsx` (the promoted Variant I workspace),
-  `src/app/(variant-i)/components/**` (rail, file table, organize, dialogs, palette, player,
+- Renderer/workspace: `src/app/(v8-redesign)/page.tsx` (the promoted Variant I workspace),
+  `src/app/(v8-redesign)/components/**` (rail, file table, organize, dialogs, palette, player,
   settings tabs, extension flows).
 - Component library: `src/components/**` (AudioPlayer, CommandPalette, FileTable, FileTable actions,
   settings primitives, `ui/**`) plus `src/components/variant-i/**` primitives and
@@ -226,7 +226,7 @@ Legend: **Accuracy** = Good / Partial / Stale / Historical / Generated. **Regist
 | `docs/extensions-v2-troubleshooting.md` | Failure diagnosis | Good | "v1 events" phrasing | Minor fix |
 | `docs/commands.md` | Command inventory/API | Stale | Built-in palette IDs wrong (`view:toggle-playback` etc. do not exist); table lists 3 of 35 commands; "every port has a settings namespace" (auto-tag has none); source map incomplete | Rewrite; generate/validate command table |
 | `docs/events.md` | Event catalog | Partial | Lists `desktop-bridge-ready` (no emitter), `extension.scan-progress` (no `services.scanProgress` in code), missing `desktop:action-error` payload ref; omits scan `onComplete` and NDJSON progress helper | Correct catalog to code |
-| `docs/runtime.md` | Introspection guide | Partial | About-tab path `src/components/settings/about-tab.tsx` does not exist (actual: `src/app/(variant-i)/components/settings/about-tab.tsx`); relies on hardcoded `matched: true` | Fix path; real match semantics |
+| `docs/runtime.md` | Introspection guide | Partial | About-tab path `src/components/settings/about-tab.tsx` does not exist (actual: `src/app/(v8-redesign)/components/settings/about-tab.tsx`); relies on hardcoded `matched: true` | Fix path; real match semantics |
 | `docs/architecture/application.md` | App layering/routes | Stale | `src/app/prototype/legacy-app/page.tsx` deleted; `use-shelf.ts`, `use-extension-catalog.ts`, `dialogs.ts` names wrong | Fix source map |
 | `docs/architecture/desktop.md` | Electron/IPC architecture | Good | — | Keep |
 | `docs/architecture/yard-core.md` | Core contracts | Good | — | Keep |
@@ -268,7 +268,7 @@ Legend: **Accuracy** = Good / Partial / Stale / Historical / Generated. **Regist
 | `RELEASE.md` | Release runbook | Good | v2-only extension notes | Keep |
 | `packages/yard-tools/README.md` | Tool catalog | Partial | Calls `docs/commands.md` a "retired-command table" | Fix |
 | `packages/yard-tools/*-v2/README.md` (6 of 7) | Extension docs | Partial | Opening paragraphs assert the v1 tool "keeps its routes and behavior untouched" (deleted) | Fix openings |
-| `src/components/variant-i/README.md` | Primitive catalogue | Good | Points at current `(variant-i)` paths | Keep |
+| `src/components/variant-i/README.md` | Primitive catalogue | Good | Points at current `(v8-redesign)` paths | Keep |
 | `examples/core/query-library/README.md` | Example | Good | — | Keep |
 | `examples/extensions-v2/minimal/README.md` | Example | Good | — | Keep |
 | `scripts/performance/README.md` | Dev benchmark | Good | — | Keep |
@@ -287,7 +287,7 @@ Legend: **Accuracy** = Good / Partial / Stale / Historical / Generated. **Regist
 5. `docs/database.md` "records version 1" vs `CURRENT_SCHEMA_VERSION = 2`
    (`src/lib/database/migrations.ts`).
 6. `docs/runtime.md:29,102,106` About-tab path vs actual
-   `src/app/(variant-i)/components/settings/about-tab.tsx`.
+   `src/app/(v8-redesign)/components/settings/about-tab.tsx`.
 7. `docs/scanning.md:62-63` B06 expected-to-fail vs `docs/development.md:91-96` (fixed, removed) and
    `scripts/check-expected-failures.cjs` (8 entries, none B06).
 8. `docs/filesystem.md:77-85` E01/E04/B12 expected-to-fail + `extension-host.ts` vs fixed/removed in
@@ -499,11 +499,11 @@ else already exists and must not be replaced.
 | `electron/main/runtime-info.cjs` | Modify | Align BUILD_ID resolution; include revision provenance | P1 |
 | `package.json`, `.github/workflows/release.yml`, `.github/workflows/check.yml` | Modify | Run `docs:prepare` after `next build`; set revision/dirty env; keep shared checks on release | P1 |
 | `src/lib/capabilities.ts` | Modify | Reconcile `requiredPermissions` with extension permission ids; validate `docsId`s | P1 |
-| `src/lib/extensions-v2/host.ts`, `src/app/api/extensions-v2/availability/route.ts`, `src/app/(variant-i)/page.tsx` | Modify | Replace hardcoded `capabilities: {}` with the derived available set (or document the catalog as descriptive-only and delete the plumbing) | P1 |
+| `src/lib/extensions-v2/host.ts`, `src/app/api/extensions-v2/availability/route.ts`, `src/app/(v8-redesign)/page.tsx` | Modify | Replace hardcoded `capabilities: {}` with the derived available set (or document the catalog as descriptive-only and delete the plumbing) | P1 |
 | `src/lib/commands.ts` (proposed) | Add | Built-in command descriptors (id, title, section, availability, execute) | P1 |
 | `src/app/library/use-palette.ts`, `src/components/CommandPalette/command-palette.ts` | Modify | Consume descriptors; delete duplicated dispatch; include built-ins in snapshot | P1 |
 | `packages/yard-core/src/extensions-v2/definition.ts`, `packages/yard-core/src/extensions-v2/host.ts`, `src/lib/extensions-v2/host.ts` | Modify | Implement or remove lifecycle hooks; add handler unregistration; isolate registration failures | P2 |
-| `src/app/(variant-i)/components/extensions/sidebar-panels.tsx` + `src/app/(variant-i)/page.tsx` | Modify | Mount the existing sidebar point; then correct toolbar/settings docs or mount them | P1 |
+| `src/app/(v8-redesign)/components/extensions/sidebar-panels.tsx` + `src/app/(v8-redesign)/page.tsx` | Modify | Mount the existing sidebar point; then correct toolbar/settings docs or mount them | P1 |
 | `src/components/extensions-v2/menus.tsx`, `src/components/extensions-v2/settings.tsx` | Delete or mark fixture-only | Dead generic renderers contradict "generic components render forms" documentation | P2 |
 | `src/app/docs/docs-browser.tsx`, `src/components/markdown.tsx` | Modify | Rewrite relative `.md` links to `/docs/<id>`; surface manifest match and examples | P2 |
 | `docs/component-library*.md`, `docs/variant-i-app-v3-implementation-prompt.md`, `docs/test-coverage-baseline.md`, `docs/test-suite-target-shape.md` | Move to `Daelars/foleyard-archive` | Historical/design material must not sit beside current guides | P1 |
@@ -899,7 +899,7 @@ Tracking: the stages below are published as GitHub issues `#236`–`#250` and `#
 ### Stage 3 — Make runtime identity and matching real
 
 - Files: `src/lib/runtime-info.ts`, `electron/main/runtime-info.cjs`, `package.json`,
-  `.github/workflows/release.yml`, `src/app/(variant-i)/components/settings/about-tab.tsx`,
+  `.github/workflows/release.yml`, `src/app/(v8-redesign)/components/settings/about-tab.tsx`,
   `docs/runtime.md`.
 - Prerequisites: Stage 1 (manifest reader).
 - Risk: medium; identity fields are consumed by the export and tests, so changes must stay additive.
@@ -910,7 +910,7 @@ Tracking: the stages below are published as GitHub issues `#236`–`#250` and `#
 
 - Files: `src/lib/capabilities.ts`, `src/lib/commands.ts` (proposed),
   `src/lib/extensions-v2/host.ts`, `src/app/api/extensions-v2/availability/route.ts`,
-  `src/app/(variant-i)/page.tsx`, `src/app/library/use-palette.ts`,
+  `src/app/(v8-redesign)/page.tsx`, `src/app/library/use-palette.ts`,
   `src/components/CommandPalette/command-palette.ts`, `docs/commands.md`.
 - Prerequisites: Stages 2–3 (validation and snapshot shape).
 - Risk: medium; this touches execution availability, so changes need the existing availability and
@@ -921,8 +921,8 @@ Tracking: the stages below are published as GitHub issues `#236`–`#250` and `#
 ### Stage 5 — Extension lifecycle and UI point truth
 
 - Files: `packages/yard-core/src/extensions-v2/{definition,host,contributions}.ts`,
-  `src/lib/extensions-v2/host.ts`, `src/app/(variant-i)/page.tsx`,
-  `src/app/(variant-i)/components/extensions/sidebar-panels.tsx`,
+  `src/lib/extensions-v2/host.ts`, `src/app/(v8-redesign)/page.tsx`,
+  `src/app/(v8-redesign)/components/extensions/sidebar-panels.tsx`,
   `src/components/extensions-v2/{menus,settings}.tsx`, `docs/extensions-v2.md`,
   `docs/architecture/extensions.md`.
 - Prerequisites: Stage 4 (capabilities) optional; can proceed in parallel.

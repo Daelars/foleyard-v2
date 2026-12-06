@@ -1,0 +1,643 @@
+/*
+ * Library table — V9.1 geometry over the existing virtualized grid.
+ *
+ * Same rows, selection, keyboard, folder and menu behaviour. The visual
+ * language is dotlight's: a raised card, a 28px sticky column strip, 40px
+ * comfortable rows (32px dense) with a 4px gap, a 24px audition lead and a
+ * dotted waveform clip. Tokens resolve through the `--fy-*` bridge in the
+ * variant I scope; states use the kit's own fills.
+ */
+
+.v8t {
+  /* AA muted text for path lines, counts and column headings. */
+  --v8t-muted: #8f8d88;
+
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  background: var(--fy-raised);
+}
+
+/* --- Breadcrumb ----------------------------------------------------------- */
+
+.v8t-crumbs {
+  display: flex;
+  height: 32px;
+  flex: 0 0 32px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 8px;
+}
+
+.v8t-back {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-back:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+}
+
+.v8t-back:disabled {
+  opacity: 0.35;
+}
+
+.v8t-back svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.7;
+}
+
+.v8t-crumbs nav {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-crumb {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-crumb svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: var(--fy-text-4);
+}
+
+.v8t-crumb button {
+  max-width: 160px;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-crumb button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.v8t-crumb button[aria-current] {
+  color: var(--fy-text-1);
+  font-weight: 600;
+}
+
+.v8t-crumb-collection {
+  display: inline-flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8t-crumb-collection svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+/* --- Column head ---------------------------------------------------------- */
+
+.v8t-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  height: 28px;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  background: var(--fy-raised);
+  box-shadow: inset 0 -1px 0 var(--fy-line);
+  color: var(--dl-text-4);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.v8t-head > * {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.v8t-head > *:first-child {
+  padding-left: 6px;
+}
+
+.v8t-head > *:last-child {
+  padding-right: 14px;
+}
+
+.v8t-headsort {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.v8t-headsort-end {
+  justify-content: flex-end;
+}
+
+.v8t-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.v8t-sort:hover,
+.v8t-sort[data-on="true"] {
+  color: var(--fy-text-2);
+}
+
+.v8t-sort:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
+}
+
+.v8t-sort svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
+}
+
+.v8t-sort-end {
+  justify-content: flex-end;
+}
+
+/* --- Split pane ----------------------------------------------------------- */
+
+.v8t-split {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.v8t-split-dossier {
+  flex: 0 0 392px;
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .v8t-split-dossier {
+    flex-basis: 340px;
+  }
+}
+
+/* --- Body ----------------------------------------------------------------- */
+
+.v8t-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  /* Room for the transport deck floating over the bottom of the pane. */
+  padding: 2px 8px 168px;
+  scrollbar-width: none;
+}
+
+.v8t-scroll.foleyard-library-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.v8t-body {
+  position: relative;
+  width: 100%;
+}
+
+/* The virtualizer's stride is 44px (40px row + 4px gap), so two hover fills
+   never touch. Cells carry the fill and the rounding, exactly like the
+   prototype's separated table rows. */
+.v8t-row {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  width: 100%;
+  height: 44px;
+  cursor: pointer;
+  align-items: start;
+  gap: 0;
+  padding: 0;
+  outline: none;
+}
+
+.v8t-row > * {
+  display: flex;
+  height: 40px;
+  min-width: 0;
+  align-items: center;
+  padding: 0 10px;
+  transition: background-color 120ms ease;
+}
+
+.v8t-row > *:first-child {
+  border-radius: 6px 0 0 6px;
+  padding-left: 6px;
+}
+
+.v8t-row > *:last-child {
+  border-radius: 0 6px 6px 0;
+  padding-right: 14px;
+}
+
+.v8t[data-density="dense"] .v8t-row {
+  height: 36px;
+}
+
+.v8t[data-density="dense"] .v8t-row > * {
+  height: 32px;
+}
+
+.v8t[data-density="dense"] .v8t-meta {
+  display: none;
+}
+
+.v8t-row:hover > * {
+  background: var(--dl-hover);
+}
+
+.v8t-row:focus-within > * {
+  background: var(--dl-hover);
+}
+
+.v8t-name:focus-visible {
+  border-radius: 6px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fy-focus);
+}
+
+.v8t-play:focus-visible,
+.v8t-grip:focus-visible {
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
+}
+
+.v8t-row[data-selected="true"] > * {
+  background: var(--dl-fill);
+}
+
+.v8t-row[data-picked="true"] > * {
+  background: var(--dl-fill);
+}
+
+.v8t-row[data-picked="true"] > :first-child {
+  box-shadow: inset 2px 0 0 var(--dl-blue);
+}
+
+.v8t-row[data-missing="true"] {
+  opacity: 0.45;
+}
+
+/* --- Audition lead -------------------------------------------------------- */
+
+.v8t-play-cell {
+  justify-content: flex-start;
+}
+
+.v8t-play {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--dl-text-3);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8t-row .v8t-play.dl-iconbutton {
+  width: 24px;
+  height: 24px;
+}
+
+.v8t-play:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+}
+
+.v8t-play:disabled {
+  opacity: 0.4;
+}
+
+.v8t-play[data-playing="true"] {
+  color: var(--dl-blue);
+}
+
+.v8t-play-icon {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  stroke-width: 1;
+}
+
+.v8t-dir-icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  color: var(--fy-text-4);
+}
+
+.v8t-dir-icon svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.7;
+}
+
+/* --- Name and its tail ---------------------------------------------------- */
+
+.v8t-name {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+
+.v8t-title {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.v8t-index {
+  flex: none;
+  margin-right: 7px;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.v8t-title-head {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v8t-title-tail {
+  flex: none;
+  padding-left: 0.3em;
+}
+
+.v8t-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+  overflow: hidden;
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.v8t-where {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  overflow: hidden;
+}
+
+.v8t-where-up {
+  flex: none;
+  color: var(--fy-text-4);
+}
+
+.v8t-where-sep {
+  flex: none;
+  margin: 0 4px;
+  color: var(--fy-text-4);
+}
+
+.v8t-where-parent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v8t-flags {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.v8t-flag {
+  color: var(--fy-text-3);
+  font-size: 12px;
+}
+
+.v8t-missing {
+  color: var(--fy-danger);
+}
+
+/* --- The clip ------------------------------------------------------------- */
+
+.v8t-clip-cell {
+  padding: 0 12px 0 6px;
+}
+
+.v8t-clip {
+  display: block;
+  width: 100%;
+  height: 24px;
+  overflow: hidden;
+}
+
+.v8t[data-density="dense"] .v8t-clip {
+  height: 16px;
+}
+
+/* --- Tags, format and length ---------------------------------------------- */
+
+.v8t-tags {
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.v8t-format-cell {
+  justify-content: flex-start;
+}
+
+.v8t-duration {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+/* --- Folder rows ---------------------------------------------------------- */
+
+.v8t-dir .v8t-chev-cell {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.v8t-dir .v8t-chev {
+  width: 14px;
+  height: 14px;
+  color: var(--fy-text-4);
+  transition:
+    color 120ms ease,
+    transform 120ms ease;
+}
+
+.v8t-dir:hover .v8t-chev {
+  color: var(--fy-text-2);
+  transform: translateX(2px);
+}
+
+/* --- Drag handle ---------------------------------------------------------- */
+
+.v8t-grip-cell {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  justify-content: flex-start;
+}
+
+.v8t-grip {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--fy-text-4);
+  cursor: grab;
+  opacity: 0;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.v8t-row:hover .v8t-grip,
+.v8t-grip:focus-visible,
+.v8t-grip[data-dragging="true"] {
+  opacity: 1;
+}
+
+.v8t-grip:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-2);
+}
+
+.v8t-grip[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.v8t-grip svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* --- Empty state ---------------------------------------------------------- */
+
+.v8t-empty {
+  padding: 44px 12px;
+  color: var(--fy-text-3);
+  font-size: 13px;
+}
+
+.v8t-empty button {
+  margin-left: 8px;
+  color: var(--fy-text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --- Failed load ---------------------------------------------------------- */
+
+.v8t-error {
+  max-width: 460px;
+  padding: 44px 12px;
+}
+
+.v8t-error-title {
+  color: var(--fy-text-1);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.v8t-error-hint {
+  margin-top: 4px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+}
+
+.v8t-error button {
+  margin-top: 14px;
+  padding: 3px 12px;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 6px;
+  color: var(--fy-text-1);
+  font-size: 12px;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.v8t-error button:hover {
+  border-color: var(--fy-text-4);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .v8t-back,
+  .v8t-crumb button,
+  .v8t-row > *,
+  .v8t-play,
+  .v8t-grip,
+  .v8t-chev {
+    transition: none;
+  }
+
+  .v8t-dir:hover .v8t-chev {
+    transform: none;
+  }
+}

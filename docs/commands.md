@@ -46,6 +46,11 @@ There is no public command SDK and no external command source.
 | `transport:autoplay` | transport | — | — |
 | `file:toggle-favorite` | file | current file | `f` (`toggle-favorite`) |
 | `file:add-to-shelf` | file | current file + shelf enabled | — |
+| `file:analyze` | file | current file | — |
+| `view:origin-all` | view | — | — |
+| `view:origin-manual` | view | — | — |
+| `view:origin-rules` | view | — | — |
+| `view:origin-ai` | view | — | — |
 
 Shortcut bindings also cover `focus-search` (`/`), `move-next` (`j`) and
 `move-prev` (`k`), which have no palette entry. Defaults live in
@@ -54,7 +59,7 @@ availability is display-only; execution revalidates.
 
 ## Bundled v2 commands
 
-All 35 commands run through `POST /api/extensions-v2/execute` (API version 2,
+All 51 commands run through `POST /api/extensions-v2/execute` (API version 2,
 internal). Each port is disabled by default with explicit enable and
 approval; settings namespaces exist only where the port declares settings
 (`auto-tag-v2` declares none).
@@ -64,6 +69,7 @@ approval; settings namespaces exist only where the port declares settings
 | `auto-tag-v2.tag-files` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.preview` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.list-candidates` | global | — | | yes | yes | `commands` |
+| `auto-tag-v2.list-shelf` | global | — | | yes | — | `commands` |
 | `auto-tag-v2.promote-candidate` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.dismiss-candidate` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.find-similar` | selection | required | | yes | yes | `commands` |
@@ -76,29 +82,51 @@ approval; settings namespaces exist only where the port declares settings
 | `auto-tag-v2.list-origins` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.latest-arrivals` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.remove-by-origin` | global | — | destructive | yes | yes | `commands` |
+| `auto-tag-v2.repair-promoted-origins` | global | — | destructive | yes | yes | `commands` |
 | `auto-tag-v2.rename-tag` | global | — | | yes | yes | `commands` |
 | `auto-tag-v2.merge-tag` | global | — | destructive | yes | yes | `commands` |
 | `drop-rules-v2.preview` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.apply` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.prepare-drag` | drop | — | | yes | yes | `commands` |
 | `drop-rules-v2.open-settings` | global | — | | — | yes | `commands` |
+| `drop-rules-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `drop-rules-v2.undo-drop` | global | — | destructive | yes | yes | `commands` |
 | `folder-janitor-v2.scan-library` | global | — | | yes | yes | `commands` |
 | `folder-janitor-v2.scan-folder` | folder | — | | yes | yes | `commands` |
 | `folder-janitor-v2.remove-files` | selection | required | | — | yes | `commands` |
 | `folder-janitor-v2.delete-folders` | global | — | destructive | yes | yes | `commands` |
+| `folder-janitor-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `folder-janitor-v2.remove-finding` | global | — | destructive | yes | yes | `commands` |
+| `folder-janitor-v2.remove-all-findings` | global | — | destructive | — | yes | `commands` |
 | `library-gatherer-v2.preview-gather` | global | — | | yes | yes | `commands` |
 | `library-gatherer-v2.gather` | global | — | | yes | yes | `commands` |
+| `library-gatherer-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `library-gatherer-v2.dismiss-source` | global | — | | yes | yes | `commands` |
 | `make-pack-v2.from-selection` | selection | required | | yes | yes | `commands` |
 | `make-pack-v2.from-shelf` | global | — | | yes | yes | `commands` |
 | `make-pack-v2.from-recent` | global | — | | yes | yes | `commands` |
+| `make-pack-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `make-pack-v2.forget-pack` | global | — | destructive | yes | yes | `commands` |
 | `smart-collections-v2.save-search` | global | — | | yes | yes | `commands` |
+| `smart-collections-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `smart-collections-v2.delete-collection` | global | — | destructive | yes | yes | `commands` |
 | `sound-shelf-v2.add-selected` | selection | required | | — | yes | `commands` |
 | `sound-shelf-v2.remove-selected` | selection | required | | — | yes | `commands` |
-| `sound-shelf-v2.clear` | global | — | | — | yes | `commands` |
+| `sound-shelf-v2.clear` | global | — | destructive | — | yes | `commands` |
 | `sound-shelf-v2.list` | global | — | | — | yes | `commands` |
+| `sound-shelf-v2.list-shelf` | global | — | | yes | — | `commands` |
+| `sound-shelf-v2.play` | global | — | | yes | yes | `commands` |
+| `sound-shelf-v2.unshelve` | global | — | | yes | yes | `commands` |
 
 Input and result schemas are machine-readable value schemas declared in each
 `definition.ts` and reported by the runtime snapshot.
+Shelf list commands (`*.list-shelf`) return a `V2ShelfPage` validated by the
+shelf contract (`packages/yard-core/src/extensions-v2/shelf-contract.ts`)
+rather than a command `result` schema. Each list reads its tool's persisted
+state; it does not start a scan. Make Pack's `forget-pack` is the shelf's
+destructive verb and removes only the history record, never files. Drop
+Rules' `drop-rules-v2.undo-drop` deletes one copy the tool made through the
+authorized output-delete op.
 
 ## Runtime behavior
 
@@ -113,7 +141,16 @@ reviewed work goes through the plans routes. Full contracts and author
 examples live in `docs/extensions-v2.md`.
 
 The palette projects v2 commands as `v2tool:<extensionId>:<commandId>`
-entries through the v2 bridge.
+entries through the v2 bridge. Offering one is a promise about its outcome:
+`src/components/extensions-v2/command-outcomes.ts` routes each command to the
+dialog that orchestrates it, the view that shows its list or status, or the
+action it runs with a message built from the returned value. A command whose
+result has nowhere to go is not offered, and the row, menu and sidebar
+contributions dispatch through the same table. Drop Rules' `apply` and
+`prepare-drag` are absent from the palette on purpose: they need a
+staging/destination grant from the drop menu. `drop-rules-v2.open-settings`
+opens the Settings Extensions tab, Sound Shelf's `list` opens the Shelf view,
+and Auto Tag's `clap-status` and `list-candidates` open the Auto Tag board.
 
 ## Contracts
 

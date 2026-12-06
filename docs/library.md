@@ -31,10 +31,29 @@ Validation (`src/lib/scanner/validation.ts`) normalizes the candidate,
 checks readability, and samples audio files before a root is saved.
 Browsing reads through `src/lib/database/files/reads.ts` (Drizzle),
 filtered by query, favorites, Collection, tag, directory, and library
-root, with pagination. Removal is soft by default (`removedAt` set);
-permanent delete unlinks the file (see `docs/filesystem.md`) and marks it
-removed. The `use-library-files.ts` hook loads and coordinates the file
-list on the client.
+root, with pagination. The All files view lists every indexed file across
+the roots; its table-head folder toggle instead lists the library root
+(and, per folder, its subfolders) through `/api/directories`, which
+derives folders from the files' paths. A file page also carries each
+file's tag attachments and regular-collection membership (`collections`)
+so the Dossier can render the selected row without extra requests. The
+page is a row projection: `createdAt` is not sent, `removedAt` only
+accompanies `showRemoved=true`, and `path` remains for the row's Copy path
+action and the Dossier sleeve. Opening a file that is not on the page (a
+Similar match) hydrates the full record through `/api/files?ids=`.
+Removal is soft by default (`removedAt` set); permanent delete disposes of the
+file through the OS Recycle Bin / Trash where the runtime provides one and
+unlinks otherwise (see `docs/filesystem.md`), then marks it removed. A scan only
+rewrites a row when the file changed (size or mtime), its ownership or directory
+moved, it was removed, or its metadata needs repairing, so `lastScannedAt` on a
+row is the time the row was last written rather than the last time the file was
+seen. The
+`use-library-files.ts` hook loads and coordinates the file list on the
+client: one request per list query (a repeated ask for the same query is a
+no-op, while scan settle and Retry force a refresh), the scope's real total
+for the header, and an inline error with Retry when `/api/files` fails, so a
+failed read never renders as an empty library. The sidebar's All files badge
+reports the same library population as the header, uncapped.
 
 ## Contracts
 
@@ -70,6 +89,10 @@ list on the client.
 - `src/lib/db.ts` — wires SQLite implementations to `yard-core` contracts
 - `src/lib/schema.ts` — Drizzle schema
 - `src/app/library/use-library-files.ts` — client file-list hook
+- `src/app/(v8-redesign)/components/file-table/*` — library table, breadcrumb,
+  rows, folder rows, row menu and their V8 styles
+- `src/app/(v8-redesign)/components/bulk-bar.tsx` — bulk actions pill
+- `src/app/(v8-redesign)/components/dossier/dossier-pane.tsx` — selected-file detail pane
 
 ## Examples
 

@@ -5,7 +5,7 @@ import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// The (variant-i) surface renders its own I-styled Toaster and marks
+// The (v8-redesign) surface renders its own I-styled Toaster and marks
 // <body data-variant-i-toasts>; while that marker is present this global
 // toaster stands down so every toast renders exactly once.
 // useLayoutEffect (not useEffect) is deliberate: layout effects run before

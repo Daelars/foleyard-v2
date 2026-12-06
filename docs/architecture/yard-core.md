@@ -39,8 +39,8 @@ Barrel (`packages/yard-core/src/index.ts`) re-exports: `domain/*`, the v2 extens
 `services/search/filter-service`, filename helpers (`sanitizeFilename`,
 `makeUniqueFilename`), and `mapConcurrent`.
 
-- `domain/` — `audio-file`, `collection`, `library`, `playback`, `search`,
-  `tag`, plus `filename` helpers used by drop/make-pack naming.
+- `domain/` — `analysis`, `audio-file`, `collection`, `library`, `playback`,
+  `search`, `tag`, plus `filename` helpers used by drop/make-pack naming.
 - `repositories/` — `audio-file`, `collection`, `favorite`, `settings`, `tag`
   interfaces the SQLite layer implements.
 - `services/library/` — `library-service`, `scanner-service`,
@@ -55,13 +55,17 @@ Barrel (`packages/yard-core/src/index.ts`) re-exports: `domain/*`, the v2 extens
   (`ExtensionV2Host`, single path for HTTP and direct calls),
   `transport` (routes, status map, envelopes), `permissions`
   (declared∩approved), `grants`, `filesystem` (ADR guards),
-  `operations` (narrow services), `jobs` (lifecycle + polling),
+  `operations` (narrow services, including batched `library.getFiles`),
+  `jobs` (lifecycle + polling),
   `plans` (prepare/review/apply), `extension-data` (settings/state),
-  `events` (typed bus), `contributions` (point resolution).
+  `events` (typed bus), `contributions` (point resolution),
+  `shelf-contract` (shelf pages, verb refs, validation).
 - `async/map-concurrent.ts` — bounded concurrency for scan/metadata work.
 
-There is no EventBus in `yard-core`: subscription-event references are stale;
-the real notification paths are IPC pushes, renderer-local events, and scan
+There is no generic application EventBus: the only bus in `yard-core` is
+the typed, host-owned `V2EventBus` (`extensions-v2/events.ts`), and its
+payloads are refresh hints rather than state of record. Other
+notification paths are IPC pushes, renderer-local events, and scan
 callbacks (see `docs/events.md`). There is no `services/commands/` module
 (deleted in #130); `normalizeDirectoryPath` is the kept sibling.
 
@@ -88,12 +92,12 @@ callbacks (see `docs/events.md`). There is no `services/commands/` module
 ## Source map (real file paths)
 
 - `packages/yard-core/src/index.ts` — public barrel
-- `packages/yard-core/src/domain/{audio-file,collection,library,playback,search,tag,filename}.ts`
+- `packages/yard-core/src/domain/{analysis,audio-file,collection,library,playback,search,tag,filename}.ts`
 - `packages/yard-core/src/repositories/{audio-file,collection,favorite,settings,tag}-repository.ts`
 - `packages/yard-core/src/services/library/{library-service,scanner-service,scan-types}.ts`
 - `packages/yard-core/src/services/organization/{collection,favorite,tag}-service.ts`
 - `packages/yard-core/src/services/search/filter-service.ts`
-- `packages/yard-core/src/extensions-v2/` — version, definition, registry, catalog, availability, permissions, grants, filesystem, host, operations, jobs, plans, extension-data, events, contributions, transport, index
+- `packages/yard-core/src/extensions-v2/` — version, definition, registry, catalog, availability, permissions, grants, filesystem, host, operations, jobs, plans, extension-data, events, contributions, shelf-contract, transport, index
 - `packages/yard-core/src/errors/yard-core-error.ts`
 - `packages/yard-core/src/async/map-concurrent.ts`
 - `packages/yard-core/CONTEXT.md` — context language (Library, Collection, …)
@@ -110,6 +114,7 @@ V2_EXTENSION_API_VERSION; // 2
 ## Related documentation
 
 - `docs/architecture/extensions.md` — how the app executes on these contracts
+- `docs/dossier.md` — the analysis, region and blind-compare types
 - `docs/commands.md` — command metadata and outcomes
 - `docs/extensions.md` — bundled tools built on the vocabulary
 - `CONTEXT-MAP.md` — context relationships

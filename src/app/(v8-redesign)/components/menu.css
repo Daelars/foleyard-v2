@@ -1,0 +1,121 @@
+/*
+ * V8 menu surface (row, folder and bulk-bar menus). Tokens from the variant
+ * I scope; the caller owns placement.
+ */
+
+.v8m {
+  display: flex;
+  width: 224px;
+  max-height: 520px;
+  flex-direction: column;
+  padding: 5px;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 10px;
+  background: var(--fy-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  animation: vi-fade 0.1s ease-out;
+}
+
+/* Long checklists (the tag list can carry the whole vocabulary) scroll in
+   place so the verbs and the removal stay reachable. */
+.v8m-scroll {
+  display: flex;
+  min-height: 0;
+  max-height: 216px;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8m {
+    animation: none;
+  }
+}
+
+.v8m-item {
+  display: flex;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8m-item:hover:not([aria-disabled="true"]),
+.v8m-item:focus-visible {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+  outline: none;
+}
+
+.v8m-item[aria-disabled="true"] {
+  color: var(--fy-text-4);
+  cursor: default;
+}
+
+.v8m-item[data-tone="danger"] {
+  color: var(--fy-danger);
+}
+
+.v8m-item[data-tone="danger"] .v8m-icon {
+  color: var(--fy-danger);
+}
+
+.v8m-icon {
+  display: grid;
+  width: 14px;
+  flex: 0 0 14px;
+  place-items: center;
+  color: var(--fy-text-3);
+}
+
+.v8m-icon svg,
+.v8m-check {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.7;
+}
+
+.v8m-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8m-meta {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.v8m-check {
+  flex: 0 0 auto;
+  color: var(--fy-accent);
+}
+
+.v8m-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--fy-line);
+}
+
+.v8m-confirm {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 4px;
+}

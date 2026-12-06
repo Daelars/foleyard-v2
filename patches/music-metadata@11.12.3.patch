@@ -1,0 +1,59 @@
+diff --git a/lib/common/CombinedTagMapper.d.ts b/lib/common/CombinedTagMapper.d.ts
+index 4ac125707671273e94eb096b8c20c540e8825e49..a52134ab672c264421030c6ea2273107a3af1e01 100644
+--- a/lib/common/CombinedTagMapper.d.ts
++++ b/lib/common/CombinedTagMapper.d.ts
+@@ -2,6 +2,11 @@ import type { IGenericTag, TagType } from './GenericTagTypes.js';
+ import type { IGenericTagMapper } from './GenericTagMapper.js';
+ import type { ITag } from '../type.js';
+ import type { INativeMetadataCollector } from './MetadataCollector.js';
++/**
++ * Return the shared combined tag mapper. The individual tag mappers are
++ * stateless, so a single instance can serve every parsed file.
++ */
++export declare function getCombinedTagMapper(): CombinedTagMapper;
+ export declare class CombinedTagMapper {
+     tagMappers: {
+         [index: string]: IGenericTagMapper;
+diff --git a/lib/common/CombinedTagMapper.js b/lib/common/CombinedTagMapper.js
+index 29fd2438b165b6026495c933b2453a160585f161..d69a8e51aaa23883146f59ccdf04b82fdcb1bfa6 100644
+--- a/lib/common/CombinedTagMapper.js
++++ b/lib/common/CombinedTagMapper.js
+@@ -9,6 +9,16 @@ import { RiffInfoTagMapper } from '../riff/RiffInfoTagMap.js';
+ import { MatroskaTagMapper } from '../matroska/MatroskaTagMapper.js';
+ import { AiffTagMapper } from '../aiff/AiffTagMap.js';
+ import { InternalParserError } from '../ParseError.js';
++let combinedTagMapper;
++/**
++ * Return the shared combined tag mapper. The individual tag mappers are
++ * stateless (they only read their immutable tag tables), so a single instance
++ * can serve every parser instead of being rebuilt for each parsed file.
++ * @returns {CombinedTagMapper} shared tag mapper
++ */
++export function getCombinedTagMapper() {
++    return combinedTagMapper ?? (combinedTagMapper = new CombinedTagMapper());
++}
+ export class CombinedTagMapper {
+     constructor() {
+         this.tagMappers = {};
+diff --git a/lib/common/MetadataCollector.js b/lib/common/MetadataCollector.js
+index 4f7541ff261d167714e91dd12785deb029e45398..d9bb81b7fbf808ebcf7e815c1636a90871d7628c 100644
+--- a/lib/common/MetadataCollector.js
++++ b/lib/common/MetadataCollector.js
+@@ -1,7 +1,7 @@
+ import { TrackTypeValueToKeyMap, } from '../type.js';
+ import initDebug from 'debug';
+ import { isSingleton, isUnique } from './GenericTagTypes.js';
+-import { CombinedTagMapper } from './CombinedTagMapper.js';
++import { getCombinedTagMapper } from './CombinedTagMapper.js';
+ import { CommonTagMapper } from './GenericTagMapper.js';
+ import { toRatio } from './Util.js';
+ import { fileTypeFromBuffer } from 'file-type';
+@@ -35,7 +35,7 @@ export class MetadataCollector {
+          * Maps a tag type to a priority
+          */
+         this.originPriority = {};
+-        this.tagMapper = new CombinedTagMapper();
++        this.tagMapper = getCombinedTagMapper();
+         this.opts = opts;
+         let priority = 1;
+         for (const tagType of TagPriority) {

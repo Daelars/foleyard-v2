@@ -8,6 +8,7 @@ import {
   BulkBar,
   Button,
   Checkbox,
+  ConfirmInline,
   Dialog,
   DialogFooter,
   DialogTitle,
@@ -66,6 +67,23 @@ describe("Button", () => {
     expect(
       screen.getByRole("button", { name: "Pause" }).querySelectorAll("rect"),
     ).toHaveLength(2);
+  });
+});
+
+describe("ConfirmInline", () => {
+  it("focuses the check, confirms on check and steps back on cross or Escape", () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(<ConfirmInline verb="Delete" onConfirm={onConfirm} onCancel={onCancel} />);
+
+    const yes = screen.getByRole("button", { name: "Confirm delete" });
+    expect(document.activeElement).toBe(yes);
+    fireEvent.click(yes);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.keyDown(yes, { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledTimes(2);
   });
 });
 

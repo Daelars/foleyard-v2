@@ -1,4 +1,4 @@
-import { count, eq, isNotNull, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 
 import type { SettingsRepository } from "@yard-core";
@@ -131,20 +131,20 @@ export class SqliteSettingsRepository implements SettingsRepository {
   }
 
   getLibraryStats(): LibraryStats {
-    const activeRow = this.db
-      .select({ count: count() })
-      .from(schema.files)
-      .where(isNull(schema.files.removedAt))
-      .get();
-    const removedRow = this.db
-      .select({ count: count() })
-      .from(schema.files)
-      .where(isNotNull(schema.files.removedAt))
-      .get();
+    // One pass over the table: `getScanStatus` calls this on every poll while a
+    // scan runs, and two counts meant two scans.
+    const row = this.sqlite
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN removed_at IS NULL THEN 1 ELSE 0 END) AS activeFiles,
+           SUM(CASE WHEN removed_at IS NOT NULL THEN 1 ELSE 0 END) AS removedFiles
+         FROM files`,
+      )
+      .get() as { activeFiles: number | null; removedFiles: number | null } | undefined;
 
     return {
-      activeFiles: activeRow?.count ?? 0,
-      removedFiles: removedRow?.count ?? 0,
+      activeFiles: row?.activeFiles ?? 0,
+      removedFiles: row?.removedFiles ?? 0,
     };
   }
 
@@ -165,6 +165,38 @@ export class SqliteSettingsRepository implements SettingsRepository {
     this.db.insert(schema.settings)
       .values({
         key: "onboarding_version",
+        value: String(version),
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.settings.key,
+        set: { value: String(version), updatedAt: now },
+      })
+      .run();
+  }
+
+  /**
+   * Extractor version that last wrote this index, 0 when it predates the
+   * marker. The scanner re-reads every file once when it lags
+   * `METADATA_EXTRACTION_VERSION`.
+   */
+  getMetadataExtractionVersion(): number {
+    const row = this.db
+      .select()
+      .from(schema.settings)
+      .where(eq(schema.settings.key, "metadata_extraction_version"))
+      .get();
+
+    const version = Number.parseInt(row?.value ?? "0", 10);
+    return Number.isFinite(version) ? version : 0;
+  }
+
+  setMetadataExtractionVersion(version: number): void {
+    const now = new Date().toISOString();
+
+    this.db.insert(schema.settings)
+      .values({
+        key: "metadata_extraction_version",
         value: String(version),
         updatedAt: now,
       })
@@ -195,3 +227,6 @@ export const setExtensionEnabled = (extId: string, enabled: boolean) => getSetti
 export const getLibraryStats = () => getSettingsRepo().getLibraryStats();
 export const getOnboardingVersion = () => getSettingsRepo().getOnboardingVersion();
 export const setOnboardingVersion = (version: number) => getSettingsRepo().setOnboardingVersion(version);
+export const getMetadataExtractionVersion = () => getSettingsRepo().getMetadataExtractionVersion();
+export const setMetadataExtractionVersion = (version: number) =>
+  getSettingsRepo().setMetadataExtractionVersion(version);

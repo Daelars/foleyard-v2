@@ -61,8 +61,8 @@ export function createShelfSelectionSource(
 
 /**
  * Recently previewed sounds source. Reads the persisted recent
- * record the audio route maintains on every preview; same
- * never-execute-v1 rule as the Shelf adapter.
+ * record the audio route's preview `POST` maintains when the player
+ * starts playback; same never-execute-v1 rule as the Shelf adapter.
  */
 export function createRecentSelectionSource(
   readIds: () => string[] = readRecentIds,

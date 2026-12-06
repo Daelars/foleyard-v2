@@ -418,6 +418,25 @@ class FakeRepo {
       .filter((file): file is FakeExistingFile => file !== undefined);
   }
 
+  getScanExistingRows(paths: string[]) {
+    return paths
+      .map((filePath) => this.files.get(filePath))
+      .filter((file): file is FakeExistingFile => file !== undefined)
+      .map((file) => ({
+        id: file.id,
+        path: file.path,
+        libraryRoot: file.libraryRoot,
+        directory: file.directory,
+        duration: file.duration,
+        fileSize: file.fileSize,
+        mtimeMs: file.mtimeMs,
+        removedAt: file.removedAt,
+        metadataOutcomeSize: null,
+        metadataOutcomeMtimeMs: null,
+        metadataOutcomeVersion: null,
+      }));
+  }
+
   batchTouchActiveFiles(paths: string[]) {
     this.touched.push(paths);
   }
@@ -531,6 +550,9 @@ function makeContext(
     fs: seam,
     status,
     nativeDiscover: controller,
+    refreshAllMetadata: false,
+    metadataExtractionVersion: 1,
+    pendingRows: new Map(),
     emitProgress: () => {},
     incrementScanErrors: () => {
       status.errors += 1;
@@ -562,6 +584,7 @@ async function run(
   controller: NativeDiscoverController,
   seam: FakeSeam,
   repo: FakeRepo,
+  queue: ReturnType<typeof metadataQueue> = metadataQueue(),
 ) {
   const context = makeContext(controller, seam, repo);
   const seenPaths = new Set<string>();
@@ -571,10 +594,10 @@ async function run(
     [ROOT],
     new Date().toISOString(),
     seenPaths,
-    metadataQueue(),
+    queue,
     arrivals,
   );
-  return { context, seenPaths, arrivals, healthy };
+  return { context, seenPaths, arrivals, healthy, queue };
 }
 
 describe("discoverRoots native fallback", () => {
@@ -717,8 +740,18 @@ describe("discoverRoots native fallback", () => {
     expect(result.context.status.indexed).toBe(2);
     expect(result.context.status.added).toBe(2);
     expect(result.healthy.has(ROOT)).toBe(true);
-    expect(repo.upserts.map((record) => record.path)).toEqual([first, second]);
-    expect(repo.upserts.map((record) => record.fileSize)).toEqual([10, 20]);
+    // The merged write policy is dotlight's: discovery admits a row to the
+    // metadata queue and writes it once after extraction, so the same rule
+    // holds for the Node walker and the native sidecar. Nothing is upserted
+    // during discovery.
+    expect(repo.upserts).toEqual([]);
+    const queued = (result.queue.enqueue as unknown as { mock: { calls: Array<[{ filePath: string; fileSize: number }]> } })
+      .mock.calls.map(([task]) => ({ filePath: task.filePath, fileSize: task.fileSize }));
+    expect(queued).toEqual([
+      { filePath: first, fileSize: 10 },
+      { filePath: second, fileSize: 20 },
+    ]);
+    expect(result.context.pendingRows.size).toBe(0);
     expect(controller.log).not.toHaveBeenCalled();
   });
 });

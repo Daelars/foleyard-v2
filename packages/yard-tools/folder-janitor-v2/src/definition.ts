@@ -29,6 +29,10 @@ export const FOLDER_JANITOR_V2_SCAN_LIBRARY = "folder-janitor-v2.scan-library";
 export const FOLDER_JANITOR_V2_SCAN_FOLDER = "folder-janitor-v2.scan-folder";
 export const FOLDER_JANITOR_V2_REMOVE_FILES = "folder-janitor-v2.remove-files";
 export const FOLDER_JANITOR_V2_DELETE_FOLDERS = "folder-janitor-v2.delete-folders";
+export const FOLDER_JANITOR_V2_LIST_SHELF = "folder-janitor-v2.list-shelf";
+export const FOLDER_JANITOR_V2_REMOVE_FINDING = "folder-janitor-v2.remove-finding";
+export const FOLDER_JANITOR_V2_REMOVE_ALL_FINDINGS =
+  "folder-janitor-v2.remove-all-findings";
 
 function scanInputSchema(): ExtensionV2ValueSchema {
   return {
@@ -97,12 +101,31 @@ function deleteFoldersResultSchema(): ExtensionV2ValueSchema {
   };
 }
 
+function shelfListInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      limit: { kind: "number", integer: true, min: 1, max: 100 },
+    },
+  };
+}
+
+function removeFindingInputSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      fileIds: { kind: "string-array", minItems: 1 },
+    },
+    required: ["fileIds"],
+  };
+}
+
 export function createFolderJanitorV2Definition(): ExtensionV2Definition {
   const scanInput = scanInputSchema();
   const scanResult = scanResultSchema();
   return {
     id: FOLDER_JANITOR_V2_ID,
-    name: "Folder Janitor v2",
+    name: "Folder Janitor",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -153,6 +176,36 @@ export function createFolderJanitorV2Definition(): ExtensionV2Definition {
         result: deleteFoldersResultSchema(),
         docsId: "commands",
       },
+      {
+        id: FOLDER_JANITOR_V2_LIST_SHELF,
+        title: "Findings shelf",
+        description:
+          "List the latest scan's tiny, empty and unusual-format sounds as shelf rows with a remove verb. Nothing is removed.",
+        scope: "global",
+        input: shelfListInputSchema(),
+        docsId: "commands",
+      },
+      {
+        id: FOLDER_JANITOR_V2_REMOVE_FINDING,
+        title: "Remove finding from Index",
+        description:
+          "Mark the sounds behind one shelf finding removed from the Library index.",
+        scope: "global",
+        destructive: true,
+        input: removeFindingInputSchema(),
+        result: removeFilesResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: FOLDER_JANITOR_V2_REMOVE_ALL_FINDINGS,
+        title: "Remove all findings from Index",
+        description:
+          "Mark every sound listed by the latest scan's shelf findings removed from the Library index.",
+        scope: "global",
+        destructive: true,
+        result: removeFilesResultSchema(),
+        docsId: "commands",
+      },
     ],
     settings: [
       {
@@ -180,25 +233,49 @@ export function createFolderJanitorV2Definition(): ExtensionV2Definition {
         id: "folder-janitor-v2.folder-scan",
         type: "folder-context-menu",
         commandId: FOLDER_JANITOR_V2_SCAN_FOLDER,
-        title: "Scan Folder Mess (v2)",
+        title: "Scan Folder Mess",
       },
       {
         id: "folder-janitor-v2.row-remove",
         type: "file-context-menu",
         commandId: FOLDER_JANITOR_V2_REMOVE_FILES,
-        title: "Remove from Index (v2)",
+        title: "Remove from Index",
       },
       {
         id: "folder-janitor-v2.bulk-remove",
         type: "selection-actions",
         commandId: FOLDER_JANITOR_V2_REMOVE_FILES,
-        title: "Remove from Index (v2)",
+        title: "Remove from Index",
       },
       {
         id: "folder-janitor-v2.settings-scan",
         type: "settings",
         commandId: FOLDER_JANITOR_V2_SCAN_LIBRARY,
-        title: "Folder Janitor v2",
+        title: "Folder Janitor",
+      },
+      {
+        id: "folder-janitor-v2.shelf-findings",
+        type: "shelf",
+        commandId: FOLDER_JANITOR_V2_LIST_SHELF,
+        title: "Folder Janitor",
+        order: 20,
+        shelf: {
+          verbs: [
+            {
+              commandId: FOLDER_JANITOR_V2_REMOVE_FINDING,
+              label: "Remove",
+              icon: "trash",
+            },
+          ],
+          tail: {
+            commandId: FOLDER_JANITOR_V2_REMOVE_ALL_FINDINGS,
+            label: "Remove all",
+            icon: "trash",
+            destructive: true,
+          },
+          visibleRows: 3,
+          emptyText: "No findings from the last scan",
+        },
       },
     ],
   };

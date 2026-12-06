@@ -12,6 +12,12 @@ export default defineConfig({
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
     exclude: [...configDefaults.exclude, "docs/**", "dist-electron/**"],
+    // Every test file talks to its own throwaway database
+    // (`src/test/vitest.setup.ts`); the run directory is created and removed
+    // around the workers (`src/test/vitest.global-setup.ts`). No test may
+    // open the checkout's `foleyard.sqlite`.
+    setupFiles: ["./src/test/vitest.setup.ts"],
+    globalSetup: ["./src/test/vitest.global-setup.ts"],
     coverage: {
       provider: "v8",
       // Everything matching `include` is reported, executed or not. Files no

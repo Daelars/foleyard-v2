@@ -1,7 +1,7 @@
 # Make Pack v2
 
 Reference extension for the v2 extension engine (R8, issue #171).
-Displayed as **Make Pack v2**. Bundled internal example, disabled by
+Displayed as **Make Pack**. Bundled internal example, disabled by
 default, explicit enable/disable, own settings namespace
 (`make-pack-v2.*`). The retired v1 Make Pack's enablement and approvals
 were adopted once onto this port, and its listed settings
@@ -10,18 +10,20 @@ before the v1 rows were deleted.
 
 ## Layout
 
-- `src/definition.ts` — v2 definition: id `make-pack-v2`, three
+- `src/definition.ts` — v2 definition: id `make-pack-v2`, five
   commands (`make-pack-v2.from-selection`, `.from-shelf`,
-  `.from-recent`), three settings (`make-pack-v2.pack-name`,
-  `make-pack-v2.default-format`, `make-pack-v2.include-manifest`),
-  seven contributions (palette ×3, file-context-menu, selection-actions,
-  sidebar, settings). No `requiredCapabilities`: the host exposes server
-  capabilities and these commands need none of the desktop-only ones.
+  `.from-recent`, `.list-shelf`, `.forget-pack`), three settings
+  (`make-pack-v2.pack-name`, `make-pack-v2.default-format`,
+  `make-pack-v2.include-manifest`), eight contributions (palette ×3,
+  file-context-menu, selection-actions, sidebar, shelf, settings). No
+  `requiredCapabilities`: the host exposes server capabilities and these
+  commands need none of the desktop-only ones.
 - `src/policy.ts` — pure export policy: default/sanitized pack names,
   ID dedupe, folder output-name planning (OS-invalid sanitization,
   case-insensitive `name 2.ext` dedupe, `manifest.json` reservation),
   ZIP conflict detection, manifest shaping, option resolution, archive
   bound (`MAX_PACK_FILES = 500`, mirroring the archive service).
+- `src/history.ts` — bounded finished-pack history behind the shelf.
 - `src/handlers.ts` — command handlers. Every privileged effect runs
   through the invocation's v2 operation services. No v1 imports, no
   direct filesystem access, no guessed temporary filenames.
@@ -42,6 +44,31 @@ before the v1 rows were deleted.
 
 `runMode` is engine-owned (`V2HandlerContext.runMode`, core `host.ts`);
 handlers never branch on client input flags.
+
+## V8 shelf
+
+`make-pack-v2.shelf-packs` is the V8 sidebar shelf. Its list command
+`make-pack-v2.list-shelf` returns a `V2ShelfPage` of finished packs,
+newest first:
+
+- Rows come from the bounded history in `src/history.ts` (last 20
+  successful exports), written by the same handler that writes the
+  files, under the extension's own state key. Preview-only runs write
+  nothing. This is the real export ledger, not fixture state.
+- Expanding a row shows file count, format and destination (plus a
+  failed count when the export had failures).
+- The single verb is `make-pack-v2.forget-pack` (declared
+  `destructive`, so the shared inline confirm asks first). It removes
+  the history record only: finished packs stay in their destination,
+  because the operations contract has no generic delete and pack output
+  is user-owned.
+- The tail verb is **New pack** and names
+  `make-pack-v2.from-selection`. That command is a renderer-owned UI
+  intent: the V8 sidebar routes it to the Make Pack dialog (the same
+  way the bulk bar and row menu do) instead of executing it headless.
+- The running pip comes from `GET /api/extensions-v2/jobs/summary`,
+  not from the page. Handlers can report job progress but cannot read
+  job history, so a live pack is never invented as a row.
 
 ## Policies
 
@@ -93,6 +120,7 @@ handlers never branch on client input flags.
 | Job progress | Per-file progress via job reporter | Poll the job route; reload-safe by job ID |
 | Cancellation | Removes job-owned partials, settles cancelled | Documented above; v1 had no cancellation |
 | Detailed results | Counts + skipped/missing/failed with reasons + output path | Validated against the result schema |
+| V8 sidebar shelf | `make-pack-v2.shelf-packs` lists finished packs; Forget removes the record | Running work is the shelf pip, never a fabricated row; Forget never deletes files |
 | Reveal/open | Capability-aware (`desktop:reveal` hint; desktop-gated button) | Disabled with a reason outside the desktop app |
 | Manifest temp file | **Fixed, not preserved** | No dot-tmp files; sidecars survive (B12 regression test) |
 | Overwrite conflicts | Fail with reason, never overwrite | v1 ZIP path also refused existing outputs; folder copies now conflict-safe too |
@@ -105,9 +133,12 @@ from its declared default).
 
 ## Use it
 
-1. Settings → Extensions → **Make Pack v2** → enable.
+1. Settings → Extensions → **Make Pack** → enable.
 2. Approve all declared permissions (the Approve button).
-3. Pick sounds (or open the Shelf), then Pack v2… from the row menu,
+3. Pick sounds (or open the Shelf), then Make Pack from the row menu,
    bulk bar, palette, or the Shelf header.
 4. Preview → Choose destination → Pack. Cancel anytime; watch the
    result counts and Open destination on desktop.
+5. Finished packs appear in the **Packs** shelf. Expand a row for
+   files/format/destination; **Forget** (inline confirm) removes the
+   record, never the files. **New pack** opens this dialog again.

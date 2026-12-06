@@ -38,8 +38,12 @@ default `DEFAULT_PAGE_SIZE`), `offset` (default 0) and the opaque `cursor`
 `src/app/api/files/route.ts`.
 Reads build Drizzle filters in `src/lib/database/files/reads.ts`:
 `removedAt IS NULL` unless `showRemoved`, favorite equality, library-root
-equality (+ `directory IS NULL` when `atLibraryRoot`), tag membership via
-`fileTags` subselect, directory normalization via
+equality (+ `directory IS NULL` when `atLibraryRoot`), tag membership via a
+`fileTags` subselect, tag origin via a correlated `EXISTS` probe on the
+`file_tags` primary key `(file_id, tag_id)` (so a page stops at the first
+matching attachment of one file instead of materializing every attachment of
+that origin; no origin index is needed for the probe), directory
+normalization via
 `normalizeDirectoryPath` (`yard-core` filter-service), and
 `filenameSearch(sqlite, query)` from
 `src/lib/database/filename-search.ts`: an FTS5 `MATCH` subquery when the
@@ -48,7 +52,14 @@ trigram index is usable, otherwise `filenameLike` from
 Collection-branch queries join
 `fileCollections` (`buildCollectionFilters`); the file-list branch uses
 `buildFileFilters`. Sorting and limit/offset apply after filtering; the
-route also returns the matching count (`getFileCount`) for pagination UI.
+route also returns `total`, the scope's whole population under the same
+filters (`getFileCount`), so the library header can show the real count
+instead of the loaded page length, plus `favoritesTotal` for the sidebar.
+List rows carry the columns the table renders (including `path` for Copy
+path and the Dossier sleeve); `createdAt` is never sent on a list page, and
+`removedAt` is sent only when the request passes `showRemoved=true`. The
+`ids` hydration path still returns the full record (`createdAt`,
+`removedAt`, `path`) for the Dossier and shelf.
 
 ### Cursor pagination
 

@@ -28,7 +28,7 @@ are ever included.
   source revision/dirty from `.next/build-provenance.json` (the same file the
   server identity reads through `FOLEYARD_APP_PATH`), resources/docs paths,
   installed channels.
-- `src/app/(variant-i)/components/settings/about-tab.tsx` (`handleExportRuntimeInfo`) owns
+- `src/app/(v8-redesign)/components/settings/about-tab.tsx` (`handleExportRuntimeInfo`) owns
   the user-invoked export: fetches `/api/runtime`, appends desktop info, and
   downloads `foleyard-runtime-info.json`.
 - The renderer is never observed server-side: renderer capabilities report
@@ -114,7 +114,7 @@ only the exported snapshot (plus desktop identity) describes the running app.
 - `electron/main/ipc.cjs` — `desktop:get-runtime-info` handler
 - `electron/preload.cjs` — `getRuntimeInfo` bridge method
 - `src/lib/desktop.ts` — bridge types
-- `src/app/(variant-i)/components/settings/about-tab.tsx` — export action
+- `src/app/(v8-redesign)/components/settings/about-tab.tsx` — export action
 - `src/lib/documentation.ts` — docs location section
 
 ## Examples

@@ -199,9 +199,12 @@ function prepareArm(arm: Arm, connection: ProductionConnection): PreparedArm {
 
   if (arm === "covering-index") {
     const started = performance.now();
-    sqlite.exec("CREATE INDEX idx_files_id_removed ON files(id, removed_at)");
+    // The migrations now create these two indexes for every database, so the
+    // benchmark arm only guarantees they exist instead of failing when the
+    // production schema already owns them.
+    sqlite.exec("CREATE INDEX IF NOT EXISTS idx_files_id_removed ON files(id, removed_at)");
     sqlite.exec(
-      "CREATE INDEX idx_file_collections_collection_file ON file_collections(collection_id, file_id)",
+      "CREATE INDEX IF NOT EXISTS idx_file_collections_collection_file ON file_collections(collection_id, file_id)",
     );
     const indexMs = performance.now() - started;
     const analyzeStarted = performance.now();

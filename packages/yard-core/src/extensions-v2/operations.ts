@@ -23,11 +23,12 @@ import type { V2FailureCode } from "./invocation";
  * including derived output and temporary paths.
  *
  * Explicit permission map (never inferred from method names):
- * - library.getFile / library.listPage → `library:read`
+ * - library.getFile / library.getFiles / library.listPage → `library:read`
  * - selection.resolveSource → the source's declared requiredPermission
  * - files.readFile → `files:read` plus a readable-root check on the record path
  * - files.copyToOutput → `files:copy` plus readable source and grant-root destination
  * - files.createOutputText → `files:write` plus grant-root destination
+ * - files.deleteOutput → `files:delete` plus an existing grant-root file
  * - archive.createZip → `files:read` (sources) and `files:write` (destination)
  * - settings.get → `settings:read`; settings.set/reset → `settings:write`
  *   (when the host supplies declarations, IDs and values are validated
@@ -111,6 +112,15 @@ export type V2SettingsPorts = {
 export type V2ExtensionStatePorts = {
   readAll(extensionId: string): Record<string, unknown>;
   writeAll(extensionId: string, state: Record<string, unknown>): void;
+  /**
+   * Optional per-key storage. When present, the operation services read and
+   * write one key at a time instead of rewriting the extension's whole state
+   * blob. Hosts that only implement `readAll`/`writeAll` keep the legacy
+   * read-modify-write shape, so fixtures and older adapters still work.
+   */
+  readKey?(extensionId: string, key: string): unknown;
+  writeKey?(extensionId: string, key: string, value: unknown): void;
+  removeKey?(extensionId: string, key: string): void;
 };
 
 export type V2JobReporter = {
@@ -161,6 +171,13 @@ export type V2OperationFactoryArgs = {
 
 export type V2LibraryOperations = {
   getFile(id: string): IndexedAudioFile | null;
+  /**
+   * Read many Library records in one bounded round-trip. Returns live
+   * records only and preserves the caller's id order (unknown ids are
+   * omitted). Used for batch workflows such as post-scan tagging, where a
+   * per-id lookup is the N+1 the operation exists to remove.
+   */
+  getFiles(ids: string[]): IndexedAudioFile[];
   listPage(
     cursor?: string | null,
     limit?: number,
@@ -174,7 +191,18 @@ export type V2SelectionOperations = {
 
 export type V2FileOperations = {
   readFile(fileId: string): Promise<Uint8Array>;
-  copyToOutput(fileId: string, outputName: string, grantId: string): Promise<{ path: string }>;
+  /**
+   * Copy one Library file into a destination grant. `options.subdirectory`
+   * names a single existing folder below the grant root (never more than one
+   * segment, and still authorized against the grant root), so one grant can
+   * hold a folder per operation without widening what it covers.
+   */
+  copyToOutput(
+    fileId: string,
+    outputName: string,
+    grantId: string,
+    options?: { subdirectory?: string },
+  ): Promise<{ path: string }>;
   createOutputText(grantId: string, name: string, text: string): Promise<{ path: string }>;
   /**
    * Copy a file from a readable source grant into a writable destination
@@ -189,6 +217,14 @@ export type V2FileOperations = {
     outputName: string,
     destGrantId: string,
   ): Promise<{ path: string }>;
+  /**
+   * Delete one file the extension wrote into a destination grant. The
+   * name is a single file name resolved inside that grant root (never
+   * the root itself, never outside it), the entry must still exist, and
+   * the grant must still belong to this extension. Used for undoing a
+   * copy the tool itself made (Drop Rules undo), not for Library files.
+   */
+  deleteOutput(grantId: string, name: string): Promise<{ path: string }>;
 };
 
 export type V2ArchiveOperations = {
@@ -255,6 +291,22 @@ function checkOutputName(name: string): void {
     throw new V2OperationError(
       "input-invalid",
       `Output name ${JSON.stringify(name)} must be a single file name without path separators or "..".`,
+    );
+  }
+}
+
+/** One folder segment below a grant root; never a path, never a traversal. */
+function checkOutputSubdirectory(directory: string): void {
+  checkKey(directory, "Output subdirectory");
+  if (
+    directory.includes("/") ||
+    directory.includes("\\") ||
+    directory === "." ||
+    directory === ".."
+  ) {
+    throw new V2OperationError(
+      "input-invalid",
+      `Output subdirectory ${JSON.stringify(directory)} must be a single folder name without path separators or "..".`,
     );
   }
 }
@@ -343,12 +395,19 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
     return authorized.canonicalPath;
   };
 
-  const writableDestination = async (grantId: string, name: string): Promise<string> => {
+  const writableDestination = async (
+    grantId: string,
+    name: string,
+    subdirectory?: string,
+  ): Promise<string> => {
     const authorized = grants.authorize(grantId, extensionId, args.now);
     if (!authorized.ok) {
       throw new V2OperationError("permission-denied", authorized.message);
     }
-    const candidate = `${authorized.grant.rootPath.replace(/[\\/]+$/, "")}/${name}`;
+    const root = authorized.grant.rootPath.replace(/[\\/]+$/, "");
+    const candidate = subdirectory
+      ? `${root}/${subdirectory}/${name}`
+      : `${root}/${name}`;
     const resolved = await authorizeV2WritablePath(candidate, authorized.grant.rootPath, files.pathIo());
     if (!resolved.ok) {
       throw new V2OperationError("permission-denied", `Output ${JSON.stringify(name)} is not writable: ${resolved.message}`);
@@ -372,6 +431,33 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         require("library:read");
         const record = library.getFileById(id);
         return record && record.removedAt === null ? record : null;
+      },
+      getFiles(ids: string[]): IndexedAudioFile[] {
+        require("library:read");
+        if (!Array.isArray(ids)) {
+          throw new V2OperationError("input-invalid", "Sound IDs must be an array of strings.");
+        }
+        const clean: string[] = [];
+        const seen = new Set<string>();
+        for (const id of ids) {
+          if (typeof id !== "string" || id.length === 0) {
+            throw new V2OperationError("input-invalid", "Sound IDs must be non-empty strings.");
+          }
+          if (seen.has(id)) continue;
+          seen.add(id);
+          clean.push(id);
+        }
+        if (clean.length === 0) return [];
+        const byId = new Map(
+          library
+            .getFilesByIds(clean)
+            .filter((record) => record.removedAt === null)
+            .map((record) => [record.id, record]),
+        );
+        return clean.flatMap((id) => {
+          const record = byId.get(id);
+          return record ? [record] : [];
+        });
       },
       listPage(cursor: string | null = null, limit = 100) {
         require("library:read");
@@ -415,12 +501,19 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         const canonical = await readableSource(liveRecord(fileId));
         return files.readFileBytes(canonical);
       },
-      async copyToOutput(fileId: string, outputName: string, grantId: string): Promise<{ path: string }> {
+      async copyToOutput(
+        fileId: string,
+        outputName: string,
+        grantId: string,
+        options?: { subdirectory?: string },
+      ): Promise<{ path: string }> {
         require("files:copy");
         jobs.throwIfCancelled();
         checkOutputName(outputName);
+        const subdirectory = options?.subdirectory;
+        if (subdirectory !== undefined) checkOutputSubdirectory(subdirectory);
         const canonical = await readableSource(liveRecord(fileId));
-        const dest = await writableDestination(grantId, outputName);
+        const dest = await writableDestination(grantId, outputName, subdirectory);
         await files.copyFile(canonical, dest);
         track(dest);
         return { path: dest };
@@ -480,6 +573,38 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
         await files.copyFile(source.canonicalPath, dest);
         track(dest);
         return { path: dest };
+      },
+      async deleteOutput(grantId: string, name: string): Promise<{ path: string }> {
+        require("files:delete");
+        jobs.throwIfCancelled();
+        checkOutputName(name);
+        const authorized = grants.authorize(grantId, extensionId, args.now);
+        if (!authorized.ok) {
+          throw new V2OperationError("permission-denied", authorized.message);
+        }
+        const candidate = `${authorized.grant.rootPath.replace(/[\\/]+$/, "")}/${name}`;
+        const resolved = await authorizeV2WritablePath(
+          candidate,
+          authorized.grant.rootPath,
+          files.pathIo(),
+        );
+        if (!resolved.ok) {
+          throw new V2OperationError(
+            "permission-denied",
+            `Output ${JSON.stringify(name)} is not deletable: ${resolved.message}`,
+          );
+        }
+        if (!(await files.exists(resolved.canonicalPath))) {
+          throw new V2OperationError(
+            "input-invalid",
+            `Output ${JSON.stringify(name)} is no longer in the destination grant; refresh and retry.`,
+          );
+        }
+        await files.deleteFile(resolved.canonicalPath);
+        // A deleted path is no longer job-owned output: dispose must not
+        // report it as removed on a later cancellation.
+        owned.delete(resolved.canonicalPath);
+        return { path: resolved.canonicalPath };
       },
     },
     archive: {
@@ -588,16 +713,25 @@ export function createV2OperationServices(args: V2OperationFactoryArgs): V2Opera
     state: {
       read(key: string): unknown {
         checkKey(key, "State key");
+        if (extensionState.readKey) return extensionState.readKey(extensionId, key);
         return extensionState.readAll(extensionId)[key];
       },
       write(key: string, value: unknown): void {
         checkKey(key, "State key");
         assertSerializable(value, `State ${JSON.stringify(key)}`);
+        if (extensionState.writeKey) {
+          extensionState.writeKey(extensionId, key, value);
+          return;
+        }
         const current = extensionState.readAll(extensionId);
         extensionState.writeAll(extensionId, { ...current, [key]: value });
       },
       remove(key: string): void {
         checkKey(key, "State key");
+        if (extensionState.removeKey) {
+          extensionState.removeKey(extensionId, key);
+          return;
+        }
         const current = extensionState.readAll(extensionId);
         if (!(key in current)) return;
         const next = { ...current };
@@ -665,6 +799,7 @@ export function denyAllV2Operations(extensionId: string): V2OperationServices {
   return {
     library: {
       getFile: () => deny(),
+      getFiles: () => deny(),
       listPage: () => deny(),
     },
     selection: {
@@ -676,6 +811,7 @@ export function denyAllV2Operations(extensionId: string): V2OperationServices {
       copyToOutput: () => denyAsync(),
       createOutputText: () => denyAsync(),
       copyFromSource: () => denyAsync(),
+      deleteOutput: () => denyAsync(),
     },
     archive: {
       createZip: () => denyAsync(),

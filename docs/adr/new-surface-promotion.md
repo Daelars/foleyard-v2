@@ -5,8 +5,8 @@ component library (`src/components/variant-i/`) and verified against the
 previous app with real library data, a live desktop session, and
 fixed-viewport visual evidence (the coverage record is archived in the
 `Daelars/foleyard-archive` checkout).
-The rebuilt surface now serves `/` from `src/app/(variant-i)/page.tsx`, with
-route-local presentation adapters in `src/app/(variant-i)/components/` and
+The rebuilt surface now serves `/` from `src/app/(v8-redesign)/page.tsx`, with
+route-local presentation adapters in `src/app/(v8-redesign)/components/` and
 the library stylesheet owned by `src/components/variant-i/styles.css`.
 
 The previous workspace and its component tree were deleted after the

@@ -1,0 +1,390 @@
+/*
+ * Organize in the V8 visual language (V8 redesign, piece 3).
+ *
+ * Values are ported from the prototype's `v8-manage.css` (`v8-org`), `v8.css`
+ * (`v8-btn`, `v8-dot`, `v8-swatches`, `v8-confirm`) and `v3-redesign/v3.css`
+ * (`fy-filter`, the mono step). One list, two kinds, 40px rows with one
+ * right-hand slot: the count yields to the verbs on hover, and a mode that
+ * needs an answer takes the slot in place.
+ */
+
+.v8o {
+  display: flex;
+  min-height: 0;
+  height: 100%;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 820px;
+  padding: 20px 24px 0;
+}
+
+/* The prototype's `.mono`: tabular figures on the app's mono stack. */
+.v8o .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* --- Header ---------------------------------------------------------------- */
+
+.v8o-head {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.v8o-tabs {
+  display: inline-flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.v8o-tabs button {
+  display: inline-flex;
+  height: 32px;
+  align-items: baseline;
+  gap: 7px;
+  padding: 6px 10px 0;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.v8o-tabs button span {
+  color: var(--fy-text-4);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.v8o-tabs button:hover,
+.v8o-tabs button[data-on="true"] {
+  color: var(--fy-text-1);
+}
+
+/* The prototype's `.fy-filter fy-filter--library` at `.v8-org-search`'s width. */
+.v8o-filter {
+  display: flex;
+  width: 200px;
+  height: 44px;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--fy-panel);
+  color: var(--fy-text-3);
+  transition: background-color 120ms ease;
+}
+
+.v8o-filter:focus-within {
+  background: var(--fy-raised);
+}
+
+.v8o-filter svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  stroke-width: 1.6;
+}
+
+.v8o-filter input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: none;
+  color: var(--fy-text-1);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.v8o-filter input::placeholder {
+  color: var(--fy-text-4);
+}
+
+.v8o-filter input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.v8o-btn {
+  display: inline-flex;
+  height: 28px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+  font-size: 12px;
+}
+
+.v8o-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.v8o-btn svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.8;
+}
+
+/* --- List ------------------------------------------------------------------ */
+
+.v8o-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+  padding-bottom: 240px;
+}
+
+.v8o-row {
+  display: flex;
+  height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+
+.v8o-row:hover,
+.v8o-row[data-mode] {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.v8o-name {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8o-row:not(:has(.v8o-meta)) .v8o-name {
+  flex: 1;
+}
+
+.v8o-open {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  font: inherit;
+}
+
+.v8o-open:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--fy-line-strong);
+  text-underline-offset: 3px;
+}
+
+.v8o-open svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--fy-text-4);
+  stroke-width: 1.6;
+}
+
+.v8o-meta {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--fy-text-4);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8o-meta .v8o-input {
+  min-width: 160px;
+}
+
+.v8o-filter-value {
+  color: var(--fy-text-3);
+  font-size: 11px;
+}
+
+.v8o-filter-value:hover {
+  color: var(--fy-text-1);
+}
+
+.v8o-count {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-size: 11px;
+}
+
+/* Count and verbs share one slot: hover swaps one for the other. */
+.v8o-acts {
+  display: none;
+  gap: 1px;
+}
+
+.v8o-row:hover .v8o-acts,
+.v8o-row:focus-within .v8o-acts {
+  display: inline-flex;
+}
+
+.v8o-row:hover .v8o-count,
+.v8o-row:focus-within .v8o-count {
+  display: none;
+}
+
+.v8o-act {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fy-text-3);
+  outline: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8o-act:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.v8o-act svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+}
+
+/* --- Row modes ------------------------------------------------------------- */
+
+.v8o-input {
+  width: 100%;
+  min-width: 160px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--fy-canvas);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-1);
+  font-size: 13px;
+  outline: none;
+}
+
+.v8o-input:focus {
+  box-shadow: inset 0 0 0 1px var(--fy-focus);
+}
+
+.v8o-select {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--fy-canvas);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-1);
+  font-size: 12px;
+}
+
+.v8o-merge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A verb that needs an answer takes the row's right-hand slot in place. */
+.v8o-row > .v8o-swatches,
+.v8o-row > span[role="group"] {
+  margin-left: auto;
+}
+
+.v8o-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+  transition: transform 120ms ease;
+}
+
+.v8o-dot[data-empty="true"] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+button.v8o-dot:hover {
+  transform: scale(1.25);
+}
+
+.v8o-swatches {
+  display: inline-flex;
+  gap: 6px;
+  animation: v8o-in 120ms ease-out;
+}
+
+.v8o-swatches button {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  outline: none;
+}
+
+.v8o-swatches button[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--fy-shell),
+    0 0 0 3px var(--fy-text-2);
+}
+
+.v8o-empty {
+  padding: 8px;
+  color: var(--fy-text-4);
+  font-size: 13px;
+}
+
+/* The prototype's shared focus rule: a 2px ring, 2px outside, 4px corners. */
+.v8o-tabs button:focus-visible,
+.v8o-btn:focus-visible,
+.v8o-open:focus-visible,
+.v8o-filter-value:focus-visible,
+.v8o-act:focus-visible,
+.v8o-input:focus-visible,
+.v8o-filter input:focus-visible,
+button.v8o-dot:focus-visible,
+.v8o-swatches button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
+}
+
+@keyframes v8o-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8o-row,
+  .v8o-act,
+  .v8o-dot,
+  .v8o-filter {
+    transition: none;
+  }
+
+  .v8o-swatches {
+    animation: none;
+  }
+
+  button.v8o-dot:hover {
+    transform: none;
+  }
+}

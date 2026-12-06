@@ -1,5 +1,7 @@
 export {
   MAKE_PACK_V2_ID,
+  MAKE_PACK_V2_FORGET_PACK,
+  MAKE_PACK_V2_LIST_SHELF,
   MAKE_PACK_V2_SOURCE_SELECTION,
   MAKE_PACK_V2_SOURCE_SHELF,
   MAKE_PACK_V2_SOURCE_RECENT,
@@ -8,7 +10,19 @@ export {
   makePackV2ResultSchema,
   type MakePackV2Source,
   type MakePackV2Format,
-} from "./definition";export {
+} from "./definition";
+export {
+  MAX_PACK_HISTORY,
+  PACK_HISTORY_STATE_KEY,
+  forgetPackHistory,
+  packAgeLabel,
+  readPackHistory,
+  recordPackHistory,
+  type NewPackHistoryEntry,
+  type PackHistoryEntry,
+  type PackHistoryFormat,
+} from "./history";
+export {
   MANIFEST_NAME,
   MAX_PACK_FILES,
   MAX_PACK_NAME_LENGTH,
@@ -28,6 +42,8 @@ export {
 } from "./policy";
 export {
   registerMakePackV2Handlers,
+  runForgetPack,
+  runListShelf,
   runMakePackCommand,
   type MakePackV2Result,
 } from "./handlers";

@@ -145,10 +145,39 @@ export function useTags() {
         if (!res.ok) {
           throw new Error();
         }
+        // The rename retired the old name as an alias; the row shows it.
+        void loadTags();
         toast.success("Tag renamed");
       } catch {
         void loadTags();
         toast.error("Failed to rename tag");
+      }
+    },
+    [loadTags],
+  );
+
+  /** Move every attachment and retired name of `sourceId` into `targetId`. */
+  const mergeTags = useCallback(
+    async (sourceId: string, targetId: string) => {
+      if (sourceId === targetId) {
+        return false;
+      }
+      const target = tagsRef.current.find((tag) => tag.id === targetId);
+      try {
+        const res = await fetch("/api/tags", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tagId: sourceId, mergeInto: targetId }),
+        });
+        if (!res.ok) {
+          throw new Error();
+        }
+        void loadTags();
+        toast.success(target ? `Merged into #${target.name}` : "Tags merged");
+        return true;
+      } catch {
+        toast.error("Failed to merge tags");
+        return false;
       }
     },
     [loadTags],
@@ -180,6 +209,7 @@ export function useTags() {
     createTag,
     deleteTag,
     renameTag,
+    mergeTags,
     updateTagColor,
   };
 }

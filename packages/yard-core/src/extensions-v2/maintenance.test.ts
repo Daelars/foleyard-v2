@@ -19,6 +19,7 @@ import { fakePathIo } from "./test-helpers";
 
 function setup(overrides?: Partial<V2FolderFactoryArgs>) {
   const removed: string[] = [];
+  const listings: Array<{ path: string; withSizes: boolean | undefined }> = [];
   const files = new Map<string, V2DirectoryEntry[]>([
     [
       "/lib",
@@ -39,10 +40,19 @@ function setup(overrides?: Partial<V2FolderFactoryArgs>) {
     ],
   ]);
   const existing = ["/lib", "/lib/empty", "/lib/full", "/lib/a.mp3", "/media/inbox"];
+  const io = fakePathIo(existing);
+  const realpathCalls: string[] = [];
   const ports: V2FolderScanPorts = {
     libraryRoots: () => ["/lib"],
-    pathIo: () => fakePathIo(existing),
-    listDirectory: async (canonicalPath) => {
+    pathIo: () => ({
+      realpath: (candidate) => {
+        realpathCalls.push(candidate);
+        return io.realpath(candidate);
+      },
+      lstat: (candidate) => io.lstat(candidate),
+    }),
+    listDirectory: async (canonicalPath, options) => {
+      listings.push({ path: canonicalPath, withSizes: options?.withSizes });
       const entries = files.get(canonicalPath);
       if (!entries) throw new Error(`ENOENT: ${canonicalPath}`);
       return entries.map((entry) => ({ ...entry }));
@@ -60,7 +70,7 @@ function setup(overrides?: Partial<V2FolderFactoryArgs>) {
     now: "2026-09-06T00:00:00.000Z",
     ...overrides,
   });
-  return { operations, removed, sources };
+  return { operations, removed, listings, realpathCalls, sources };
 }
 
 describe("v2 folder permission confinement", () => {
@@ -113,6 +123,42 @@ describe("v2 listFolder", () => {
     expect(page.entries).toHaveLength(V2_FOLDER_LIST_LIMIT);
     expect(page.total).toBe(V2_FOLDER_LIST_LIMIT + 50);
     expect(page.nextCursor).toBe(V2_FOLDER_LIST_LIMIT);
+  });
+
+  it("asks for names only unless sizes are requested, and lists a folder once per page walk", async () => {
+    const { operations, listings } = setup();
+    const first = await operations.listFolder({ path: "/lib", limit: 2 });
+    expect(first.entries.map((entry) => entry.size)).toEqual([10, null]);
+    const second = await operations.listFolder({
+      path: "/lib",
+      limit: 2,
+      cursor: first.nextCursor!,
+    });
+    expect(second.entries.map((entry) => entry.name)).toEqual(["full"]);
+    // Both pages came from one directory read.
+    expect(listings).toEqual([{ path: "/lib", withSizes: false }]);
+
+    await operations.listFolder({ path: "/lib", withSizes: true });
+    expect(listings.at(-1)).toEqual({ path: "/lib", withSizes: true });
+  });
+
+  it("resolves a Library root once per invocation but canonicalizes every folder", async () => {
+    const { operations, realpathCalls } = setup();
+    await operations.listFolder({ path: "/lib" });
+    await operations.listFolder({ path: "/lib/full" });
+    // "/lib" appears once as the candidate and once as the root, then the
+    // root resolution is reused for the second folder.
+    expect(realpathCalls.filter((candidate) => candidate === "/lib")).toHaveLength(2);
+    expect(realpathCalls.filter((candidate) => candidate === "/lib/full")).toHaveLength(1);
+  });
+
+  it("never serves the emptiness check from the page cache", async () => {
+    const { operations, listings, removed } = setup();
+    await operations.listFolder({ path: "/lib/empty" });
+    await operations.deleteEmptyFolder({ path: "/lib/empty" });
+    // Cached page happy path did not hide a second, fresh read before removal.
+    expect(listings.filter((listing) => listing.path === "/lib/empty")).toHaveLength(2);
+    expect(removed).toEqual(["/lib/empty"]);
   });
 
   it("denies folders outside the Library roots", async () => {

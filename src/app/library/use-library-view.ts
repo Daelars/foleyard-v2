@@ -10,6 +10,8 @@ import type { CollectionRecord } from "./types";
 
 export type { LibraryView };
 export type AutoTagPage = "coverage" | "origins";
+/** Organize's two lists; the sidebar's Tags row and Collections head name one. */
+export type OrganizeTab = "tags" | "collections";
 
 export interface LibraryViewState {
   currentView: LibraryView;
@@ -17,8 +19,15 @@ export interface LibraryViewState {
   selectedTagId: string | null;
   tagOrigin: TagOrigin | null;
   selectedDirectory: FileTableDirectory | null;
+  /**
+   * The All files view's folder toggle: off lists every indexed file flat,
+   * on shows the folder rows and breadcrumb at the library root.
+   */
+  browseFolders: boolean;
   searchQuery: string;
   autoTagPage: AutoTagPage;
+  /** Which Organize list opens; the pane owns the switch after mount. */
+  organizeTab: OrganizeTab;
 }
 
 export const initialLibraryViewState: LibraryViewState = {
@@ -27,8 +36,10 @@ export const initialLibraryViewState: LibraryViewState = {
   selectedTagId: null,
   tagOrigin: null,
   selectedDirectory: null,
+  browseFolders: false,
   searchQuery: "",
   autoTagPage: "coverage",
+  organizeTab: "tags",
 };
 
 function clearedSelection(state: LibraryViewState): LibraryViewState {
@@ -66,8 +77,15 @@ export function applyShowShelf(state: LibraryViewState): LibraryViewState {
   return { ...clearedSelection(state), currentView: "shelf" };
 }
 
-export function applyShowOrganize(state: LibraryViewState): LibraryViewState {
-  return { ...clearedSelection(state), currentView: "organize" };
+export function applyShowOrganize(
+  state: LibraryViewState,
+  tab: OrganizeTab = "tags",
+): LibraryViewState {
+  return {
+    ...clearedSelection(state),
+    currentView: "organize",
+    organizeTab: tab,
+  };
 }
 
 export function applyShowAutoTag(state: LibraryViewState): LibraryViewState {
@@ -96,6 +114,25 @@ export function applyNavigateDirectory(
     ...clearedSelection(state),
     currentView: directory ? "directory" : "all",
     selectedDirectory: directory,
+  };
+}
+
+/**
+ * Flip the All files folder mode. Turning it off leaves any open folder and
+ * returns to the flat list; turning it on keeps the current folder.
+ */
+export function applyToggleBrowseFolders(
+  state: LibraryViewState,
+): LibraryViewState {
+  const browseFolders = !state.browseFolders;
+  return {
+    ...state,
+    browseFolders,
+    selectedDirectory: browseFolders ? state.selectedDirectory : null,
+    currentView:
+      !browseFolders && state.currentView === "directory"
+        ? "all"
+        : state.currentView,
   };
 }
 
@@ -240,8 +277,8 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     notifyNavigated();
   }, [notifyNavigated, shelfAvailable]);
 
-  const showOrganize = useCallback(() => {
-    setViewState((prev) => applyShowOrganize(prev));
+  const showOrganize = useCallback((tab: OrganizeTab = "tags") => {
+    setViewState((prev) => applyShowOrganize(prev, tab));
     notifyNavigated();
   }, [notifyNavigated]);
 
@@ -252,6 +289,11 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
 
   const setAutoTagPage = useCallback((page: AutoTagPage) => {
     setViewState((prev) => ({ ...prev, autoTagPage: page }));
+  }, []);
+
+  /** The Organize pane's own tab switch feeds back into the stored list. */
+  const setOrganizeTab = useCallback((tab: OrganizeTab) => {
+    setViewState((prev) => ({ ...prev, organizeTab: tab }));
   }, []);
 
   const handleFilterTag = useCallback((id: string | null) => {
@@ -286,6 +328,11 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     [notifyNavigated],
   );
 
+  const toggleBrowseFolders = useCallback(() => {
+    setViewState((prev) => applyToggleBrowseFolders(prev));
+    notifyNavigated();
+  }, [notifyNavigated]);
+
   /** Organization slice calls back when the selected collection is gone. */
   const clearCollectionSelection = useCallback(() => {
     setViewState((prev) => ({ ...prev, selectedCollection: null, currentView: "all" }));
@@ -310,6 +357,7 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     selectedTagId,
     tagOrigin,
     selectedDirectory,
+    browseFolders: viewState.browseFolders,
     searchQuery,
     setSearchQuery,
     debouncedSearchQuery,
@@ -321,10 +369,13 @@ export function useLibraryView(callbacks: LibraryViewCallbacks = {}) {
     showAutoTag,
     autoTagPage,
     setAutoTagPage,
+    organizeTab: viewState.organizeTab,
+    setOrganizeTab,
     handleFilterTag,
     handleFilterTagOrigin,
     showCollection,
     navigateDirectory,
+    toggleBrowseFolders,
     clearCollectionSelection,
     restoreCollectionSelection,
     enterView,

@@ -95,16 +95,92 @@ export function createV2SettingsPorts(): V2SettingsPorts {
 export function createV2ExtensionStatePorts(): V2ExtensionStatePorts {
   return {
     readAll: (extensionId) => {
-      const stored = readRow(`v2state:${extensionId}`);
-      return typeof stored === "object" && stored !== null
-        ? (stored as Record<string, unknown>)
-        : {};
+      migrateLegacyState(extensionId);
+      const merged: Record<string, unknown> = {};
+      const legacy = readRow(stateRowKey(extensionId));
+      if (typeof legacy === "object" && legacy !== null && !Array.isArray(legacy)) {
+        Object.assign(merged, legacy as Record<string, unknown>);
+      }
+      const prefix = stateKeyPrefix(extensionId);
+      for (const rowKey of listV2SettingsKeys(prefix)) {
+        const value = readRow(rowKey);
+        if (value !== undefined) merged[rowKey.slice(prefix.length)] = value;
+      }
+      return merged;
     },
     writeAll: (extensionId, state) => {
-      writeRow(`v2state:${extensionId}`, state);
+      // Whole-blob replacement is the workflow-store contract. Per-key rows
+      // would otherwise shadow the new envelope, so clear them first.
+      for (const rowKey of listV2SettingsKeys(stateKeyPrefix(extensionId))) {
+        deleteV2SettingsRow(rowKey);
+      }
+      writeRow(stateRowKey(extensionId), state);
+      migratedState.add(extensionId);
+      getV2Events().emit("state-changed", extensionId);
+    },
+    readKey: (extensionId, key) => {
+      migrateLegacyState(extensionId);
+      const stored = readRow(stateKeyRow(extensionId, key));
+      if (stored !== undefined) return stored;
+      const legacy = readRow(stateRowKey(extensionId));
+      return typeof legacy === "object" && legacy !== null && !Array.isArray(legacy)
+        ? (legacy as Record<string, unknown>)[key]
+        : undefined;
+    },
+    writeKey: (extensionId, key, value) => {
+      migrateLegacyState(extensionId);
+      writeRow(stateKeyRow(extensionId, key), value);
+      getV2Events().emit("state-changed", extensionId);
+    },
+    removeKey: (extensionId, key) => {
+      migrateLegacyState(extensionId);
+      deleteV2SettingsRow(stateKeyRow(extensionId, key));
       getV2Events().emit("state-changed", extensionId);
     },
   };
+}
+
+/** `v2state:<extensionId>` holds the legacy whole-extension blob. */
+function stateRowKey(extensionId: string): string {
+  return `v2state:${extensionId}`;
+}
+
+/** `v2state:<extensionId>:key:<stateKey>` narrows each state key to its own row. */
+function stateKeyRow(extensionId: string, key: string): string {
+  return `${stateKeyPrefix(extensionId)}${key}`;
+}
+
+function stateKeyPrefix(extensionId: string): string {
+  return `v2state:${extensionId}:key:`;
+}
+
+const migratedState = new Set<string>();
+
+/**
+ * One-time upgrade from the legacy 141–203 KB blob to one row per key.
+ * Runs before the first read or write per extension in this process; a
+ * crash mid-migration leaves both forms readable (per-key rows win), and a
+ * retry skips the keys the blob no longer holds.
+ */
+function migrateLegacyState(extensionId: string): void {
+  if (migratedState.has(extensionId)) return;
+  migratedState.add(extensionId);
+  const legacy = readRow(stateRowKey(extensionId));
+  if (legacy === undefined) return;
+  if (
+    typeof legacy !== "object" ||
+    legacy === null ||
+    Array.isArray(legacy) ||
+    // Versioned workflow envelope (V2WorkflowStateStore): keep it in one
+    // row; its migrations own the whole document.
+    Object.prototype.hasOwnProperty.call(legacy, "__v2envelope")
+  ) {
+    return;
+  }
+  for (const [key, value] of Object.entries(legacy as Record<string, unknown>)) {
+    writeRow(stateKeyRow(extensionId, key), value);
+  }
+  deleteV2SettingsRow(stateRowKey(extensionId));
 }
 
 /**

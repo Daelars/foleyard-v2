@@ -1,5 +1,5 @@
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
-import type { AudioFile, IndexedAudioFile, FileSearchQuery, TagOrigin } from "@yard-core";
+import { and, asc, count, desc, eq, exists, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import type { AudioFile, IndexedAudioFile, FileSearchQuery, ScanExistingFileRow, TagOrigin } from "@yard-core";
 import { normalizeDirectoryPath } from "@yard-core";
 import { decodeFileCursor, fileKeysetFilter } from "../file-cursor";
 import { filenameSearch, hasFilenameFts } from "../filename-search";
@@ -35,13 +35,26 @@ function tagIdSubselect(context: FileRepositoryContext, tagId: string) {
   );
 }
 
-function tagOriginSubselect(context: FileRepositoryContext, origin: TagOrigin) {
-  return inArray(
-    schema.files.id,
+/**
+ * A file belongs to an origin when it has any attachment of that origin.
+ * `EXISTS` probes the attachments of one candidate file through the
+ * `file_tags` primary key `(file_id, tag_id)` and stops at the first match.
+ * The previous `id IN (SELECT file_id FROM file_tags WHERE origin = ?)`
+ * materialized the whole origin population for every count and page. The
+ * probe needs no origin index: it is an equality lookup on `file_id`, and the
+ * origin column is read once per candidate row.
+ */
+function tagOriginFilter(context: FileRepositoryContext, origin: TagOrigin) {
+  return exists(
     context.db
       .select({ fileId: schema.fileTags.fileId })
       .from(schema.fileTags)
-      .where(eq(schema.fileTags.origin, origin)),
+      .where(
+        and(
+          eq(schema.fileTags.fileId, schema.files.id),
+          eq(schema.fileTags.origin, origin),
+        ),
+      ),
   );
 }
 
@@ -110,7 +123,7 @@ function buildFileFilters(
   }
 
   if (tagOrigin) {
-    filters.push(tagOriginSubselect(context, tagOrigin));
+    filters.push(tagOriginFilter(context, tagOrigin));
   }
 
   if (query) {
@@ -240,6 +253,33 @@ function getOrderedPrefixFastPath(
   return rows.length === limit ? rows : null;
 }
 
+/**
+ * List-row projection. A browse page does not read `created_at`, so it stays
+ * out of the wire payload, and `removed_at` is always null unless the request
+ * asks for removed files. Both are still present on the single-record
+ * hydration path (`getFilesByIds` → `/api/files?ids=`), which the Dossier and
+ * the shelf use. `path` stays: the row's Copy path action and the Dossier
+ * sleeve read it from the row itself.
+ */
+function fileListColumns(includeRemovedAt: boolean) {
+  return {
+    id: schema.files.id,
+    path: schema.files.path,
+    filename: schema.files.filename,
+    libraryRoot: schema.files.libraryRoot,
+    directory: schema.files.directory,
+    format: schema.files.format,
+    duration: schema.files.duration,
+    sampleRate: schema.files.sampleRate,
+    bitDepth: schema.files.bitDepth,
+    channels: schema.files.channels,
+    fileSize: schema.files.fileSize,
+    mtimeMs: schema.files.mtimeMs,
+    isFavorite: schema.files.isFavorite,
+    ...(includeRemovedAt ? { removedAt: schema.files.removedAt } : {}),
+  };
+}
+
 export function getFiles(context: FileRepositoryContext, options?: FileSearchQuery): AudioFile[] {
     const {
       query,
@@ -270,23 +310,7 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
       });
 
       const rows = context.db
-        .select({
-          id: schema.files.id,
-          path: schema.files.path,
-          filename: schema.files.filename,
-          libraryRoot: schema.files.libraryRoot,
-          directory: schema.files.directory,
-          format: schema.files.format,
-          duration: schema.files.duration,
-          sampleRate: schema.files.sampleRate,
-          bitDepth: schema.files.bitDepth,
-          channels: schema.files.channels,
-          fileSize: schema.files.fileSize,
-          mtimeMs: schema.files.mtimeMs,
-          isFavorite: schema.files.isFavorite,
-          removedAt: schema.files.removedAt,
-          createdAt: schema.files.createdAt,
-        })
+        .select(fileListColumns(showRemoved === true))
         .from(schema.fileCollections)
         .innerJoin(schema.files, eq(schema.fileCollections.fileId, schema.files.id))
         .where(and(...collectionFilters))
@@ -318,7 +342,14 @@ export function getFiles(context: FileRepositoryContext, options?: FileSearchQue
 
     const filters = buildFileFilters(context, filterOptions);
 
-    return selectAudioFiles(context, filters, orderBy, limit, offset);
+    return context.db
+      .select(fileListColumns(showRemoved === true))
+      .from(schema.files)
+      .where(filters.length ? and(...filters) : undefined)
+      .orderBy(...orderBy)
+      .limit(limit)
+      .offset(offset)
+      .all() as AudioFile[];
   }
 
 export function getFileCount(context: FileRepositoryContext, options?: FileSearchQuery): number {
@@ -387,6 +418,39 @@ export function getScanCleanupRows(context: FileRepositoryContext): Array<{
       .all() as Array<{ path: string; libraryRoot: string | null; removedAt: string | null }>;
   }
 
+/**
+ * Narrow scan projection for reconcile: identity, removal state and the
+ * recorded metadata outcome. Raw select without Drizzle mapping, chunked under
+ * the bind-variable ceiling.
+ */
+export function getScanExistingRows(
+  context: FileRepositoryContext,
+  paths: string[],
+): ScanExistingFileRow[] {
+  if (paths.length === 0) {
+    return [];
+  }
+
+  const rows: ScanExistingFileRow[] = [];
+  const chunkSize = Math.max(1, SQLITE_MAX_VARIABLES - 1);
+
+  for (const chunk of chunkArray(paths, chunkSize)) {
+    const placeholders = chunk.map(() => "?").join(", ");
+    const statement = context.sqlite.prepare(
+      `SELECT id, path, library_root AS libraryRoot, directory, duration,
+              file_size AS fileSize, mtime_ms AS mtimeMs, removed_at AS removedAt,
+              metadata_outcome_size AS metadataOutcomeSize,
+              metadata_outcome_mtime_ms AS metadataOutcomeMtimeMs,
+              metadata_outcome_version AS metadataOutcomeVersion
+       FROM files
+       WHERE path IN (${placeholders})`,
+    );
+    rows.push(...(statement.all(...chunk) as ScanExistingFileRow[]));
+  }
+
+  return rows;
+}
+
 export function getFileById(context: FileRepositoryContext, id: string): IndexedAudioFile | null {
   return (context.db.select().from(schema.files).where(eq(schema.files.id, id)).get() ?? null) as IndexedAudioFile | null;
 }
@@ -395,16 +459,6 @@ export function getFileById(context: FileRepositoryContext, id: string): Indexed
  * Live files touched by the scan that started at `sinceIso`: the
  * post-scan auto-tag trigger's arrival list. Removed files never qualify.
  */
-export function getFileIdsScannedSince(context: FileRepositoryContext, sinceIso: string): string[] {
-  return context.db
-    .select({ id: schema.files.id })
-    .from(schema.files)
-    .where(and(gte(schema.files.lastScannedAt, sinceIso), isNull(schema.files.removedAt)))
-    .orderBy(asc(schema.files.id))
-    .all()
-    .map((row) => row.id);
-}
-
 export function getFileByPath(context: FileRepositoryContext, filePath: string): IndexedAudioFile | null {
     return (context.db.select().from(schema.files).where(eq(schema.files.path, filePath)).get() ?? null) as IndexedAudioFile | null;
   }

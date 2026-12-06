@@ -11,6 +11,7 @@ import {
   persistRemoveDefault,
   type RemoveDefault,
 } from "@/components/Shortcuts/shortcuts";
+import type { SettingsTab } from "@/components/settings/types";
 import { CURRENT_ONBOARDING_VERSION } from "./types";
 
 export interface LibrarySettings {
@@ -61,6 +62,7 @@ export function useSettingsScan(callbacks: SettingsScanCallbacks) {
   const [scanStatus, setScanStatus] = useState<ScanStatusResponse>(emptyScanStatus);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("library");
   const [removeDefault, setRemoveDefault] =
     useState<RemoveDefault>(loadRemoveDefault);
   const { zoom, setZoom: handleUpdateZoom } = useZoom();
@@ -226,7 +228,16 @@ export function useSettingsScan(callbacks: SettingsScanCallbacks) {
     persistRemoveDefault(value);
   }, []);
 
-  const openSettings = useCallback(() => setShowSettings(true), []);
+  const openSettings = useCallback(() => {
+    setSettingsTab("library");
+    setShowSettings(true);
+  }, []);
+
+  /** Open Settings on a specific tab (the V8 sidebar's Manage extensions). */
+  const openSettingsTab = useCallback((tab: SettingsTab) => {
+    setSettingsTab(tab);
+    setShowSettings(true);
+  }, []);
 
   useScanPolling(
     scanStatus,
@@ -252,6 +263,8 @@ export function useSettingsScan(callbacks: SettingsScanCallbacks) {
     showSettings,
     setShowSettings,
     openSettings,
+    openSettingsTab,
+    settingsTab,
     removeDefault,
     zoom,
     handleUpdateZoom,

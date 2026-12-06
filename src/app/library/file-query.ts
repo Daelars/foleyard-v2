@@ -26,6 +26,8 @@ export interface FilesQueryInput {
   tagOrigin: TagOrigin | null;
   directory: { libraryRoot: string; directory: string | null } | null;
   libraryRoots: string[];
+  /** All files view: show folder rows at the library root instead of the flat list. */
+  browseFolders: boolean;
   /** Server-side ordering; the server pages in this order. */
   sort: { key: FileSortKey; dir: FileSortDir };
 }
@@ -64,11 +66,17 @@ export function describeFilesQuery(input: FilesQueryInput): FilesQuery {
         params.set("atLibraryRoot", "true");
       }
     } else if (input.view === "all") {
-      if (input.libraryRoots.length !== 1) {
-        return { kind: "empty" };
+      // Flat All files lists every indexed file across the roots; folder
+      // mode stops at the library root and lets /api/directories carry the
+      // folder rows. Multiple roots have no single root level, so that level
+      // is the root rows themselves.
+      if (input.browseFolders) {
+        if (input.libraryRoots.length !== 1) {
+          return { kind: "empty" };
+        }
+        params.set("libraryRoot", input.libraryRoots[0]);
+        params.set("atLibraryRoot", "true");
       }
-      params.set("libraryRoot", input.libraryRoots[0]);
-      params.set("atLibraryRoot", "true");
     }
   }
 

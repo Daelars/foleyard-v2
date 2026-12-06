@@ -1,16 +1,44 @@
 import { spawn } from "node:child_process";
-import ffmpegPath from "ffmpeg-static";
+
+import { resolveFfmpegExecutable } from "./ffmpeg";
+import { createPcmCollector } from "./pcm-stream";
+
+export type DecodeOptions = {
+  /** Output channel count. Defaults to 1. */
+  channels?: number;
+  /** Output sample rate in Hz. Defaults to 48 kHz. */
+  sampleRate?: number;
+  /** Hard stop for a stuck decoder. Defaults to five minutes. */
+  timeoutMs?: number;
+};
 
 /**
- * Decode a Library file to mono 48 kHz float samples for inference
- * (#195). CLAP eats 48 kHz mono; ffmpeg (already a dependency for the
- * waveform path) converts anything it can open, resamples, and
- * downmixes. Files ffmpeg cannot open fail with a reason naming the
- * file instead of stalling the job.
+ * Decode a Library file to de-interleaved float samples with ffmpeg.
+ *
+ * Analysis needs the real channel count and a known rate: CLAP wants mono
+ * 48 kHz, while waveform-independent inspection wants stereo 48 kHz. Files
+ * ffmpeg cannot open fail with a reason naming the file instead of stalling
+ * the job.
+ *
+ * Samples stream straight from the decoder into one growing interleaved
+ * store (see `pcm-stream.ts`) rather than being held as pipe chunks and
+ * `Buffer.concat`-ed, so peak memory is about one copy plus the result
+ * instead of three times the decoded size.
  */
-export async function decodeToMono48k(filePath: string): Promise<Float32Array> {
-  if (!ffmpegPath) throw new Error("Audio decoding is unavailable on this platform");
-  const executable = ffmpegPath.replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
+export async function decodeToFloat32Channels(
+  filePath: string,
+  options: DecodeOptions = {},
+): Promise<Float32Array[]> {
+  const channelCount = options.channels ?? 1;
+  const sampleRate = options.sampleRate ?? 48_000;
+  if (!Number.isInteger(channelCount) || channelCount < 1) {
+    throw new Error("Channel count must be a positive integer");
+  }
+  if (!Number.isInteger(sampleRate) || sampleRate < 1) {
+    throw new Error("Sample rate must be a positive integer");
+  }
+
+  const executable = resolveFfmpegExecutable();
   const decoder = spawn(
     executable,
     [
@@ -30,9 +58,9 @@ export async function decodeToMono48k(filePath: string): Promise<Float32Array> {
       "-sn",
       "-dn",
       "-ac",
-      "1",
+      String(channelCount),
       "-ar",
-      "48000",
+      String(sampleRate),
       "-threads",
       "1",
       "-f",
@@ -47,30 +75,41 @@ export async function decodeToMono48k(filePath: string): Promise<Float32Array> {
     decoder.once("error", (error) => resolve({ code: null, error }));
     decoder.once("close", (code) => resolve({ code }));
   });
-  const timeout = setTimeout(() => decoder.kill(), 300_000);
+  const timeout = setTimeout(() => decoder.kill(), options.timeoutMs ?? 300_000);
   timeout.unref();
-  const chunks: Buffer[] = [];
+
+  const collector = createPcmCollector(channelCount);
   try {
     for await (const chunk of decoder.stdout) {
-      chunks.push(chunk as Buffer);
+      collector.push(chunk as Buffer);
     }
     const result = await exited;
     if (result.error) throw result.error;
     if (result.code !== 0) {
       throw new Error(`Could not decode ${filePath} for analysis (ffmpeg exited ${result.code})`);
     }
-    const bytes = Buffer.concat(chunks);
-    const samples = new Float32Array(bytes.length / 4);
-    for (let offset = 0; offset + 4 <= bytes.length; offset += 4) {
-      samples[offset / 4] = bytes.readFloatLE(offset);
-    }
-    if (samples.length === 0) {
+    const channels = collector.toChannels();
+    if (channels.length === 0) {
       throw new Error(`Could not decode ${filePath} for analysis (no audio)`);
     }
-    return samples;
+    return channels;
   } finally {
     clearTimeout(timeout);
     if (decoder.exitCode === null) decoder.kill();
     await exited;
   }
+}
+
+/** Decode to mono 48 kHz float samples for inference (#195). */
+export async function decodeToMono48k(filePath: string): Promise<Float32Array> {
+  const [mono] = await decodeToFloat32Channels(filePath, {
+    channels: 1,
+    sampleRate: 48_000,
+  });
+  return mono!;
+}
+
+/** Decode to stereo 48 kHz float samples. */
+export async function decodeToStereo48k(filePath: string): Promise<Float32Array[]> {
+  return decodeToFloat32Channels(filePath, { channels: 2, sampleRate: 48_000 });
 }

@@ -51,8 +51,22 @@ Do not use `build:desktop:disposable` for real user releases.
 
 ## Release Flow
 
-Everyday work happens on `development`. Cutting a release bumps the
-version, commits, tags, syncs `main`, and publishes in one command:
+Ongoing work lands on `development`. A release is prepared on a release
+branch cut from `main`, so the commit that ships descends from what `main`
+already records. The 0.2.0 release branch is:
+
+```bash
+git checkout -B feat/v8p-release feat/v8-port
+```
+
+`feat/v8-port` is the audited V8 port and descends from `main`.
+`release:cut` does not depend on the branch name: it pushes whichever
+branch it runs on, then fast-forwards `main` to the released commit. The
+one thing it requires is that the release commit contains `origin/main`;
+it aborts loudly when `main` has commits the release does not.
+
+Cutting a release bumps the version, commits, tags, syncs `main`, and
+publishes in one command:
 
 ```bash
 bun run release:cut            # patch
@@ -69,13 +83,17 @@ bun run release:cut -- 0.2.3
    installer all derive from it during the release build.
 3. Commits `Release x.y.z`.
 4. Creates annotated tag `vx.y.z`.
-5. Pushes the current branch (`development`).
+5. Pushes the current branch (the release branch).
 6. Fast-forwards `main` to the released commit and pushes it; aborts
    loudly if `main` has diverged.
 7. Pushes the tag last, triggering `.github/workflows/release.yml`.
 
-Afterwards `development` and `main` point at the same code. Keep
-committing to `development` and cut again when ready; the cycle repeats.
+Afterwards the release branch and `main` point at the same code.
+
+Branch state to be aware of when preparing 0.2.0: tags `v0.1.1` through
+`v0.1.8` sit on `development`, and `main` still ends at #196. The 0.2.0
+cut is the one that brings `main` forward to the release, so do not
+assume `main` already carries those tags.
 
 Lower-level variants if you only want to prepare, not publish:
 
@@ -89,6 +107,13 @@ bump when only `package.json` is modified. It updates root version
 fields in `package-lock.json` only when that file exists (this repo uses
 `bun.lock` and has no such file).
 
+## Release Notes
+
+`RELEASE-NOTES.md` is the release body for the version currently in
+`package.json`. Update it in the release commit — the workflow publishes
+that file verbatim as the GitHub release body (`body_path`), so a stale
+file ships stale notes. For 0.2.0 it describes the V8 redesign.
+
 ## GitHub Release Build
 
 The release workflow (`.github/workflows/release.yml`) runs:
@@ -99,7 +124,8 @@ bun run release:build
 ```
 
 then verifies `dist-electron/latest.yml` plus its installer and blockmap,
-and uploads `dist-electron/Foleyard-Setup-*.exe`,
+publishes the GitHub release with `RELEASE-NOTES.md` as its body, and
+uploads `dist-electron/Foleyard-Setup-*.exe`,
 `dist-electron/Foleyard-Setup-*.exe.blockmap`, and `dist-electron/latest.yml`
 as GitHub release assets.
 
@@ -167,10 +193,10 @@ completed file operations.
 ### Enabling and disabling v2 ports
 
 Every v2 port is disabled by default and changes nothing until both
-steps are done (shown for Make Pack v2; the other six follow the same
+steps are done (shown for Make Pack; the other six follow the same
 routes with their own IDs):
 
-1. Settings, Extensions, enable Make Pack v2 (or
+1. Settings, Extensions, enable Make Pack (or
    `PATCH /api/extensions-v2/extensions/make-pack-v2` with
    `{"enabled":true}`).
 2. Approve its declared permissions via the Approve button (or

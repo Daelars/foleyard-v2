@@ -63,6 +63,7 @@ the absolute path under the docs root, and reads it as UTF-8.
 ## Source map (real file paths)
 
 - `src/lib/documentation.ts` — registry, location resolution, allowlisted reader
+- `src/app/(v8-redesign)/components/dossier/dossier-pane.tsx` — the Dossier pane (`docs/dossier.md`)
 - `src/app/api/docs/route.ts` — location/list endpoint
 - `src/app/api/docs/[...id]/route.ts` — single-document endpoint
 - `CONTEXT-MAP.md` — context map (Application, Desktop runtime, Yard Core, Yard Tools)
@@ -79,15 +80,17 @@ the absolute path under the docs root, and reads it as UTF-8.
 | Scanning | `scanning` | current |
 | Metadata | `metadata` | current |
 | Playback and waveforms | `playback` | current |
+| Dossier (file detail pane) | `dossier` | current |
 | Search | `search` | current |
 | Collections | `collections` | current |
 | Filesystem | `filesystem` | current |
 | Settings | `settings` | current |
 | Database | `database` | current |
+| Dossier analysis | `dossier` | current |
 | Bundled extensions (retired v1 shape) | `extensions` | historical |
 | Extension authoring (v2 API) | `extensions-v2` | current |
 | Extension v1 retirement | `extensions-v2-migration` | current |
-| Make Pack v2 walkthrough | `extensions-v2-make-pack` | current |
+| Make Pack walkthrough | `extensions-v2-make-pack` | current |
 | Extension v2 troubleshooting | `extensions-v2-troubleshooting` | current |
 | Commands | `commands` | current |
 | Events | `events` | current |
@@ -98,9 +101,11 @@ the absolute path under the docs root, and reads it as UTF-8.
 | yard-core architecture | `architecture/yard-core` | current |
 | Extension architecture | `architecture/extensions` | current |
 | Filesystem access ADR | `adr/filesystem-access` | current |
+| Dossier analysis ADR | `adr/dossier-analysis` | current |
 | New surface promotion ADR | `adr/new-surface-promotion` | current |
 | Native discovery sidecar ADR | `adr/native-discovery` | current |
 | Native peaks sidecar ADR | `adr/native-peaks` | current |
+| Extension v2 shelf contract ADR | `adr/extension-v2-shelf-contract` | current |
 | Product overview | `readme` | current |
 
 ## Document status table
@@ -136,3 +141,5 @@ They are repository-run examples, not executable installed plugins.
 - `docs/quickstart.md` — first-run path through the guides
 - `docs/development.md` — setup, tests, coverage, release
 - `docs/adr/filesystem-access.md` — filesystem grants ADR
+- `docs/adr/dossier-analysis.md` — measured levels, regions and blind A/B
+- `docs/dossier.md` — the Dossier backend contracts and hooks

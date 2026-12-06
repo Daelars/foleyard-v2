@@ -20,7 +20,6 @@ export type BuiltinCommandContext = {
   shelfEnabled: boolean;
   autoTagEnabled: boolean;
 };
-
 export type BuiltinCommandDescriptor = {
   id: string;
   section: PaletteSection;
@@ -46,7 +45,12 @@ export type BuiltinCommandAction =
   | "stepPrev"
   | "toggleAutoplay"
   | "toggleFavoriteCurrent"
-  | "addCurrentToShelf";
+  | "addCurrentToShelf"
+  | "analyzeCurrentFile"
+  | "filterOriginAll"
+  | "filterOriginManual"
+  | "filterOriginRules"
+  | "filterOriginAi";
 
 export type BuiltinCommandHandlers = Record<BuiltinCommandAction, () => void>;
 
@@ -133,6 +137,44 @@ export const BUILTIN_COMMANDS: readonly BuiltinCommandDescriptor[] = [
     keywords: () => ["Shelf"],
     available: (context) => context.hasCurrentFile && context.shelfEnabled,
   },
+  {
+    id: "file:analyze",
+    section: "file",
+    hint: "file",
+    title: () => "Analyze current levels",
+    keywords: () => ["Analyze", "LUFS", "Loudness", "Peak", "True peak"],
+    available: (context) => context.hasCurrentFile,
+  },
+  // The library's tag-origin filter lived on the old page header's tab row.
+  // The V8 library header is a single bar, so the filter lives here instead.
+  {
+    id: "view:origin-all",
+    section: "view",
+    hint: "view",
+    title: () => "Filter tags: all origins",
+    keywords: () => ["Origin", "All origins", "Filter"],
+  },
+  {
+    id: "view:origin-manual",
+    section: "view",
+    hint: "view",
+    title: () => "Filter tags: manual only",
+    keywords: () => ["Origin", "Manual", "Filter"],
+  },
+  {
+    id: "view:origin-rules",
+    section: "view",
+    hint: "view",
+    title: () => "Filter tags: rules only",
+    keywords: () => ["Origin", "Rules", "Deterministic", "Filter"],
+  },
+  {
+    id: "view:origin-ai",
+    section: "view",
+    hint: "view",
+    title: () => "Filter tags: AI only",
+    keywords: () => ["Origin", "AI", "Semantic", "Filter"],
+  },
 ];
 
 /**
@@ -163,6 +205,11 @@ export const BUILTIN_COMMAND_ACTIONS: Record<string, BuiltinCommandAction> = {
   "transport:autoplay": "toggleAutoplay",
   "file:toggle-favorite": "toggleFavoriteCurrent",
   "file:add-to-shelf": "addCurrentToShelf",
+  "file:analyze": "analyzeCurrentFile",
+  "view:origin-all": "filterOriginAll",
+  "view:origin-manual": "filterOriginManual",
+  "view:origin-rules": "filterOriginRules",
+  "view:origin-ai": "filterOriginAi",
 };
 
 export function isBuiltinCommandId(id: string): boolean {

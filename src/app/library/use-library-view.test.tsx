@@ -41,3 +41,41 @@ describe("useLibraryView shelf availability", () => {
     expect(result.current.currentView).toBe("favorites");
   });
 });
+
+describe("useLibraryView browse folders", () => {
+  const dir = {
+    key: '["/lib","drums"]',
+    label: "drums",
+    libraryRoot: "/lib",
+    directory: "drums",
+    absolutePath: "/lib/drums",
+    isRoot: false,
+    showRoot: true,
+  };
+
+  it("flips the All files folder mode without leaving the view", () => {
+    const { result } = renderHook(() => useLibraryView());
+    expect(result.current.browseFolders).toBe(false);
+    act(() => {
+      result.current.toggleBrowseFolders();
+    });
+    expect(result.current.browseFolders).toBe(true);
+    expect(result.current.currentView).toBe("all");
+  });
+
+  it("returns to the flat list when folder mode closes inside a folder", () => {
+    const { result } = renderHook(() => useLibraryView());
+    act(() => {
+      result.current.toggleBrowseFolders();
+      result.current.navigateDirectory(dir);
+    });
+    expect(result.current.currentView).toBe("directory");
+    expect(result.current.selectedDirectory).toEqual(dir);
+    act(() => {
+      result.current.toggleBrowseFolders();
+    });
+    expect(result.current.browseFolders).toBe(false);
+    expect(result.current.currentView).toBe("all");
+    expect(result.current.selectedDirectory).toBeNull();
+  });
+});

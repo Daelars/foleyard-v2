@@ -1,0 +1,387 @@
+/*
+ * V8 extension shelf.
+ *
+ * Ported from the prototype's shelf grammar (`sidebar-v7/sv7.css` plus
+ * `sidebar-v7/sv7-c.css`, then `v8-redesign/v8.css` where it overrides):
+ *
+ *   head      32px, 12px medium label, hairline rule, 10.5px mono count
+ *   row       36px, 18px glyph tile, 9px gap, 8px inset, 6px radius
+ *   text      14px row / 12px status / 10.5px mono value
+ *   detail    24px lines inside 2px 8px 8px
+ *   more/tail 32px, baseline under the names (33px inside the column)
+ *
+ * Every colour is a `--fy-*` token from the variant I scope or a translucent
+ * white step, exactly like the prototype's own sheets.
+ */
+
+.v8sh {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--fy-text-1);
+}
+
+/* --- Head ------------------------------------------------------------------ */
+
+.v8sh-head {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.v8sh-head-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8sh-rule {
+  height: 1px;
+  flex: 1 1 auto;
+  min-width: 8px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* A job working: motion in the badge, not in the text. */
+.v8sh-pip {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--fy-text-2);
+  animation: v8sh-pip 1.8s ease-in-out infinite;
+}
+
+@keyframes v8sh-pip {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8sh-pip {
+    animation: none;
+  }
+}
+
+/* Counts are dim and mono: a number is a hint, not a status. */
+.v8sh-count {
+  flex: 0 0 auto;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* --- Rows ------------------------------------------------------------------ */
+
+.v8sh-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  list-style: none;
+}
+
+.v8sh-row {
+  position: relative;
+  border-radius: 6px;
+}
+
+.v8sh-row-main {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--fy-text-2);
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.v8sh-row-main:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--fy-focus);
+}
+
+.v8sh-row:hover .v8sh-row-main,
+.v8sh-row:focus-within .v8sh-row-main {
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--fy-text-1);
+}
+
+/* An open row's own fill carries the detail; the line above it stays flat. */
+.v8sh-row[data-open="true"] {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.v8sh-row[data-open="true"] > .v8sh-row-main {
+  background: transparent;
+  color: var(--fy-text-1);
+}
+
+/* The 18px slot, holding the tool's glyph rather than a word. */
+.v8sh-glyph {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-3);
+}
+
+.v8sh-glyph svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.8;
+}
+
+.v8sh-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  letter-spacing: -0.003em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The right slot: one word, in the same place the hover verbs take. */
+.v8sh-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.003em;
+  white-space: nowrap;
+  transition: opacity 120ms ease;
+}
+
+.v8sh-status[data-tone="info"] {
+  color: #8fb8e0;
+}
+
+.v8sh-status[data-tone="warn"] {
+  color: #d9a27f;
+}
+
+.v8sh-status[data-tone="danger"] {
+  color: var(--fy-danger);
+}
+
+.v8sh-status[data-tone="success"] {
+  color: var(--fy-success);
+}
+
+.v8sh-status[data-tone="muted"] {
+  color: var(--fy-text-4);
+}
+
+/* A plain value in the status slot: durations keep the mono face. */
+.v8sh-time {
+  flex: 0 0 auto;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* --- Verbs: the status's slot, on hover, focus or an open row -------------- */
+
+/* The status gives its space to the verbs the row can offer. */
+.v8sh-row:hover:has(.v8sh-acts) .v8sh-status,
+.v8sh-row:focus-within:has(.v8sh-acts) .v8sh-status {
+  opacity: 0;
+}
+
+.v8sh-acts {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  display: flex;
+  height: 36px;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.v8sh-row:hover > .v8sh-acts,
+.v8sh-row:focus-within > .v8sh-acts,
+.v8sh-row[data-open="true"] > .v8sh-acts,
+.v8sh-row[data-asking="true"] > .v8sh-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.v8sh-act {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fy-text-3);
+}
+
+.v8sh-act:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.v8sh-act:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--fy-focus);
+}
+
+.v8sh-act svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+}
+
+/* The open row reserves the verbs' width, so a long name never runs under. */
+.v8sh-row[data-open="true"] > .v8sh-row-main {
+  padding-right: 58px;
+}
+
+.v8sh-row[data-open="true"][data-acts="1"] > .v8sh-row-main {
+  padding-right: 34px;
+}
+
+/* The slot widens for the verb while a row confirms inline. */
+.v8sh-row[data-asking="true"] > .v8sh-row-main,
+.v8sh-row[data-open="true"][data-asking="true"] > .v8sh-row-main {
+  padding-right: 128px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* --- Detail lines ---------------------------------------------------------- */
+
+.v8sh-detail {
+  padding: 2px 8px 8px;
+}
+
+.v8sh-props {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+}
+
+.v8sh-prop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+
+.v8sh-prop-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8sh-prop-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fy-text-3);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8sh-prop-value[data-tone="warn"],
+.v8sh-prop[data-tone="warn"] .v8sh-prop-name {
+  color: #d9a27f;
+}
+
+.v8sh-prop-value[data-tone="danger"],
+.v8sh-prop[data-tone="danger"] .v8sh-prop-name {
+  color: var(--fy-danger);
+}
+
+/* --- Show N more and the tail verb ----------------------------------------- */
+
+.v8sh-more {
+  display: flex;
+  width: 100%;
+  height: 32px;
+  align-items: center;
+  padding: 0 8px 0 35px;
+  border-radius: 6px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  text-align: left;
+  transition: color 120ms ease;
+}
+
+.v8sh-more:hover {
+  color: var(--fy-text-1);
+}
+
+.v8sh-more:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--fy-focus);
+}
+
+.v8sh-tail {
+  display: flex;
+  align-items: center;
+}
+
+/* A tail verb that confirms turns its own 32px line into verb ✓ ✗. */
+.v8sh-tail[data-asking="true"] {
+  height: 32px;
+  justify-content: flex-end;
+  padding-right: 6px;
+}
+
+/* --- Empty and error ------------------------------------------------------- */
+
+.v8sh-empty {
+  margin: 0;
+  padding: 14px 8px;
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.v8sh-error {
+  margin: 0;
+  padding: 8px;
+  color: var(--fy-danger);
+  font-size: 12px;
+}

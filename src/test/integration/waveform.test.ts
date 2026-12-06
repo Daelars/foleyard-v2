@@ -143,3 +143,43 @@ it.each([
   expect(result.supported).toBe(true);
   expect(result.peaks).toEqual(expected);
 });
+
+it("never runs more than two generations at once and hands a released slot to the waiter", async () => {
+  let active = 0;
+  let peak = 0;
+  const releases: Array<() => void> = [];
+  const task = () => {
+    active++;
+    peak = Math.max(peak, active);
+    return new Promise<void>((resolve) => {
+      releases.push(() => {
+        active--;
+        resolve();
+      });
+    });
+  };
+
+  const first = withGenerationSlot(task);
+  const second = withGenerationSlot(task);
+  const queued = withGenerationSlot(task);
+  const alsoQueued = withGenerationSlot(task);
+  // Only two pooled tasks started; the other two are still waiting.
+  expect(active).toBe(2);
+  expect(releases).toHaveLength(2);
+
+  releases.shift()!();
+  await new Promise((resolve) => setImmediate(resolve));
+  // The freed slot moved straight to the first waiter, not to a new caller.
+  expect(active).toBe(2);
+  expect(releases).toHaveLength(2);
+
+  releases.shift()!();
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(active).toBe(2);
+
+  releases.shift()!();
+  releases.shift()!();
+  await Promise.all([first, second, queued, alsoQueued]);
+  expect(active).toBe(0);
+  expect(peak).toBe(2);
+});

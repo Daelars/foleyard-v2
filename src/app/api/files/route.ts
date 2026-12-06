@@ -3,9 +3,10 @@ import { readMutationBody } from "@/lib/api/body";
 import { mutationError } from "@/lib/api/errors";
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, parsePageInteger } from "@/lib/api/pagination";
 import { encodeFileCursor } from "@/lib/database/file-cursor";
+import type { TagOrigin } from "@yard-core";
 import { NextRequest, NextResponse } from 'next/server';
 import { deleteFiles } from '@/lib/files/delete-files';
-import { attachTagToFile, detachTagFromFile, getAttachmentsForFiles, getFileCount, getFiles, getFilesByIds, getTagsForFiles, setFavorites, setFileTagBatch, toggleFavorite } from '@/lib/db';
+import { attachTagToFile, detachTagFromFile, getAttachmentsForFiles, getCollectionsForFiles, getFileCount, getFiles, getFilesByIds, getTagsForFiles, setFavorites, setFileTagBatch, toggleFavorite } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,18 +53,23 @@ export async function GET(request: NextRequest) {
 
   // Fetch one extra row so `hasMore` is exact at page boundaries, then page
   // via keyset cursor when one is supplied and offset otherwise (#256).
+  // The scope filters are shared with the count so the header's total is the
+  // scope's whole population, not the length of this page.
+  const scopeFilters = {
+    query: query ?? undefined,
+    favorites: favorites === 'true',
+    collectionId,
+    directory,
+    libraryRoot,
+    atLibraryRoot,
+    tagId,
+    tagOrigin: origin as TagOrigin | null,
+    showRemoved,
+  };
   let probe;
   try {
     probe = getFiles({
-      query: query ?? undefined,
-      favorites: favorites === 'true',
-      collectionId,
-      directory,
-      libraryRoot,
-      atLibraryRoot,
-      tagId,
-      tagOrigin: origin,
-      showRemoved,
+      ...scopeFilters,
       limit: limit + 1,
       offset: cursor ? 0 : offset,
       ...(cursor ? { cursor } : {}),
@@ -94,6 +100,9 @@ export async function GET(request: NextRequest) {
     limit,
     offset,
     nextCursor,
+    // The scope's real population (every filter applied), for the library
+    // header's "N files" line; `files.length` is only this page.
+    total: getFileCount(scopeFilters),
     favoritesTotal: getFileCount({ favorites: true }),
     hasMore,
   });
@@ -103,6 +112,8 @@ function withTags<T extends { id: string }>(files: T[]) {
   const fileIds = files.map((f) => f.id);
   const tagsByFile = getTagsForFiles(fileIds);
   const attachmentsByFile = getAttachmentsForFiles(fileIds);
+  // The detail pane shows placement without a second request per row.
+  const collectionsByFile = getCollectionsForFiles(fileIds);
 
   return files.map((file) => {
     const origins = new Map(
@@ -116,6 +127,7 @@ function withTags<T extends { id: string }>(files: T[]) {
           ? { ...tag, origin: attachment.origin, confidence: attachment.confidence }
           : tag;
       }),
+      collections: collectionsByFile.get(file.id) ?? [],
     };
   });
 }
@@ -252,9 +264,9 @@ export async function DELETE(request: NextRequest) {
       return errorResponse('fileIds must be string[]', 400);
     }
 
-    const { removed, failed } = await deleteFiles(fileIds, permanent === true);
+    const { removed, failed, trashed, unlinked } = await deleteFiles(fileIds, permanent === true);
 
-    return NextResponse.json({ removed, failed });
+    return NextResponse.json({ removed, failed, trashed, unlinked });
   } catch (error) {
     return mutationError(error);
   }

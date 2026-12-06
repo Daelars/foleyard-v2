@@ -151,54 +151,83 @@ export async function generateWaveformNode(filePath: string): Promise<WaveformPe
     const counts = Array<number>(WAVEFORM_PEAK_COUNT).fill(0);
     const buffer = Buffer.alloc(Math.max(alignment, Math.floor(65536 / alignment) * alignment));
     let frame = 0;
-    if (format === 1 && bits === 16) {
-      // Specialized PCM16 reduction: decode through an Int16Array view and
-      // advance bin boundaries per run instead of per frame. Summation
-      // order (channel by channel, frame by frame) and per-channel counts
-      // stay identical to the generic loop below, so peaks match exactly.
-      // Other sample formats keep the generic path until measured.
-      while (frame < frames) {
-        const wanted = Math.min(buffer.length, (frames - frame) * alignment);
-        const { bytesRead } = await file.read(buffer, 0, wanted, dataStart + frame * alignment);
-        if (bytesRead !== wanted) return neutral();
-        const samples = new Int16Array(buffer.buffer, buffer.byteOffset, bytesRead / 2);
-        let offset = 0;
-        while (offset < samples.length) {
-          const framesInBuffer = (samples.length - offset) / channels;
-          const runEnd = Math.min(
-            frame + framesInBuffer,
-            Math.ceil((Math.min(WAVEFORM_PEAK_COUNT - 1, Math.floor(frame * WAVEFORM_PEAK_COUNT / frames)) + 1) * frames / WAVEFORM_PEAK_COUNT),
-          );
-          const bin = Math.min(WAVEFORM_PEAK_COUNT - 1, Math.floor(frame * WAVEFORM_PEAK_COUNT / frames));
-          for (; frame < runEnd; frame++) {
+    // One reduction for every sample format. Each block is read into the same
+    // bounded buffer (never the whole file) and decoded through a typed view
+    // where the format allows it; the bin boundaries advance per run instead
+    // of per frame. Summation order (frame by frame, channel by channel) and
+    // per-channel counts stay identical to the previous generic loop, so
+    // peaks match exactly.
+    while (frame < frames) {
+      const wanted = Math.min(buffer.length, (frames - frame) * alignment);
+      const { bytesRead } = await file.read(buffer, 0, wanted, dataStart + frame * alignment);
+      if (bytesRead !== wanted) return neutral();
+      const framesInBuffer = bytesRead / alignment;
+      let offset = 0;
+      while (offset < framesInBuffer) {
+        const bin = Math.min(WAVEFORM_PEAK_COUNT - 1, Math.floor(frame * WAVEFORM_PEAK_COUNT / frames));
+        const runEnd = Math.min(
+          frame + framesInBuffer - offset,
+          Math.ceil((bin + 1) * frames / WAVEFORM_PEAK_COUNT),
+        );
+        const runFrames = runEnd - frame;
+        if (format === 3 && bits === 32) {
+          const samples = new Float32Array(buffer.buffer, buffer.byteOffset, bytesRead / 4);
+          const end = offset * channels + runFrames * channels;
+          for (let index = offset * channels; index < end; index++) {
+            const sample = samples[index]!;
+            peaks[bin] += Number.isFinite(sample) ? Math.min(1, Math.abs(sample)) : 0;
+            counts[bin]++;
+          }
+        } else if (format === 3) {
+          const samples = new Float64Array(buffer.buffer, buffer.byteOffset, bytesRead / 8);
+          const end = offset * channels + runFrames * channels;
+          for (let index = offset * channels; index < end; index++) {
+            const sample = samples[index]!;
+            peaks[bin] += Number.isFinite(sample) ? Math.min(1, Math.abs(sample)) : 0;
+            counts[bin]++;
+          }
+        } else if (bits === 16) {
+          const samples = new Int16Array(buffer.buffer, buffer.byteOffset, bytesRead / 2);
+          const end = offset * channels + runFrames * channels;
+          for (let index = offset * channels; index < end; index++) {
+            peaks[bin] += Math.min(1, Math.abs(samples[index]! / 32768));
+            counts[bin]++;
+          }
+        } else if (bits === 32) {
+          const samples = new Int32Array(buffer.buffer, buffer.byteOffset, bytesRead / 4);
+          const end = offset * channels + runFrames * channels;
+          for (let index = offset * channels; index < end; index++) {
+            peaks[bin] += Math.min(1, Math.abs(samples[index]! / 2147483648));
+            counts[bin]++;
+          }
+        } else if (bits === 24) {
+          // 24-bit has no typed array: three byte loads with a sign-extending
+          // shift beat readIntLE, which pays a bounds-checked call per sample.
+          let index = offset * alignment;
+          const end = index + runFrames * alignment;
+          for (; index < end; index += alignment) {
             for (let channel = 0; channel < channels; channel++) {
-              peaks[bin] += Math.min(1, Math.abs(samples[offset++] / 32768));
+              const pos = index + channel * bytes;
+              const value = ((buffer[pos]! | (buffer[pos + 1]! << 8) | (buffer[pos + 2]! << 16)) << 8) >> 8;
+              peaks[bin] += Math.min(1, Math.abs(value / 8388608));
+              counts[bin]++;
+            }
+          }
+        } else {
+          let index = offset * alignment;
+          const end = index + runFrames * alignment;
+          for (; index < end; index += alignment) {
+            for (let channel = 0; channel < channels; channel++) {
+              peaks[bin] += Math.min(1, Math.abs((buffer[index + channel]! - 128) / 128));
               counts[bin]++;
             }
           }
         }
-        await setImmediate();
+        offset += runFrames;
+        frame = runEnd;
       }
-    } else {
-      while (frame < frames) {
-        const wanted = Math.min(buffer.length, (frames - frame) * alignment);
-        const { bytesRead } = await file.read(buffer, 0, wanted, dataStart + frame * alignment);
-        if (bytesRead !== wanted) return neutral();
-        for (let offset = 0; offset < bytesRead; offset += alignment, frame++) {
-          const bin = Math.min(WAVEFORM_PEAK_COUNT - 1, Math.floor(frame * WAVEFORM_PEAK_COUNT / frames));
-          for (let channel = 0; channel < channels; channel++) {
-            const pos = offset + channel * bytes;
-            const sample = format === 3
-              ? (bits === 32 ? buffer.readFloatLE(pos) : buffer.readDoubleLE(pos))
-              : bits === 8 ? (buffer[pos] - 128) / 128
-              : buffer.readIntLE(pos, bytes) / 2 ** (bits - 1);
-            peaks[bin] += Number.isFinite(sample) ? Math.min(1, Math.abs(sample)) : 0;
-            counts[bin]++;
-          }
-        }
-        // Bound both allocation and work per turn even when many rows request peaks.
-        await setImmediate();
-      }
+      // Bound both allocation and work per turn even when many rows request peaks.
+      await setImmediate();
     }
     for (let i = 0; i < peaks.length; i++) peaks[i] = counts[i] ? peaks[i] / counts[i] : 0;
     const maximum = Math.max(...peaks, 0.001);

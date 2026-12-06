@@ -128,6 +128,28 @@ export async function authorizeV2ReadablePath(
   roots: readonly string[],
   io: V2PathIo,
 ): Promise<{ ok: true; canonicalPath: string } | V2PathDenial> {
+  const canonicalRoots: string[] = [];
+  for (const root of roots) {
+    const canonicalRootPath = await canonicalRoot(root, io);
+    if (canonicalRootPath) canonicalRoots.push(canonicalRootPath);
+  }
+  return authorizeV2CanonicalPath(candidate, canonicalRoots, io);
+}
+
+/**
+ * The same check against roots the caller already canonicalized. The
+ * caller vouches that `canonicalRoots` are `realpath` results from this
+ * same io; a root that moved since then can only deny the candidate
+ * (its fresh `realpath` no longer matches the stale root), never widen
+ * the check. Exists so a folder walk pays one root resolution instead
+ * of one per folder; the candidate itself is still canonicalized on
+ * every call, which is what catches a directory swapped for a link.
+ */
+export async function authorizeV2CanonicalPath(
+  candidate: string,
+  canonicalRoots: readonly string[],
+  io: V2PathIo,
+): Promise<{ ok: true; canonicalPath: string } | V2PathDenial> {
   const screened = screenV2CandidatePath(candidate);
   if (screened) return screened;
   let canonical: string;
@@ -148,9 +170,8 @@ export async function authorizeV2ReadablePath(
       message: `The path ${JSON.stringify(candidate)} does not exist in the Library; refresh and retry.`,
     };
   }
-  for (const root of roots) {
-    const canonicalRootPath = await canonicalRoot(root, io);
-    if (canonicalRootPath && isWithinRoot(canonical, canonicalRootPath)) {
+  for (const canonicalRootPath of canonicalRoots) {
+    if (isWithinRoot(canonical, canonicalRootPath)) {
       return { ok: true, canonicalPath: canonical };
     }
   }

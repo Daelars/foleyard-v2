@@ -14,7 +14,9 @@ export {
   detachFileFromCollection,
   getAllCollections,
   getCollectionById,
+  getCollectionsForFiles,
   getSmartCollectionCount,
+  getSmartCollectionCounts,
   renameCollection,
   updateCollectionColor,
   updateCollectionFilter,
@@ -29,9 +31,10 @@ export {
   getScanCleanupRows,
   getFileById,
   getFileByPath,
-  getFileIdsScannedSince,
   getFilesByIds,
+  getFilesByIdsRaw,
   getFilesByPaths,
+  getScanExistingRows,
   getFileCount,
   getFiles,
   markFileRemoved,
@@ -48,12 +51,14 @@ export {
   getLibraryRoot,
   getLibraryRoots,
   getLibraryStats,
+  getMetadataExtractionVersion,
   getOnboardingVersion,
   addLibraryRoot,
   removeLibraryRoot,
   setExtensionEnabled,
   setLibraryRoot,
   setLibraryRoots,
+  setMetadataExtractionVersion,
   setOnboardingVersion,
 } from "@/lib/database/settings-repository";
 export {
@@ -67,6 +72,8 @@ export {
   detachAttachmentsByOrigin,
   detachTagFromFile,
   getAllTags,
+  getTagAliases,
+  getTagFileCounts,
   getAttachmentsForFiles,
   getAttachmentsWithTagsForFiles,
   getTagsForFile,
@@ -85,6 +92,20 @@ export {
   listEmbeddings,
   upsertFileEmbedding,
 } from "@/lib/database/embedding-repository";
+
+export {
+  deleteFileAnalysisRecord,
+  getFileAnalysisRecord,
+  upsertFileAnalysisRecord,
+} from "@/lib/database/analysis-repository";
+
+export {
+  createFileRegion,
+  deleteFileRegion,
+  getFileRegion,
+  listFileRegions,
+  updateFileRegion,
+} from "@/lib/database/region-repository";
 
 import { sqlite } from "@/lib/database/connection";
 import { SqliteAudioFileRepository } from "@/lib/database/file-repository";

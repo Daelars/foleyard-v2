@@ -5,9 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createScratchLibrary, type ScratchLibrary } from "@/test/fixtures";
 
 const db = vi.hoisted(() => ({ getFileById: vi.fn(), getLibraryRoots: vi.fn() }));
+const recent = vi.hoisted(() => ({ recordRecentMakePackFile: vi.fn() }));
 vi.mock("@/lib/db", () => db);
-vi.mock("@/lib/extensions-v2/recent-source-store", () => ({ recordRecentMakePackFile: vi.fn() }));
-import { GET } from "@/app/api/audio/route";
+vi.mock("@/lib/extensions-v2/recent-source-store", () => recent);
+import { GET, POST } from "@/app/api/audio/route";
 
 let library: ScratchLibrary;
 beforeEach(() => {
@@ -18,7 +19,34 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.clearAllMocks();
   library.dispose();
+});
+
+it("does not record a preview when the GET route streams bytes", async () => {
+  const request = new NextRequest("http://localhost/api/audio?id=hit", {
+    headers: { range: "bytes=0-3" },
+  });
+  const response = await GET(request);
+  expect(await response.text()).toBe("audi");
+  expect(recent.recordRecentMakePackFile).not.toHaveBeenCalled();
+});
+
+it("records the preview for an explicit play action", async () => {
+  const response = await POST(
+    new NextRequest("http://localhost/api/audio?id=hit", { method: "POST" }),
+  );
+  expect(response.status).toBe(200);
+  expect(recent.recordRecentMakePackFile).toHaveBeenCalledWith("hit");
+});
+
+it("refuses to record a preview for an unknown file", async () => {
+  db.getFileById.mockReturnValue(undefined);
+  const response = await POST(
+    new NextRequest("http://localhost/api/audio?id=missing", { method: "POST" }),
+  );
+  expect(response.status).toBe(404);
+  expect(recent.recordRecentMakePackFile).not.toHaveBeenCalled();
 });
 
 it.each(["cancel", "abort"])("%s stops buffered audio without writing into a closed response", async (action) => {

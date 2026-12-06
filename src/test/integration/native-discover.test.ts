@@ -80,6 +80,28 @@ class MemoryRepository {
     }));
   }
 
+  getScanExistingRows(paths: string[]) {
+    return paths.flatMap((filePath) => {
+      const row = this.rows.get(filePath);
+      if (!row) return [];
+      return [
+        {
+          id: row.id,
+          path: row.path,
+          libraryRoot: row.libraryRoot,
+          directory: row.directory,
+          duration: row.duration,
+          fileSize: row.fileSize,
+          mtimeMs: row.mtimeMs,
+          removedAt: row.removedAt,
+          metadataOutcomeSize: null,
+          metadataOutcomeMtimeMs: null,
+          metadataOutcomeVersion: null,
+        },
+      ];
+    });
+  }
+
   getFilesByPaths(paths: string[]) {
     return paths.flatMap((filePath) => {
       const row = this.rows.get(filePath);

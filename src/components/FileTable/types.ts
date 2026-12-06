@@ -10,6 +10,8 @@ export interface FileTableFileRecord {
   fileSize: number | null;
   mtimeMs?: number | null;
   isFavorite: boolean;
+  /** Set when the last scan no longer found the file on disk (soft removal). */
+  removedAt?: string | null;
   tags: { id: string; name: string; origin?: TagOrigin; confidence?: number | null }[];
 }
 
@@ -42,6 +44,11 @@ export interface FileTableProps {
   directories: FileTableDirectory[];
   currentDirectory: FileTableDirectory | null;
   currentCollectionName?: string | null;
+  /**
+   * All files only: the folder toggle. On shows the breadcrumb and folder
+   * rows; off lists every file flat. Absent outside the All files view.
+   */
+  browse?: { on: boolean; onToggle: () => void };
   onNavigate: (dir: FileTableDirectory | null) => void;
   onNavigateLibrary?: () => void;
   selectedFileId: string | null;
@@ -57,7 +64,8 @@ export interface FileTableProps {
   isLoading: boolean;
   hasMore?: boolean;
   onLoadMore?: () => void;
-  showContainerBorder?: boolean;
+  /** Clears the search from the empty state. */
+  onClearSearch?: () => void;
   soundShelfEnabled?: boolean;
   shelfFileIds?: string[];
   makePackEnabled?: boolean;
@@ -66,7 +74,6 @@ export interface FileTableProps {
   resolveV2FileItems?: (fileId: string) => V2ResolvedContribution[];
   onV2Command?: (item: V2ResolvedContribution, file: FileTableFileRecord) => void;
   onRemoveFile?: (file: FileTableFileRecord) => Promise<void>;
-  folderJanitorEnabled?: boolean;
   onScanFolder?: (folderPath: string) => void;
   allTags?: FileTableFileTag[];
   onToggleFileTag?: (fileId: string, tagId: string) => void;

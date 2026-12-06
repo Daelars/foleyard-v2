@@ -19,14 +19,18 @@ import {
   type V2LibraryMutationPorts,
   type V2LibraryReadPorts,
   type V2PathIo,
+  type V2ShelfPage,
 } from "yard-core";
 
 import {
   createLibraryGathererV2Definition,
+  LIBRARY_GATHERER_V2_DISMISS_SOURCE,
   LIBRARY_GATHERER_V2_GATHER,
   LIBRARY_GATHERER_V2_ID,
+  LIBRARY_GATHERER_V2_LIST_SHELF,
   LIBRARY_GATHERER_V2_PREVIEW,
   registerLibraryGathererV2Handlers,
+  type LibraryGathererV2DismissSourceResult,
   type LibraryGathererV2GatherResult,
   type LibraryGathererV2PreviewResult,
 } from "./index";
@@ -66,8 +70,11 @@ type World = {
   host: ExtensionV2Host;
   bytes: Map<string, Uint8Array>;
   inserted: Array<{ path: string; filename: string }>;
+  listRequests: Array<{ path: string; withSizes: boolean | undefined }>;
   sourceGrantId: string;
+  packSourceGrantId: string;
   destGrantId: string;
+  stateStore: Map<string, unknown>;
   definition: ExtensionV2Definition;
 };
 
@@ -85,6 +92,8 @@ function world(overrides?: {
     ["/media/inbox/kick.wav", new TextEncoder().encode("kick")],
     ["/media/inbox/sub/snare.wav", new TextEncoder().encode("snare")],
     ["/media/inbox/notes.txt", new TextEncoder().encode("notes")],
+    ["/media/pack-b/boom.wav", new TextEncoder().encode("boom")],
+    ["/media/pack-b/tap.flac", new TextEncoder().encode("tap")],
     ...(overrides?.destSeed ?? []).map(
       (path) => [path, new TextEncoder().encode("existing")] as [string, Uint8Array],
     ),
@@ -93,6 +102,7 @@ function world(overrides?: {
     "/media",
     "/media/inbox",
     "/media/inbox/sub",
+    "/media/pack-b",
     "/lib",
     ...bytes.keys(),
   ]);
@@ -107,6 +117,13 @@ function world(overrides?: {
       ],
     ],
     ["/media/inbox/sub", [entry("snare.wav", "/media/inbox/sub/snare.wav", "file")]],
+    [
+      "/media/pack-b",
+      [
+        entry("boom.wav", "/media/pack-b/boom.wav", "file"),
+        entry("tap.flac", "/media/pack-b/tap.flac", "file"),
+      ],
+    ],
   ]);
 
   const files: IndexedAudioFile[] = [];
@@ -137,10 +154,12 @@ function world(overrides?: {
     pathIo: () => fakePathIo(existing),
   };
 
+  const listRequests: Array<{ path: string; withSizes: boolean | undefined }> = [];
   const folderPorts: V2FolderScanPorts = {
     libraryRoots: () => ["/lib"],
     pathIo: () => fakePathIo(existing),
-    listDirectory: async (canonical) => {
+    listDirectory: async (canonical, options) => {
+      listRequests.push({ path: canonical, withSizes: options?.withSizes });
       const found = tree.get(canonical);
       if (!found) throw Object.assign(new Error(`ENOENT: ${canonical}`), { code: "ENOENT" });
       return found.map((item) => ({ ...item }));
@@ -160,6 +179,8 @@ function world(overrides?: {
   const destGrant = grants.issue(LIBRARY_GATHERER_V2_ID, "/lib");
   const sources = new V2SourceGrantStore();
   const sourceGrant = sources.issue(LIBRARY_GATHERER_V2_ID, "/media/inbox");
+  const packSourceGrant = sources.issue(LIBRARY_GATHERER_V2_ID, "/media/pack-b");
+  const stateStore = new Map<string, unknown>();
 
   const failAfter = overrides?.failReporterAfter ?? null;
   let reporterCalls = 0;
@@ -196,7 +217,15 @@ function world(overrides?: {
           files: filePorts,
           archive: { createZipArchive: async () => ({ bytesWritten: 0 }) },
           settings: { readRaw: () => undefined, writeRaw: () => {} },
-          extensionState: { readAll: () => ({}), writeAll: () => {} },
+          extensionState: {
+            readAll: () => Object.fromEntries(stateStore),
+            writeAll: (_extensionId, state) => {
+              stateStore.clear();
+              for (const [key, value] of Object.entries(state)) {
+                stateStore.set(key, value);
+              }
+            },
+          },
           settingsDeclarations: definition.settings,
           ...(reporter ? { jobs: reporter } : {}),
         }),
@@ -217,14 +246,17 @@ function world(overrides?: {
     host,
     bytes,
     inserted,
+    listRequests,
     sourceGrantId: sourceGrant.grantId,
+    packSourceGrantId: packSourceGrant.grantId,
     destGrantId: destGrant.grantId,
+    stateStore,
     definition,
   };
 }
 
 function immediateValue<T>(result: unknown): T {
-  expect(result).toMatchObject({ ok: true });
+  expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
   const outcome = (result as { outcome: { kind: string; value: unknown } }).outcome;
   expect(outcome.kind).toBe("immediate");
   return outcome.value as T;
@@ -246,6 +278,10 @@ describe("library-gatherer-v2 preview-gather", () => {
     expect(value.truncated).toBe(false);
     const command = w.definition.commands.find((c) => c.id === LIBRARY_GATHERER_V2_PREVIEW)!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
+    // The preview reports byte sizes, so it is the caller that opts into
+    // one stat per file; a names-only walk (Folder Janitor) does not.
+    expect(w.listRequests.length).toBeGreaterThan(0);
+    expect(w.listRequests.every((request) => request.withSizes === true)).toBe(true);
   });
 });
 
@@ -348,5 +384,220 @@ describe("library-gatherer-v2 gather", () => {
       selection: {},
     });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("library-gatherer-v2 shelf", () => {
+  async function listShelf(
+    w: World,
+    input: Record<string, unknown> = {},
+  ): Promise<V2ShelfPage> {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: LIBRARY_GATHERER_V2_ID,
+        commandId: LIBRARY_GATHERER_V2_LIST_SHELF,
+        input,
+        selection: {},
+      }),
+    );
+  }
+
+  async function preview(w: World) {
+    return immediateValue<LibraryGathererV2PreviewResult>(
+      await w.host.execute({
+        extensionId: LIBRARY_GATHERER_V2_ID,
+        commandId: LIBRARY_GATHERER_V2_PREVIEW,
+        input: {
+          sourceGrantIds: [w.sourceGrantId, w.packSourceGrantId],
+          preserveFolderNames: true,
+        },
+        selection: {},
+      }),
+    );
+  }
+
+  it("starts empty until a preview or gather walk records real folders", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    expect(page.items).toEqual([]);
+    expect(page.total).toBe(0);
+  });
+
+  it("lists the folders the latest preview saw with Gather and Dismiss verbs", async () => {
+    const w = world();
+    const scanned = await preview(w);
+    expect(scanned.candidates).toBe(4);
+
+    const page = await listShelf(w);
+    expect(page.total).toBe(2);
+    expect(page.items.map((item) => item.label)).toEqual([
+      "/media/inbox",
+      "/media/pack-b",
+    ]);
+    const inbox = page.items[0]!;
+    expect(inbox.id).toMatch(/^source-/);
+    expect(inbox.status).toMatchObject({ tone: "info", label: "2 files" });
+    expect(inbox.lines?.map((line) => line.id)).toEqual([
+      "into",
+      "names",
+      "size",
+      "duplicates",
+      "scanned",
+    ]);
+    expect(inbox.lines?.find((line) => line.id === "names")?.value).toBe("kept");
+    expect(inbox.lines?.find((line) => line.id === "size")?.value).toBe("128 B");
+    expect(inbox.lines?.find((line) => line.id === "into")?.value).toBe(
+      "Choose in Library Gatherer",
+    );
+    expect(inbox.verbs?.map((verb) => verb.commandId)).toEqual([
+      LIBRARY_GATHERER_V2_GATHER,
+      LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+    ]);
+    expect(inbox.verbs?.find((verb) => verb.commandId === LIBRARY_GATHERER_V2_GATHER)?.input).toEqual({
+      sourceGrantIds: [w.sourceGrantId],
+    });
+    // Listing the shelf writes no tags, files, or gather state.
+    expect(w.bytes.has("/lib/kick.wav")).toBe(false);
+  });
+
+  it("caps the page while the badge total reports every scanned folder", async () => {
+    const w = world();
+    await preview(w);
+    const page = await listShelf(w, { limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(2);
+  });
+
+  it("runs the row's Gather verb through gather with the last destination", async () => {
+    const w = world();
+    // A real gather in the dialog records the destination grant the shelf reuses.
+    const firstGather = await w.host.execute({
+      extensionId: LIBRARY_GATHERER_V2_ID,
+      commandId: LIBRARY_GATHERER_V2_GATHER,
+      input: {
+        sourceGrantIds: [w.sourceGrantId, w.packSourceGrantId],
+        destGrantId: w.destGrantId,
+      },
+      selection: {},
+    });
+    expect(immediateValue<LibraryGathererV2GatherResult>(firstGather).copied).toBe(4);
+    // A later scan finds the same folders again (originals stay in place).
+    await preview(w);
+    const page = await listShelf(w);
+    expect(page.total).toBe(2);
+    expect(page.items[0]?.lines?.find((line) => line.id === "into")?.value).toBe("/lib");
+
+    const inbox = page.items[0]!;
+    const gather = inbox.verbs!.find(
+      (verb) => verb.commandId === LIBRARY_GATHERER_V2_GATHER,
+    )!;
+    expect(gather.input).toEqual({
+      sourceGrantIds: [w.sourceGrantId],
+      destGrantId: w.destGrantId,
+    });
+    const gathered = immediateValue<LibraryGathererV2GatherResult>(
+      await w.host.execute({
+        extensionId: LIBRARY_GATHERER_V2_ID,
+        commandId: gather.commandId,
+        input: gather.input,
+        selection: {},
+      }),
+    );
+    // Both files already landed: duplicates skip, nothing new to copy,
+    // and the finished folder leaves the shelf.
+    expect(gathered.copied).toBe(0);
+    expect(gathered.skipped).toBe(2);
+    const after = await listShelf(w);
+    expect(after.total).toBe(1);
+    expect(after.items.map((item) => item.label)).toEqual(["/media/pack-b"]);
+  });
+
+  it("reports that a destination is still needed when no gather ran yet", async () => {
+    const w = world();
+    await preview(w);
+    const page = await listShelf(w);
+    const gather = page.items[0]!.verbs!.find(
+      (verb) => verb.commandId === LIBRARY_GATHERER_V2_GATHER,
+    )!;
+    expect(gather.input).toEqual({ sourceGrantIds: [w.sourceGrantId] });
+    const result = await w.host.execute({
+      extensionId: LIBRARY_GATHERER_V2_ID,
+      commandId: gather.commandId,
+      input: gather.input,
+      selection: {},
+    });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
+    expect((result as { message: string }).message).toMatch(/destination/i);
+  });
+
+  it("dismisses one folder for its scan and brings it back on a newer scan", async () => {
+    const w = world();
+    await preview(w);
+    const page = await listShelf(w);
+    const inbox = page.items.find((item) => item.label === "/media/inbox")!;
+    const dismiss = inbox.verbs!.find(
+      (verb) => verb.commandId === LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+    )!;
+    const dismissed = immediateValue<LibraryGathererV2DismissSourceResult>(
+      await w.host.execute({
+        extensionId: LIBRARY_GATHERER_V2_ID,
+        commandId: dismiss.commandId,
+        input: dismiss.input,
+        selection: {},
+      }),
+    );
+    expect(dismissed).toEqual({ path: "/media/inbox", dismissed: true });
+    expect((await listShelf(w)).items.map((item) => item.label)).toEqual([
+      "/media/pack-b",
+    ]);
+
+    // A new walk is a newer scan, so the folder is a candidate again.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await preview(w);
+    expect((await listShelf(w)).items.map((item) => item.label)).toEqual([
+      "/media/inbox",
+      "/media/pack-b",
+    ]);
+  });
+
+  it("rejects dismissing a folder that is not in the latest scan", async () => {
+    const w = world();
+    await preview(w);
+    const result = await w.host.execute({
+      extensionId: LIBRARY_GATHERER_V2_ID,
+      commandId: LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+      input: { path: "/media/elsewhere" },
+      selection: {},
+    });
+    expect(result).toMatchObject({ ok: false, code: "input-invalid" });
+  });
+
+  it("keeps the shelf behind the same permission preflight as any command", async () => {
+    const w = world({ granted: ["library:read"] });
+    const result = await w.host.execute({
+      extensionId: LIBRARY_GATHERER_V2_ID,
+      commandId: LIBRARY_GATHERER_V2_LIST_SHELF,
+      input: {},
+      selection: {},
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+  });
+
+  it("declares the shelf contribution for the sidebar", () => {
+    const definition = createLibraryGathererV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(LIBRARY_GATHERER_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      LIBRARY_GATHERER_V2_GATHER,
+      LIBRARY_GATHERER_V2_DISMISS_SOURCE,
+    ]);
+    expect(
+      shelf?.shelf?.verbs?.find(
+        (verb) => verb.commandId === LIBRARY_GATHERER_V2_GATHER,
+      )?.destructive,
+    ).toBe(true);
+    expect(shelf?.shelf?.visibleRows).toBe(3);
   });
 });

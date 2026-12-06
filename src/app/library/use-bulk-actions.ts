@@ -4,25 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type BulkRemoveChoice = "library" | "disk";
 
-export type BulkRemoveConfirm =
-  | { stage: "choose" }
-  | { stage: "confirm"; choice: BulkRemoveChoice }
-  | null;
-
-/**
- * Pure bulk-remove decision: the confirm dialog resolves to an explicit
- * choice only at the confirm stage with a non-empty id list, otherwise null.
- */
-export function resolveBulkRemove(
-  confirm: BulkRemoveConfirm,
-  ids: string[],
-): BulkRemoveChoice | null {
-  if (confirm?.stage !== "confirm" || ids.length === 0) {
-    return null;
-  }
-  return confirm.choice;
-}
-
 export interface BulkActionsInput {
   getSelectedIds: () => string[];
   bulkFavorite: (ids: string[]) => Promise<unknown>;
@@ -36,14 +17,14 @@ export interface BulkActionsInput {
 
 /**
  * Bulk actions over the multi-select: favourite, queue, shelf, tag, and
- * remove run as single-request batches with explicit target state. Every
- * handler takes its ids explicitly at call time; selection clearing after a
- * bulk remove happens in the files data layer, never here. This hook owns
- * only the remove-confirm dialog state.
+ * remove run as single-request batches with explicit target state. Remove
+ * asks inline in the bulk pill and executes against the Settings → General
+ * default target (V8 settled the two-choice picker away). Every handler
+ * takes its ids explicitly at call time; selection clearing after a bulk
+ * remove happens in the files data layer, never here.
  */
 export function useBulkActions(input: BulkActionsInput) {
-  const [confirmBulkRemove, setConfirmBulkRemove] =
-    useState<BulkRemoveConfirm>(null);
+  const [confirmBulkRemove, setConfirmBulkRemove] = useState(false);
 
   const inputRef = useRef(input);
   useEffect(() => {
@@ -66,11 +47,6 @@ export function useBulkActions(input: BulkActionsInput) {
     await inputRef.current.bulkTag(inputRef.current.getSelectedIds(), tagId);
   }, []);
 
-  const confirmBulkRemoveRef = useRef(confirmBulkRemove);
-  useEffect(() => {
-    confirmBulkRemoveRef.current = confirmBulkRemove;
-  }, [confirmBulkRemove]);
-
   const handleRemoveFile = useCallback(
     async (file: { id: string; filename: string }) => {
       await inputRef.current.removeFile(file.id, file.filename);
@@ -79,11 +55,13 @@ export function useBulkActions(input: BulkActionsInput) {
     [],
   );
 
-  const executeBulkRemove = useCallback(async () => {
+  const requestBulkRemove = useCallback(() => setConfirmBulkRemove(true), []);
+  const cancelBulkRemove = useCallback(() => setConfirmBulkRemove(false), []);
+
+  const executeBulkRemove = useCallback(async (choice: BulkRemoveChoice) => {
     const ids = inputRef.current.getSelectedIds();
-    const choice = resolveBulkRemove(confirmBulkRemoveRef.current, ids);
-    setConfirmBulkRemove(null);
-    if (!choice) {
+    setConfirmBulkRemove(false);
+    if (ids.length === 0) {
       return;
     }
     await inputRef.current.bulkRemove(ids, choice);
@@ -91,7 +69,8 @@ export function useBulkActions(input: BulkActionsInput) {
 
   return {
     confirmBulkRemove,
-    setConfirmBulkRemove,
+    requestBulkRemove,
+    cancelBulkRemove,
     handleBulkSaveAll,
     handleBulkAddToQueue,
     handleBulkAddToShelf,

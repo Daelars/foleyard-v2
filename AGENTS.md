@@ -12,6 +12,10 @@ The repo uses the default Matt Pocock triage labels. See `docs/agents/triage-lab
 
 This repo uses a multi-context layout for the app, desktop runtime, core, and tools. See `docs/agents/domain.md`.
 
+### Verification
+
+Before opening a PR, run the `verify-foleyard` skill at `.agents/skills/verify-foleyard/SKILL.md`; its report format is the expected proof of work.
+
 ## Documentation and runtime facts
 
 Start with `docs/index.md` for current documentation and `CONTEXT-MAP.md`

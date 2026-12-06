@@ -7,6 +7,8 @@
 import type Database from "better-sqlite3";
 import path from "node:path";
 
+import { backupBeforeMigration } from "./backup";
+
 function ensureColumn(
   sqlite: Database.Database,
   tableName: string,
@@ -68,13 +70,68 @@ function backfillLibraryRoots(sqlite: Database.Database) {
   apply();
 }
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export type DatabaseVersionInfo = {
   state: "ready" | "not-initialized" | "unavailable";
   migration: "unversioned" | "versioned";
   appliedVersion?: number;
 };
+
+/**
+ * Raised before any migration statement runs when the ledger records a schema
+ * newer than this build understands. An older build must not "upgrade" a
+ * database a newer build wrote: it would add nothing and could baseline the
+ * ledger to a version it does not actually implement.
+ */
+export class DatabaseSchemaTooNewError extends Error {
+  readonly appliedVersion: number;
+  readonly supportedVersion: number;
+
+  constructor(appliedVersion: number, supportedVersion: number) {
+    super(
+      `Database schema version ${appliedVersion} is newer than this build supports ` +
+        `(${supportedVersion}). This build refuses to open or migrate it. Install ` +
+        `the Foleyard build that created this database, or point this build at a ` +
+        `copy taken before that upgrade. The database was left untouched.`,
+    );
+    this.name = "DatabaseSchemaTooNewError";
+    this.appliedVersion = appliedVersion;
+    this.supportedVersion = supportedVersion;
+  }
+}
+
+/**
+ * Highest version in the ledger, or `null` for a pre-ledger database. Never
+ * creates the ledger or writes anything.
+ */
+function readAppliedSchemaVersion(sqlite: Database.Database): number | null {
+  const tables = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'",
+    )
+    .all() as Array<{ name: string }>;
+  if (tables.length === 0) return null;
+  const row = sqlite
+    .prepare("SELECT MAX(version) AS version FROM schema_migrations")
+    .get() as { version: number | null } | undefined;
+  return row?.version ?? null;
+}
+
+/**
+ * Read-only check that this build can touch the database. Returns the applied
+ * version (or `null`) and throws `DatabaseSchemaTooNewError` for a newer schema.
+ */
+export function assertDatabaseSchemaSupported(sqlite: Database.Database) {
+  const appliedVersion = readAppliedSchemaVersion(sqlite);
+  if (appliedVersion !== null && appliedVersion > CURRENT_SCHEMA_VERSION) {
+    throw new DatabaseSchemaTooNewError(
+      appliedVersion,
+      CURRENT_SCHEMA_VERSION,
+    );
+  }
+  return appliedVersion;
+}
 
 /**
  * Read-only version probe. Never initializes or migrates; absence of the
@@ -91,13 +148,9 @@ export function getDatabaseVersionInfo(sqlite?: Database.Database): DatabaseVers
     }
   }
   try {
-    const tables = sqlite
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'")
-      .all() as Array<{ name: string }>;
-    if (tables.length === 0) return { state: "ready", migration: "unversioned" };
-    const rows = sqlite.prepare("SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1").all() as Array<{ version: number }>;
-    if (rows.length === 0) return { state: "ready", migration: "unversioned" };
-    return { state: "ready", migration: "versioned", appliedVersion: rows[0].version };
+    const appliedVersion = readAppliedSchemaVersion(sqlite);
+    if (appliedVersion === null) return { state: "ready", migration: "unversioned" };
+    return { state: "ready", migration: "versioned", appliedVersion };
   } catch {
     return { state: "unavailable", migration: "unversioned" };
   }
@@ -114,6 +167,14 @@ function recordSchemaVersion(sqlite: Database.Database, version: number) {
 }
 
 export function initializeDatabaseSchema(sqlite: Database.Database) {
+  // Refuse before touching anything: a newer build owns this file's schema.
+  const appliedVersion = assertDatabaseSchemaSupported(sqlite);
+
+  // Snapshot first, migrate second. No pending migration means nothing to
+  // protect, so ordinary starts copy nothing. A failed copy throws and the
+  // migration does not run.
+  backupBeforeMigration(sqlite, appliedVersion, CURRENT_SCHEMA_VERSION);
+
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY,
@@ -135,6 +196,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
       channels INTEGER,
       file_size INTEGER,
       mtime_ms INTEGER,
+      metadata_outcome_size INTEGER,
+      metadata_outcome_mtime_ms INTEGER,
+      metadata_outcome_version INTEGER,
       is_favorite INTEGER DEFAULT 0,
       removed_at TEXT,
       last_scanned_at TEXT,
@@ -191,9 +255,42 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
       FOREIGN KEY (file_id) REFERENCES files(id),
       FOREIGN KEY (collection_id) REFERENCES collections(id)
     );
+
+    CREATE TABLE IF NOT EXISTS file_analysis (
+      file_id TEXT PRIMARY KEY,
+      source_size INTEGER NOT NULL,
+      source_mtime_ms INTEGER NOT NULL,
+      analyzer_version INTEGER NOT NULL,
+      sample_peak_db REAL,
+      true_peak_db REAL,
+      integrated_lufs REAL,
+      duration_seconds REAL NOT NULL,
+      analyzed_at TEXT NOT NULL,
+      FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS file_regions (
+      id TEXT PRIMARY KEY,
+      file_id TEXT NOT NULL,
+      label TEXT NOT NULL,
+      start_seconds REAL NOT NULL,
+      end_seconds REAL NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK (start_seconds >= 0),
+      CHECK (end_seconds > start_seconds),
+      FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE
+    );
   `);
 
   ensureColumn(sqlite, "files", "mtime_ms", "mtime_ms INTEGER");
+  // Identity (size + mtime + extractor version) of the extraction attempt that
+  // last ran and failed or found no duration. A row whose stored identity still
+  // matches the file is settled: rescans must not re-read, re-write and report
+  // it as an arrival on every pass (see `src/lib/scanner/reconcile.ts`).
+  ensureColumn(sqlite, "files", "metadata_outcome_size", "metadata_outcome_size INTEGER");
+  ensureColumn(sqlite, "files", "metadata_outcome_mtime_ms", "metadata_outcome_mtime_ms INTEGER");
+  ensureColumn(sqlite, "files", "metadata_outcome_version", "metadata_outcome_version INTEGER");
   ensureColumn(sqlite, "files", "removed_at", "removed_at TEXT");
   ensureColumn(sqlite, "files", "last_scanned_at", "last_scanned_at TEXT");
   ensureColumn(sqlite, "files", "directory", "directory TEXT");
@@ -220,7 +317,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_is_favorite ON files(is_favorite)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_directory ON files(directory)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_library_root ON files(library_root)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_last_scanned_at ON files(last_scanned_at)`);
+  // The scan no longer rewrites last_scanned_at for unchanged rows, so nothing
+  // reads the column in a range scan. Drop the index the touch used to need.
+  sqlite.exec(`DROP INDEX IF EXISTS idx_files_last_scanned_at`);
   // Collection names are unique at the storage layer so create/rename
   // checks cannot race (#252).
   sqlite.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_collections_name ON collections(name)`);
@@ -236,9 +335,20 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
     sqlite.exec(
       `CREATE TRIGGER IF NOT EXISTS files_fts_ad AFTER DELETE ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); END`,
     );
-    sqlite.exec(
-      `CREATE TRIGGER IF NOT EXISTS files_fts_au AFTER UPDATE OF filename ON files BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
-    );
+    // `AFTER UPDATE OF filename` fires whenever the UPDATE statement lists the
+    // filename column, even when the value is unchanged — and the scan's
+    // upsert always lists it. The WHEN guard keeps an unchanged filename out of
+    // the trigram postings; a real rename still rewrites them. Recreate the
+    // trigger once for databases that were written before the guard existed.
+    const filenameTrigger = sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'files_fts_au'")
+      .get() as { sql: string } | undefined;
+    if (!filenameTrigger?.sql.includes("old.filename IS NOT new.filename")) {
+      sqlite.exec("DROP TRIGGER IF EXISTS files_fts_au");
+      sqlite.exec(
+        `CREATE TRIGGER files_fts_au AFTER UPDATE OF filename ON files WHEN old.filename IS NOT new.filename BEGIN INSERT INTO files_fts(files_fts, rowid, filename) VALUES ('delete', old.rowid, old.filename); INSERT INTO files_fts(rowid, filename) VALUES (new.rowid, new.filename); END`,
+      );
+    }
     // Backfill once for libraries that existed before the index. An
     // external-content FTS table reports its content rows before the index
     // is built, so the empty check reads the docsize shadow table, which is
@@ -258,7 +368,29 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   // Model-first vector reads for similarity search (#233).
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_embeddings_model ON file_embeddings(model, file_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_tag_id ON file_tags(tag_id)`);
-  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_tags_origin ON file_tags(origin)`);
+  // Origin filters need no index of their own. The list filter is a correlated
+  // `EXISTS` that reaches the attachments of one file through the primary key
+  // `(file_id, tag_id)`, and the origin aggregates group a full `file_tags`
+  // scan that neither index could cover. Keeping an origin index therefore
+  // buys no read plan while taxing every attachment write: the composite
+  // `idx_file_tags_origin_file (origin, file_id)` roughly doubled per-row
+  // write cost and grew the database by ~14 MiB for the same plans the primary
+  // key already serves. Both are dropped; `idx_file_tags_origin` is the
+  // pre-#193 index, and `idx_file_tags_origin_file` is an unreleased draft of
+  // this migration that a development database may still carry.
+  const hadOriginIndex = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('idx_file_tags_origin', 'idx_file_tags_origin_file')",
+    )
+    .get();
+  sqlite.exec(`DROP INDEX IF EXISTS idx_file_tags_origin_file`);
+  sqlite.exec(`DROP INDEX IF EXISTS idx_file_tags_origin`);
+  // Dropping an index deletes its `sqlite_stat1` row, so a database whose
+  // statistics were written while the origin index existed is left describing
+  // a different row count. With a stale count the coverage member queries
+  // stop driving from `files` and scan `file_tags` instead (~100 ms instead of
+  // ~40 ms). Refresh this one table once, only when the index set changed.
+  if (hadOriginIndex) sqlite.exec(`ANALYZE file_tags`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_tag_aliases_tag_id ON tag_aliases(tag_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_id ON file_collections(collection_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_file_id ON file_collections(file_id)`);
@@ -268,6 +400,9 @@ export function initializeDatabaseSchema(sqlite: Database.Database) {
   // so `getAllCollections` no longer visits the table per membership.
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_collections_collection_file ON file_collections(collection_id, file_id)`);
   sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_files_id_removed ON files(id, removed_at)`);
+  // Regions list by file and start time; the analysis cache is keyed by its
+  // primary key (file_id) and needs no second index.
+  sqlite.exec(`CREATE INDEX IF NOT EXISTS idx_file_regions_file ON file_regions(file_id, start_seconds)`);
 
   backfillLibraryRoots(sqlite);
 

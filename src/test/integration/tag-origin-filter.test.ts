@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
   getFileCount: (options?: Record<string, unknown>) => state.files!.getFileCount(options),
   getTagsForFiles: (ids: string[]) => state.tags!.getTagsForFiles(ids),
   getAttachmentsForFiles: (ids: string[]) => state.tags!.getAttachmentsForFiles(ids),
+  getCollectionsForFiles: () => new Map(),
   attachTagToFile: (fileId: string, tagId: string) =>
     state.tags!.attachTagToFile(fileId, tagId),
   detachTagFromFile: (fileId: string, tagId: string) =>
@@ -103,6 +104,24 @@ describe("files route tag origins", () => {
       url: "http://localhost/api/files?origin=manual&limit=10",
     });
     expect(manual.body.files.map((file) => file.id)).toEqual([rainFile]);
+  });
+
+  it("probes one file's attachments instead of materializing the origin population", () => {
+    const plan = (
+      sqlite
+        .prepare(
+          "EXPLAIN QUERY PLAN SELECT id FROM files WHERE removed_at IS NULL AND EXISTS (SELECT 1 FROM file_tags ft WHERE ft.file_id = files.id AND ft.origin = 'deterministic') ORDER BY filename ASC, id ASC LIMIT 501",
+        )
+        .all() as Array<{ detail: string }>
+    )
+      .map((row) => row.detail)
+      .join(" | ");
+
+    // A per-candidate-file equality probe on the primary key, not a scan or a
+    // materialized `IN (...)` list of every attachment of the origin.
+    expect(plan).toContain("SEARCH ft EXISTS USING INDEX sqlite_autoindex_file_tags_1 (file_id=?)");
+    expect(plan).not.toContain("SCAN file_tags");
+    expect(plan).not.toContain("idx_file_tags_origin");
   });
 
   it("rejects unknown origins with a reason", async () => {

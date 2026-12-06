@@ -35,13 +35,22 @@ against `getLibraryRoots()`. Writable: `resolveWritablePath(candidate,
 grantToken)` rejects unknown tokens, then resolves every existing
 ancestor before accepting new output segments. `POST /api/desktop/grants`
 issues grants via the desktop picker; Gatherer and Make Pack destinations
-must present the token. Drop Rules stages drag copies in owned directories
-under its configured staging directory and removes owned stages older
-than 24 h (user directories and directory links excluded). Desktop reveal
+must present the token. For drag-out the desktop app grants Drop Rules its
+own temp staging root (`foleyard-drag-staging`) once per session, and each
+drag writes into its own `drag-*` subfolder under that granted root; staged
+copies land there and the app sweeps folders older than 24 h when a later
+drag stages (a folder a drag is using, links, anything without the `drag-`
+prefix, and anything outside that root stay). Only a drag that needs
+staging mints the grant: a disabled or unapproved Drop Rules creates no
+directory and no grant. Desktop reveal
 uses server grants. Permanent deletion (`deleteFiles` with
-`permanent: true`) unlinks without the recycle bin and requires an indexed
-file inside a Library root; Janitor folder deletion rechecks containment
-and emptiness immediately before removing the folder.
+`permanent: true`) requires an indexed file inside a Library root and disposes
+of its bytes through `src/lib/files/disposal.ts`: the packaged desktop runtime
+installs Electron's `shell.trashItem` for the bundled server, so files land in
+the OS Recycle Bin / Trash, and every other runtime falls back to unlinking.
+The DELETE response reports `trashed` and `unlinked` ids separately so the UI
+can say which files are recoverable. Janitor folder deletion rechecks
+containment and emptiness immediately before removing the folder.
 
 ## v2 grants and operation services beside it
 
@@ -53,10 +62,17 @@ token. Readable Library roots and writable destination grants stay
 distinct; missing, expired, or foreign grants deny. Operation
 services authorize the actual call, including derived output and
 temporary paths, and job-owned cleanup removes only the current
-job's resources. The B12 manifest-sidecar class is fixed by
-construction (the manifest travels as an in-memory archive entry,
-never a predictable dot-tmp file), and the fix is pinned by the Make
-Pack v2 integration suite instead of an expected-failure entry.
+job's resources. The Library Gatherer shelf lists folders from its
+latest real scan and reuses the last destination grant for its Gather
+verb; that grant still expires on restart, so the shelf asks for a
+fresh destination rather than writing without one. `files.deleteOutput`
+deletes one file the extension wrote into a live destination grant (a
+single name resolved inside the grant root, never a Library file,
+directory, or the root itself) and requires `files:delete`; Drop Rules'
+undo uses it to delete a drop's copy. The B12 manifest-sidecar class is
+fixed by construction (the manifest travels as an in-memory archive
+entry, never a predictable dot-tmp file), and the fix is pinned by the
+Make Pack integration suite instead of an expected-failure entry.
 
 ## Contracts
 
@@ -67,9 +83,12 @@ Pack v2 integration suite instead of an expected-failure entry.
 
 ## Failure behavior and limitations
 
-- Destructive outcomes: permanent delete unlinks files without the
-  recycle bin — unrecoverable except from backup. Soft removal
-  (`removedAt`) is the default; only explicit permanent delete unlinks.
+- Destructive outcomes: permanent delete moves files to the OS Recycle Bin /
+  Trash when the runtime provides one (packaged desktop does) and otherwise
+  unlinks them, which is unrecoverable except from backup. The DELETE response
+  separates `trashed` from `unlinked` ids; a refused trash call fails the file
+  instead of escalating to unlink. Soft removal (`removedAt`) is the default;
+  only explicit permanent delete touches disk bytes.
 - Drop Rules "apply now" requires a grant: a write with no writable path
   is rejected via `resolveDropRuleCommand` (finding E04, #135; fixed and
   removed from the ledger).
@@ -87,7 +106,8 @@ Pack v2 integration suite instead of an expected-failure entry.
 ## Source map (real file paths)
 
 - `src/lib/filesystem-boundary.ts` — grants, readable/writable resolution
-- `src/lib/files/delete-files.ts` — soft removal + permanent unlink
+- `src/lib/files/delete-files.ts` — soft removal + permanent disposal
+- `src/lib/files/disposal.ts` — Recycle Bin / Trash port with unlink fallback
 - `src/app/api/desktop/grants/route.ts` — grant issuance
 - `src/app/api/desktop/file/route.ts`, `src/app/api/desktop/path/route.ts` —
   desktop file/path surface

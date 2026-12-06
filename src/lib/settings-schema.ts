@@ -25,6 +25,7 @@ const RENDERER_PREFERENCES: SettingsSchemaEntry[] = [
   { id: "audio.volume", owner: "renderer-localStorage", scope: "ui", type: "number", defaultValue: 1, min: 0, max: 1, docsId: "settings" },
   { id: "ui.zoom", owner: "renderer-localStorage", scope: "ui", type: "number", defaultValue: 1, min: 0.5, max: 2, docsId: "settings" },
   { id: "ui.remove-default", owner: "renderer-localStorage", scope: "ui", type: "string", defaultValue: "remove", docsId: "settings" },
+  { id: "sidebar.pinned-extensions", owner: "renderer-localStorage", scope: "ui", type: "string", defaultValue: ["auto-tag-v2", "sound-shelf-v2"], docsId: "settings" },
   { id: "library.roots", owner: "sqlite-settings", scope: "library", type: "string", defaultValue: [], docsId: "settings" },
   { id: "onboarding.version", owner: "sqlite-settings", scope: "library", type: "string", defaultValue: null, docsId: "settings" },
 ];

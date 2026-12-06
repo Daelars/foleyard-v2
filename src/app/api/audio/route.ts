@@ -103,6 +103,27 @@ function streamResponse(
   });
 }
 
+/**
+ * Explicit preview record. The streaming GET below is a transport: the deck's
+ * `<audio>` element, a Range seek and the client waveform decoder all read it,
+ * so recording there turned every waveform read into a "recently previewed"
+ * entry. The player reports its `play` event here instead.
+ */
+export async function POST(request: NextRequest) {
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) {
+    return errorResponse("No file identified", 400);
+  }
+
+  const indexedFile = getFileById(id);
+  if (!indexedFile || indexedFile.removedAt) {
+    return errorResponse("File not found", 404);
+  }
+
+  recordRecentMakePackFile(indexedFile.id);
+  return NextResponse.json({ ok: true });
+}
+
 export async function GET(request: NextRequest) {
   const id = new URL(request.url).searchParams.get("id");
   if (!id) {
@@ -130,7 +151,6 @@ export async function GET(request: NextRequest) {
 
     const contentType = MIME_TYPES[path.extname(filePath).toLowerCase()] ?? "application/octet-stream";
     const rangeHeader = request.headers.get("range");
-    recordRecentMakePackFile(indexedFile.id);
 
     if (rangeHeader) {
       const range = parseByteRange(rangeHeader, stat.size);

@@ -3,10 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   audioExtensionSet,
   baseName,
+  clippedText,
   extensionOf,
+  formatBytes,
   isAudioFile,
+  parentPath,
   plannedOutputName,
   reserveUniqueName,
+  sourceRowId,
   splitName,
 } from "./policy";
 
@@ -56,5 +60,35 @@ describe("reserveUniqueName", () => {
     expect(reserveUniqueName(used, "kick.wav")).toBe("kick.wav");
     expect(reserveUniqueName(used, "KICK.wav")).toBe("KICK 2.wav");
     expect(reserveUniqueName(used, "kick.wav")).toBe("kick 3.wav");
+  });
+});
+
+describe("shelf display helpers", () => {
+  it("finds the parent folder of forward- and back-slash paths", () => {
+    expect(parentPath("/lib/kick.wav")).toBe("/lib");
+    expect(parentPath("D:\\Packs\\kick.wav")).toBe("D:\\Packs");
+    expect(parentPath("kick.wav")).toBe("");
+  });
+
+  it("clips long text to the shelf bound while keeping the tail", () => {
+    expect(clippedText("/media/inbox", 20)).toBe("/media/inbox");
+    const clipped = clippedText(`/${"deep/".repeat(50)}pack`, 20);
+    expect(clipped).toHaveLength(20);
+    expect(clipped.startsWith("…")).toBe(true);
+    expect(clipped.endsWith("pack")).toBe(true);
+  });
+
+  it("formats byte sizes for the shelf detail line", () => {
+    expect(formatBytes(0)).toBe("0 B");
+    expect(formatBytes(128)).toBe("128 B");
+    expect(formatBytes(2_048)).toBe("2 KB");
+    expect(formatBytes(1_572_864)).toBe("1.5 MB");
+  });
+
+  it("gives one stable short row id per folder path", () => {
+    const id = sourceRowId("/media/inbox");
+    expect(id).toMatch(/^source-[a-z0-9]+$/);
+    expect(sourceRowId("/media/inbox")).toBe(id);
+    expect(sourceRowId("/media/pack-b")).not.toBe(id);
   });
 });

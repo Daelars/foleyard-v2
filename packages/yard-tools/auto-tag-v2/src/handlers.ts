@@ -6,6 +6,7 @@ import {
   type ExtensionV2Host,
   type IndexedAudioFile,
   type V2HandlerContext,
+  type V2ShelfPage,
   type V2TagAttachment,
 } from "yard-core";
 
@@ -19,6 +20,7 @@ import {
   AUTO_TAG_V2_ID,
   AUTO_TAG_V2_LIST_CANDIDATES,
   AUTO_TAG_V2_LIST_ORIGINS,
+  AUTO_TAG_V2_LIST_SHELF,
   AUTO_TAG_V2_LATEST_ARRIVALS,
   AUTO_TAG_V2_MERGE_TAG,
   AUTO_TAG_V2_PREVIEW,
@@ -26,12 +28,15 @@ import {
   AUTO_TAG_V2_RECORD_COVERAGE,
   AUTO_TAG_V2_REMOVE_BY_ORIGIN,
   AUTO_TAG_V2_RENAME_TAG,
+  AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
   AUTO_TAG_V2_TAG_FILES,
   AUTO_TAG_V2_TAG_SEMANTIC,
 } from "./definition";
 import { clapPrompt, CLAP_MODEL_ID, rankLabels } from "./semantic";
 import {
+  AUTO_TAG_ORIGIN,
   MAX_CANDIDATES,
+  MAX_PROMOTE_FILES,
   MAX_QUEUE_FILES,
   MAX_TAG_FILES,
   SEED_RULES,
@@ -112,6 +117,17 @@ function inputRecord(ctx: V2HandlerContext): Record<string, unknown> {
     : {};
 }
 
+/**
+ * Post-scan arrival jobs carry both a batch id and the scan start time. The
+ * trigger records one coverage snapshot after every job in that batch has
+ * settled, so per-job snapshots would multiply the same aggregate 32×.
+ * Manual runs carry neither field and keep recording at the end of the run.
+ */
+function isScanArrivalJob(ctx: V2HandlerContext): boolean {
+  const input = inputRecord(ctx);
+  return typeof input.batchId === "string" && typeof input.scanStartedAt === "string";
+}
+
 const CUSTOM_RULES_KEY = "deterministic-rules";
 
 function readRules(ctx: V2HandlerContext): Array<{ tok: string; tags: string[] }> {
@@ -135,8 +151,9 @@ function readRules(ctx: V2HandlerContext): Array<{ tok: string; tags: string[] }
 function resolveLiveFiles(ctx: V2HandlerContext, fileIds: string[]): { live: LiveTagFile[]; missing: string[] } {
   const live: LiveTagFile[] = [];
   const missing: string[] = [];
+  const byId = new Map(ctx.operations.library.getFiles(fileIds).map((record) => [record.id, record]));
   for (const id of fileIds) {
-    const record = ctx.operations.library.getFile(id);
+    const record = byId.get(id);
     if (!record) {
       missing.push(id);
       continue;
@@ -144,6 +161,55 @@ function resolveLiveFiles(ctx: V2HandlerContext, fileIds: string[]): { live: Liv
     live.push({ fileId: record.id, filename: record.filename || `${record.id}.bin` });
   }
   return { live, missing };
+}
+
+/** Liveness the handler already resolved, so attach batches skip per-row lookups. */
+function liveIdsOf(files: readonly LiveTagFile[]): ReadonlySet<string> {
+  return new Set(files.map((file) => file.fileId));
+}
+
+export type PromoteTargetWalk = {
+  targets: LiveTagFile[];
+  scanned: number;
+  truncated: boolean;
+};
+
+/**
+ * Walk the whole library for a promotion token. Promotion is not bounded by
+ * a selection, so the walk runs to the last page; `maxFiles` only stops a
+ * runaway walk, and hitting it reports `truncated` instead of ending
+ * silently. Exported so the bound is testable without a 50k-file fixture.
+ */
+export function collectPromoteTargets(
+  listPage: (
+    cursor: string | null,
+    limit: number,
+  ) => { files: IndexedAudioFile[]; nextCursor: string | null },
+  token: string,
+  maxFiles: number = MAX_PROMOTE_FILES,
+): PromoteTargetWalk {
+  const targets: LiveTagFile[] = [];
+  let scanned = 0;
+  let truncated = false;
+  let cursor: string | null = null;
+  do {
+    const page = listPage(cursor, 500);
+    scanned += page.files.length;
+    for (const file of page.files) {
+      if (file.removedAt !== null) continue;
+      const filename = file.filename || `${file.id}.bin`;
+      if (!filenameMatchesToken(filename, token)) continue;
+      if (targets.length >= maxFiles) {
+        // A further match exists beyond the bound: report it, do not hide it.
+        truncated = true;
+        break;
+      }
+      targets.push({ fileId: file.id, filename });
+    }
+    if (truncated) break;
+    cursor = page.nextCursor;
+  } while (cursor);
+  return { targets, scanned, truncated };
 }
 
 export type AutoTagCandidateSource =
@@ -165,8 +231,38 @@ export type AutoTagCandidateRecord = {
 
 const CANDIDATES_KEY = "candidates-v2";
 const CANDIDATES_MINED_KEY = "candidates-mined";
+const PROMOTED_TAGS_KEY = "promoted-tags";
 const LATEST_ARRIVALS_KEY = "latest-arrivals";
 const LAST_RUN_KEY = "latest-run";
+
+/**
+ * Tags a promotion created or attached, so the origin repair can find them
+ * without guessing from the filename vocabulary. Older promotes predate
+ * this record; the repair falls back to promoted candidates, stored rules
+ * and an explicit `word`.
+ */
+export type PromotedTagRecord = { word: string; tagId: string; at: string };
+
+function readPromotedTags(ctx: V2HandlerContext): PromotedTagRecord[] {
+  const raw = ctx.operations.state.read(PROMOTED_TAGS_KEY);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((entry): entry is PromotedTagRecord => {
+    if (typeof entry !== "object" || entry === null) return false;
+    const value = entry as Partial<PromotedTagRecord>;
+    return (
+      typeof value.word === "string" &&
+      typeof value.tagId === "string" &&
+      typeof value.at === "string"
+    );
+  });
+}
+
+function recordPromotedTag(ctx: V2HandlerContext, word: string, tagId: string): void {
+  const now = new Date().toISOString();
+  const entries = readPromotedTags(ctx).filter((entry) => entry.word !== word);
+  entries.push({ word, tagId, at: now });
+  ctx.operations.state.write(PROMOTED_TAGS_KEY, entries.slice(-500));
+}
 
 export type LastRunSummary = {
   at: string;
@@ -325,6 +421,7 @@ export function runPreview(ctx: V2HandlerContext) {
 
 export async function runTagFiles(ctx: V2HandlerContext) {
   const { live, missing } = resolveLiveFiles(ctx, readFileIds(ctx));
+  const liveFileIds = liveIdsOf(live);
   const { tags } = extendedOperationsOf(ctx);
   const rules = readRules(ctx);
   const skipped: string[] = [];
@@ -360,7 +457,7 @@ export async function runTagFiles(ctx: V2HandlerContext) {
     );
     try {
       if (tags.attachMany) {
-        tags.attachMany(entries);
+        tags.attachMany(entries, { liveFileIds });
       } else {
         for (const entry of entries) {
           tags.attach(entry.fileId, entry.tagId, entry.origin);
@@ -442,7 +539,9 @@ export async function runTagFiles(ctx: V2HandlerContext) {
     missing: missing.length,
     failed: failedFiles.length,
   });
-  recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  if (!isScanArrivalJob(ctx)) {
+    recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  }
   return immediateV2Result(result);
 }
 
@@ -458,6 +557,8 @@ export type AutoTagV2PromoteCandidateResult = {
   tag: string;
   tagId: string;
   attached: number;
+  scanned: number;
+  truncated: boolean;
   missing: string[];
 };
 
@@ -478,8 +579,70 @@ function readCandidateWord(ctx: V2HandlerContext): string {
   return word;
 }
 
-export function runListCandidates(ctx: V2HandlerContext) {
+/**
+ * The Auto Tag shelf: pending tag candidates as rows. Accept maps to
+ * `promote-candidate` and reject to `dismiss-candidate`; the row
+ * carries each command's input so the renderer never guesses a schema.
+ * `total` is the pending count, so the badge and "Show N more" agree
+ * even when `limit` caps the returned page. No snooze (settled).
+ */
+export function runListShelf(ctx: V2HandlerContext) {
   const raw = inputRecord(ctx);
+  const limit = Math.max(
+    1,
+    Math.min(
+      MAX_CANDIDATES,
+      typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_CANDIDATES,
+    ),
+  );
+  const { tags } = extendedOperationsOf(ctx);
+  ensureFilenameCandidates(ctx);
+  const handled = new Set(tags.list().map((tag) => tag.name.toLowerCase()));
+  const pending = readCandidates(ctx)
+    .filter((entry) => entry.status === "pending" && !handled.has(entry.label))
+    .sort(
+      (a, b) =>
+        b.occurrenceCount - a.occurrenceCount || a.label.localeCompare(b.label),
+    );
+  const items = pending.slice(0, limit).map((entry) => ({
+    id: entry.id,
+    label: entry.label,
+    status: {
+      tone: "info" as const,
+      label: `${entry.occurrenceCount} hit${entry.occurrenceCount === 1 ? "" : "s"}`,
+    },
+    lines: [
+      {
+        id: "source",
+        label: "From",
+        value: entry.source.replaceAll("_", " "),
+      },
+      {
+        id: "seen",
+        label: "Seen",
+        value: `${entry.occurrenceCount} time${entry.occurrenceCount === 1 ? "" : "s"}`,
+      },
+      {
+        id: "sounds",
+        label: "Sounds",
+        value: `${entry.exampleFileIds.length}`,
+      },
+    ],
+    verbs: [
+      {
+        commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+        input: { word: entry.label, candidateId: entry.id },
+      },
+      {
+        commandId: AUTO_TAG_V2_DISMISS_CANDIDATE,
+        input: { word: entry.label },
+      },
+    ],
+  }));
+  return immediateV2Result({ items, total: pending.length } satisfies V2ShelfPage);
+}
+
+export function runListCandidates(ctx: V2HandlerContext) {  const raw = inputRecord(ctx);
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, typeof raw.limit === "number" ? Math.floor(raw.limit) : MAX_CANDIDATES));
   const { tags } = extendedOperationsOf(ctx);
   ensureFilenameCandidates(ctx);
@@ -507,27 +670,25 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
     : [];
   const { tags } = extendedOperationsOf(ctx);
 
-  const targets: LiveTagFile[] = [];
-  const missing: string[] = [];
+  let targets: LiveTagFile[];
+  let missing: string[] = [];
+  let scanned = 0;
+  let truncated = false;
   if (explicitIds.length > 0) {
     const resolved = resolveLiveFiles(ctx, explicitIds);
-    targets.push(...resolved.live);
-    missing.push(...resolved.missing);
+    targets = resolved.live;
+    missing = resolved.missing;
+    scanned = explicitIds.length;
   } else {
-    let cursor: string | null = null;
-    while (targets.length < MAX_TAG_FILES) {
-      const page = ctx.operations.library.listPage(cursor, 500);
-      for (const file of page.files) {
-        if (file.removedAt !== null) continue;
-        const filename = file.filename || `${file.id}.bin`;
-        if (filenameMatchesToken(filename, word)) {
-          targets.push({ fileId: file.id, filename });
-          if (targets.length >= MAX_TAG_FILES) break;
-        }
-      }
-      if (!page.nextCursor) break;
-      cursor = page.nextCursor;
-    }
+    // A promoted word matches the whole library, not a 500-sound window:
+    // walk every page and report if the safety bound ever truncates.
+    const walk = collectPromoteTargets(
+      (cursor, limit) => ctx.operations.library.listPage(cursor, limit),
+      word,
+    );
+    targets = walk.targets;
+    scanned = walk.scanned;
+    truncated = walk.truncated;
   }
 
   const allTags = tags.list();
@@ -538,10 +699,22 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
     known.set(word, tagId);
   }
   let attached = 0;
-  for (const file of targets) {
-    // Promoted words are user-approved, so they attach as manual.
-    tags.attach(file.fileId, tagId, "manual");
-    attached += 1;
+  const liveFileIds = liveIdsOf(targets);
+  // Promoted words are filename-rule hits, so they carry the deterministic
+  // origin; the "rules only" filter must see them (#audit blocker 3).
+  const PROMOTE_BATCH_FILES = 100;
+  for (let start = 0; start < targets.length; start += PROMOTE_BATCH_FILES) {
+    const entries = targets.slice(start, start + PROMOTE_BATCH_FILES).map((file) => ({
+      fileId: file.fileId,
+      tagId,
+      origin: AUTO_TAG_ORIGIN,
+    }));
+    if (tags.attachMany) {
+      tags.attachMany(entries, { liveFileIds });
+    } else {
+      for (const entry of entries) tags.attach(entry.fileId, entry.tagId, entry.origin);
+    }
+    attached += entries.length;
   }
 
   const candidates = readCandidates(ctx);
@@ -553,6 +726,7 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
     }
   }
   writeCandidates(ctx, candidates);
+  recordPromotedTag(ctx, word, tagId);
 
   if (raw.useForFutureFilenames === true) {
     const custom = readRules(ctx).filter((rule) => !SEED_RULES.some((seed) => seed.tok === rule.tok));
@@ -566,6 +740,8 @@ export async function runPromoteCandidate(ctx: V2HandlerContext) {
     tag: word,
     tagId,
     attached,
+    scanned,
+    truncated,
     missing,
   } satisfies AutoTagV2PromoteCandidateResult);
 }
@@ -631,11 +807,14 @@ export function runFindSimilar(ctx: V2HandlerContext) {
     } satisfies AutoTagV2FindSimilarResult);
   }
   const ranked = embeddings.findSimilar(target.id, { model: CLAP_MODEL_ID, topN });
+  const rankedById = new Map(
+    ctx.operations.library.getFiles(ranked.map((entry) => entry.fileId)).map((record) => [record.id, record]),
+  );
   const similarFileIds: string[] = [];
   const similarFilenames: string[] = [];
   const matches: string[] = [];
   for (const entry of ranked) {
-    const record = ctx.operations.library.getFile(entry.fileId);
+    const record = rankedById.get(entry.fileId);
     if (!record) continue;
     similarFileIds.push(record.id);
     similarFilenames.push(record.filename || `${record.id}.bin`);
@@ -698,6 +877,7 @@ async function runSemanticBatch(
   missing: string[],
 ): Promise<AutoTagV2TagSemanticResult> {
   const { tags, embeddings, analysis } = extendedOperationsOf(ctx);
+  const liveFileIds = liveIdsOf(live);
   if (!analysis.backendAvailable()) {
     throw new V2OperationError(
       "input-invalid",
@@ -775,14 +955,34 @@ async function runSemanticBatch(
   // staged in memory, then one synchronous commit section applies it with no
   // await or cancellation yield between the first and last write.
   ctx.operations.jobs.throwIfCancelled();
+  const attachments: Array<{
+    fileId: string;
+    tagId: string;
+    origin: "semantic_ai";
+    confidence: number;
+  }> = [];
   for (const entry of staged) {
     embeddings.store(entry.file.fileId, CLAP_MODEL_ID, entry.vec);
     if (entry.tags.length === 0) skipped.push(entry.file.filename);
     else tagged += 1;
     for (const attachment of entry.tags) {
-      tags.attach(entry.file.fileId, attachment.tagId, "semantic_ai", attachment.confidence);
-      attached += 1;
+      attachments.push({
+        fileId: entry.file.fileId,
+        tagId: attachment.tagId,
+        origin: "semantic_ai",
+        confidence: attachment.confidence,
+      });
     }
+  }
+  if (attachments.length > 0) {
+    if (tags.attachMany) {
+      tags.attachMany(attachments, { liveFileIds });
+    } else {
+      for (const entry of attachments) {
+        tags.attach(entry.fileId, entry.tagId, entry.origin, entry.confidence);
+      }
+    }
+    attached += attachments.length;
   }
 
   upsertCandidateSuggestions(
@@ -843,7 +1043,9 @@ export async function runTagSemantic(ctx: V2HandlerContext) {
     missing: result.missing.length,
     failed: result.failedFiles.length,
   });
-  recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  if (!isScanArrivalJob(ctx)) {
+    recordCoverageAtBoundary(ctx, inputRecord(ctx).scanStartedAt as string | undefined);
+  }
   return immediateV2Result(result satisfies AutoTagV2TagSemanticResult);
 }
 
@@ -936,20 +1138,12 @@ export function runCoverageHistory(ctx: V2HandlerContext) {
 }
 
 export function runRecordCoverage(ctx: V2HandlerContext) {
-  const aggregate = aggregateLibrary(ctx);
-  const snapshots = readSnapshots(ctx);
-  snapshots.push({
-    at: new Date().toISOString(),
-    tagged: aggregate.tagged,
-    total: aggregate.total,
-    tags: aggregate.tags,
-    invocationId: ctx.invocation.invocationId,
-  });
-  while (snapshots.length > MAX_COVERAGE_SNAPSHOTS) snapshots.shift();
-  ctx.operations.state.write(COVERAGE_HISTORY_KEY, snapshots);
+  const raw = inputRecord(ctx);
+  const scanId = typeof raw.scanId === "string" && raw.scanId.length > 0 ? raw.scanId : undefined;
+  const { recorded, entriesCount } = appendCoverageSnapshot(ctx, scanId);
   return immediateV2Result({
-    recorded: true,
-    entriesCount: snapshots.length,
+    recorded,
+    entriesCount,
   } satisfies AutoTagV2RecordCoverageResult);
 }
 
@@ -1094,8 +1288,23 @@ function aggregateLibrary(
 }
 
 function recordCoverageAtBoundary(ctx: V2HandlerContext, scanId?: string): void {
-  const aggregate = aggregateLibrary(ctx);
+  appendCoverageSnapshot(ctx, scanId);
+}
+
+/**
+ * Append one aggregate snapshot. A `scanId` makes the write idempotent, so
+ * repeated trigger deliveries (same scan, same idempotency keys) or a retry
+ * after the jobs settled still records coverage exactly once.
+ */
+function appendCoverageSnapshot(
+  ctx: V2HandlerContext,
+  scanId?: string,
+): { recorded: boolean; entriesCount: number } {
   const snapshots = readSnapshots(ctx);
+  if (scanId && snapshots.some((entry) => entry.scanId === scanId)) {
+    return { recorded: false, entriesCount: snapshots.length };
+  }
+  const aggregate = aggregateLibrary(ctx);
   snapshots.push({
     at: new Date().toISOString(),
     tagged: aggregate.tagged,
@@ -1106,6 +1315,7 @@ function recordCoverageAtBoundary(ctx: V2HandlerContext, scanId?: string): void 
   });
   while (snapshots.length > MAX_COVERAGE_SNAPSHOTS) snapshots.shift();
   ctx.operations.state.write(COVERAGE_HISTORY_KEY, snapshots);
+  return { recorded: true, entriesCount: snapshots.length };
 }
 
 type ArrivalBatch = {
@@ -1251,6 +1461,109 @@ export function runRemoveByOrigin(ctx: V2HandlerContext) {
   return immediateV2Result({ origin: input.origin, removed });
 }
 
+export type AutoTagV2RepairPromotedResult = {
+  words: string[];
+  repaired: number;
+  missing: string[];
+  truncated: boolean;
+};
+
+/**
+ * Repair path for attachments earlier promotes wrote as manual: move them
+ * back to the deterministic origin so the library's "rules only" filter
+ * sees them again. The repository never downgrades manual to automatic, so
+ * each repair is a detach plus a deterministic re-attach, and only on files
+ * whose filename still matches the promoted word. Hand tags on other files
+ * stay manual.
+ *
+ * Words come from an explicit `word`, from promotions recorded after this
+ * fix, from candidates promoted by older runs, and from stored custom
+ * rules. A word with no matching tag reports as missing, never silently.
+ */
+export function runRepairPromotedOrigins(ctx: V2HandlerContext) {
+  const input = inputRecord(ctx);
+  if (input.confirm !== true) {
+    throw new V2OperationError(
+      "input-invalid",
+      "Confirm the origin repair before rewriting tag attachments.",
+    );
+  }
+  const explicit = input.word === undefined ? null : cleanCandidateWord(input.word);
+  if (input.word !== undefined && explicit === null) {
+    throw new V2OperationError(
+      "input-invalid",
+      "A repair word needs at least 3 letters; omit it to repair every recorded promotion.",
+    );
+  }
+  const { tags } = extendedOperationsOf(ctx);
+  const words = new Set<string>();
+  if (explicit) {
+    words.add(explicit);
+  } else {
+    for (const entry of readPromotedTags(ctx)) words.add(entry.word);
+    for (const candidate of readCandidates(ctx)) {
+      if (candidate.status === "promoted") words.add(candidate.label);
+    }
+    for (const rule of readRules(ctx)) {
+      if (!SEED_RULES.some((seed) => seed.tok === rule.tok)) words.add(rule.tok);
+    }
+  }
+
+  const byName = new Map(tags.list().map((tag) => [tag.name.toLowerCase(), tag.id]));
+  const repairedWords: string[] = [];
+  const missing: string[] = [];
+  let repaired = 0;
+  let truncated = false;
+  const REPAIR_BATCH_FILES = 100;
+  for (const word of [...words].sort()) {
+    const tagId = byName.get(word) ?? tags.resolveAlias(word) ?? undefined;
+    if (!tagId) {
+      missing.push(word);
+      continue;
+    }
+    const walk = collectPromoteTargets(
+      (cursor, limit) => ctx.operations.library.listPage(cursor, limit),
+      word,
+    );
+    if (walk.truncated) truncated = true;
+    repairedWords.push(word);
+    const liveFileIds = liveIdsOf(walk.targets);
+    for (let start = 0; start < walk.targets.length; start += REPAIR_BATCH_FILES) {
+      const chunk = walk.targets.slice(start, start + REPAIR_BATCH_FILES);
+      const manualFiles = new Set(
+        tags
+          .attachmentsForFiles(chunk.map((file) => file.fileId))
+          .filter(
+            (attachment) =>
+              attachment.tagId === tagId && attachment.origin === "manual",
+          )
+          .map((attachment) => attachment.fileId),
+      );
+      const fix = chunk.filter((file) => manualFiles.has(file.fileId));
+      if (fix.length === 0) continue;
+      for (const file of fix) tags.detach(file.fileId, tagId);
+      const entries = fix.map((file) => ({
+        fileId: file.fileId,
+        tagId,
+        origin: AUTO_TAG_ORIGIN,
+      }));
+      if (tags.attachMany) {
+        tags.attachMany(entries, { liveFileIds });
+      } else {
+        for (const entry of entries) tags.attach(entry.fileId, entry.tagId, entry.origin);
+      }
+      repaired += entries.length;
+    }
+  }
+  if (repaired > 0) recordCoverageAtBoundary(ctx);
+  return immediateV2Result({
+    words: repairedWords,
+    repaired,
+    missing,
+    truncated,
+  } satisfies AutoTagV2RepairPromotedResult);
+}
+
 export function runRenameTag(ctx: V2HandlerContext) {
   const input = inputRecord(ctx);
   if (typeof input.tagId !== "string" || typeof input.name !== "string") {
@@ -1273,6 +1586,7 @@ export function registerAutoTagV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_PREVIEW, runPreview);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_TAG_FILES, (ctx) => runTagFiles(ctx));
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LIST_CANDIDATES, runListCandidates);
+  host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LIST_SHELF, runListShelf);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_PROMOTE_CANDIDATE, (ctx) =>
     runPromoteCandidate(ctx),
   );
@@ -1289,6 +1603,7 @@ export function registerAutoTagV2Handlers(host: ExtensionV2Host): void {
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LIST_ORIGINS, runListOrigins);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_LATEST_ARRIVALS, runLatestArrivals);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_REMOVE_BY_ORIGIN, runRemoveByOrigin);
+  host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS, runRepairPromotedOrigins);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_RENAME_TAG, runRenameTag);
   host.registerHandler(AUTO_TAG_V2_ID, AUTO_TAG_V2_MERGE_TAG, runMergeTag);
 }

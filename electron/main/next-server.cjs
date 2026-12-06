@@ -1,6 +1,7 @@
 const { app } = require("electron");
 
 const { appendDesktopLog } = require("./errors.cjs");
+const { installDesktopTrashItem } = require("./desktop-service.cjs");
 const { startProductionServer } = require("./next-server-adapter.cjs");
 
 let nextServerUrlPromise = null;
@@ -53,6 +54,9 @@ async function startNextProductionServer() {
     // The packaged server resolves build provenance from the app root, not
     // from whatever cwd the OS launched the app with (#241).
     process.env.FOLEYARD_APP_PATH = app.getAppPath();
+    // The server shares this process, so installing the Recycle Bin action
+    // here is what makes permanent delete recoverable in the packaged app.
+    installDesktopTrashItem();
 
     // All private Next.js coupling (version check, private module import,
     // loopback port selection) lives in next-server-adapter.cjs, which fails

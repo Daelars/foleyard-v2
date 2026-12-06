@@ -30,6 +30,10 @@ function setup(overrides?: Partial<V2OrganizationFactoryArgs>) {
   const collectionPorts: V2CollectionPorts = {
     list: () => [...collections.values()],
     get: (id) => collections.get(id) ?? null,
+    countSmart: (id) => {
+      const entry = collections.get(id);
+      return entry?.isSmart ? 2 : null;
+    },
     createSmart: (name, filter) => {
       calls.push("persist:collections");
       const id = `c${collections.size + 1}`;
@@ -102,6 +106,8 @@ describe("v2 organization permission confinement", () => {
   it("denies reads and writes without their permission", () => {
     const { collections, tags } = setup({ effectivePermissions: [] });
     expect(() => collections.list()).toThrowError(/"collections:read"/);
+    expect(() => collections.countSmart("c1")).toThrowError(/"collections:read"/);
+    expect(() => collections.countSmartMany(["c1"])).toThrowError(/"collections:read"/);
     expect(() => collections.createSmart("Night", "night")).toThrowError(/"collections:write"/);
     expect(() => tags.list()).toThrowError(/"tags:read"/);
     expect(() => tags.create("night")).toThrowError(/"tags:write"/);
@@ -157,6 +163,58 @@ describe("v2 collections", () => {
     expect(() => collections.deleteCollection("missing")).toThrowError(/does not exist/);
   });
 
+  it("counts only smart Collections through the read port", () => {
+    const { collections } = setup();
+    expect(collections.countSmart("c1")).toBeNull();
+    const created = collections.createSmart("Night", "night");
+    expect(collections.countSmart(created.id)).toBe(2);
+    expect(collections.countSmart("missing")).toBeNull();
+  });
+
+  it("counts a whole id set in one batch and keeps nulls for unmeasurable ids", () => {
+    const { collections } = setup();
+    const created = collections.createSmart("Night", "night");
+    const counts = collections.countSmartMany([created.id, "c1", "missing"]);
+    expect(counts.get(created.id)).toBe(2);
+    expect(counts.get("c1")).toBeNull();
+    expect(counts.get("missing")).toBeNull();
+    expect(collections.countSmartMany([]).size).toBe(0);
+  });
+
+  it("uses a host batch count port once instead of per-id counts", () => {
+    const calls = { countSmart: 0, countSmartMany: 0 };
+    const ports: V2CollectionPorts = {
+      list: () => [],
+      get: (id) => ({ id, name: id, isSmart: true, filter: '{"q":"x"}', fileCount: 0 }),
+      countSmart: () => {
+        calls.countSmart += 1;
+        return 3;
+      },
+      countSmartMany: (ids) => {
+        calls.countSmartMany += 1;
+        return new Map(ids.map((id) => [id, id === "empty" ? null : 3]));
+      },
+      createSmart: () => "c",
+      updateSmartFilter: () => {},
+      attachFile: () => {},
+      detachFile: () => {},
+      deleteCollection: () => {},
+    };
+    const operations = createV2CollectionOperations({
+      extensionId: "smart-collections-v2",
+      effectivePermissions: ["collections:read"],
+      collections: ports,
+    });
+    const counts = operations.countSmartMany(["a", "b", "empty"]);
+    expect(calls.countSmartMany).toBe(1);
+    expect(calls.countSmart).toBe(0);
+    expect([...counts.entries()]).toEqual([
+      ["a", 3],
+      ["b", 3],
+      ["empty", null],
+    ]);
+  });
+
   it("detaches and deletes with notification after persist", () => {
     const { collections, calls, membership } = setup();
     collections.attachFile("a", "c1");
@@ -183,6 +241,35 @@ describe("v2 tags", () => {
       "persist:tags",
       "notify:tags",
     ]);
+  });
+
+  it("skips index lookups for ids the caller already resolved", () => {
+    const lookups: string[] = [];
+    const attached: string[] = [];
+    const { tags } = setup({
+      isLiveFile: (fileId) => {
+        lookups.push(fileId);
+        return fileId === "a";
+      },
+      tags: {
+        list: () => [],
+        tagsForFile: () => [],
+        create: () => "t9",
+        attach: () => {},
+        attachMany: (entries) => {
+          for (const entry of entries) attached.push(entry.fileId);
+        },
+        detach: () => {},
+      },
+    });
+    tags.attachMany!([{ fileId: "a", tagId: "t1" }], { liveFileIds: new Set(["a"]) });
+    expect(lookups).toEqual([]);
+    expect(attached).toEqual(["a"]);
+    // An id outside the resolved set still takes the normal liveness check.
+    expect(() =>
+      tags.attachMany!([{ fileId: "b", tagId: "t1" }], { liveFileIds: new Set(["a"]) }),
+    ).toThrowError(/not in the Library index/);
+    expect(lookups).toEqual(["b"]);
   });
 
   it("rejects blank tag names and removed attach targets", () => {

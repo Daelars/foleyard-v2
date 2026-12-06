@@ -15,6 +15,7 @@ export type ExtensionV2DiagnosticCode =
   | "unowned-setting-id"
   | "unowned-contribution-id"
   | "malformed-command"
+  | "malformed-contribution"
   | "malformed-setting-default"
   | "malformed-setting-options"
   | "malformed-schema"

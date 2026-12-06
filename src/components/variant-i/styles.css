@@ -33,6 +33,34 @@
 
   /* Focus ring, shared by every interactive control. */
   --vi-focus: color-mix(in oklab, var(--accent-fill) 55%, transparent);
+
+  /* V8 redesign tokens. Surfaces converted to V8 (settings, player) read
+     these; the accent stays on the global accent contract. */
+  /* The dotlight kit's tokens, under the surface's own names. Every component
+     in this library reads these seventeen variables, so the whole surface
+     re-skins here in one place. */
+  --fy-canvas: var(--dl-page);
+  --fy-shell: var(--dl-page);
+  --fy-panel: var(--dl-inset);
+  --fy-raised: var(--dl-surface);
+  --fy-line: var(--dl-edge);
+  --fy-line-strong: var(--dl-edge-strong);
+  --fy-text-1: var(--dl-text-1);
+  --fy-text-2: var(--dl-text-2);
+  --fy-text-3: var(--dl-text-3);
+  /* The kit's fourth tier is 2.9:1; the surface's data (paths, counts, times)
+     needs a legible floor. */
+  --fy-text-4: #83838b;
+  /* dotlight has no accent colour: emphasis is primary text. The one
+     primary action — play — takes the kit's blue explicitly, not through
+     this token, so buttons stay solid white. */
+  --fy-accent: var(--dl-text-1);
+  --fy-accent-hover: #ffffff;
+  --fy-accent-soft: var(--dl-fill);
+  --fy-success: var(--dl-green);
+  --fy-danger: var(--dl-red);
+  --fy-warn: var(--dl-yellow);
+  --fy-focus: var(--dl-focus);
 }
 
 /*
@@ -97,25 +125,18 @@
 }
 
 /*
- * I-styled toast host (Sonner). Renders outside [data-variant-i] (the
- * toaster lives in the root layout tree), so tone rings are declared here
- * against sonner's data-type attribute. The host sets the --vi-* tokens it
- * needs as inline styles on the viewport.
+ * V8 toast host (Sonner). Renders outside [data-variant-i] (the toaster
+ * lives in the root layout tree), so the host sets the --fy-* tokens it
+ * needs as inline styles. Every toast is the same neutral pill; a failure
+ * is the only tone that colours its line.
  */
-.vi-toast-host [data-sonner-toast][data-type="success"] {
-  border-color: rgba(110, 231, 183, 0.25) !important;
+.vi-toast-host [data-sonner-toast] {
+  border-color: var(--fy-line-strong) !important;
 }
 
-.vi-toast-host [data-sonner-toast][data-type="error"] {
-  border-color: color-mix(in oklab, var(--accent-fill) 45%, transparent) !important;
-}
-
-.vi-toast-host [data-sonner-toast][data-type="warning"] {
-  border-color: rgba(252, 211, 77, 0.25) !important;
-}
-
-.vi-toast-host [data-sonner-toast][data-type="info"] {
-  border-color: rgba(255, 255, 255, 0.16) !important;
+.vi-toast-host [data-sonner-toast][data-type="error"] [data-title],
+.vi-toast-host [data-sonner-toast][data-type="error"] [data-description] {
+  color: var(--fy-danger, #e5484d) !important;
 }
 
 [data-variant-i] .vi-scroll::-webkit-scrollbar {

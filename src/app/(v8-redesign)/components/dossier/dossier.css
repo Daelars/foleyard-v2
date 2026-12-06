@@ -1,0 +1,951 @@
+/*
+ * Dossier pane — the V8 prototype's v4 "variant C (Mixed)" sleeve layout.
+ *
+ * Values are ported from the prototype's `v4-redesign/dossier/dossier.css`
+ * with `v8.css`'s scroll override: 14px cards, 18–20px card padding, the
+ * 54px play target, 118px wave band and the mono readouts. Scoped under
+ * `.fy-dossier`, which only mounts inside the variant I app, so the `--fy-*`
+ * tokens are always in scope. Colour is either a token, a translucent white
+ * step, or the sleeve's own content tone.
+ */
+
+/* The split pane owns the column's width — `min(50%, 620px)`, the
+   prototype's `.fy-split-pane[data-detail="true"] > .fy-dossier`. The pane
+   only fills whatever that column resolves to, and `min-width: 0` keeps the
+   sleeve's wrapped name from widening it. */
+.fy-dossier {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--fy-line);
+  background: var(--fy-shell);
+  color: var(--fy-text-2);
+}
+
+.fy-dossier .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.ds-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 24px 28px 240px;
+  overflow-y: auto;
+}
+
+/* --- Transport ------------------------------------------------------------- */
+
+.ds-play {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  border-radius: 50%;
+  background: var(--dl-blue);
+  color: #ffffff;
+  transition: background-color 120ms ease;
+}
+
+.ds-play:hover {
+  background: var(--dl-focus);
+}
+
+.ds-play svg {
+  width: 36%;
+  height: 36%;
+  margin-left: 2px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.ds-play[aria-pressed="true"] svg {
+  margin-left: 0;
+}
+
+/* --- Wave band ------------------------------------------------------------- */
+
+.ds-band {
+  position: relative;
+  margin-top: 14px;
+}
+
+/* The kit's dotted waveform fills the band; the in/out shades and handles
+   paint over it. The canvas carries 16px of padding outside the plot, so the
+   box clips to the plot exactly. */
+.ds-dots {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ds-band-track {
+  position: relative;
+}
+
+.ds-wave {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  gap: 3px;
+}
+
+.ds-wave i {
+  min-width: 0;
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.ds-shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: rgba(9, 9, 11, 0.55);
+  pointer-events: none;
+}
+
+.ds-loop {
+  position: absolute;
+  top: -2px;
+  z-index: 2;
+  height: 2px;
+  background: var(--dl-blue);
+  pointer-events: none;
+}
+
+.ds-handle {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  z-index: 3;
+  width: 15px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+}
+
+.ds-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.ds-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 3px;
+  width: 8px;
+  height: 18px;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.ds-band[data-drag="true"] .ds-handle::after {
+  background: var(--dl-blue);
+}
+
+.ds-handle:focus-visible {
+  outline-offset: 0;
+}
+
+/* Mirrored diff. */
+.ds-diff {
+  position: relative;
+  width: 100%;
+}
+
+.ds-diff-bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.ds-diff-col {
+  position: relative;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-diff-col i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.ds-diff-col i:first-child {
+  bottom: 50%;
+  margin-bottom: 1px;
+}
+
+.ds-diff-col i:last-child {
+  top: 50%;
+  margin-top: 1px;
+}
+
+.ds-diff-col i.ds-diff-other {
+  background: rgba(159, 195, 214, 0.72);
+}
+
+.ds-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  background: rgba(9, 9, 11, 0.4);
+  color: rgba(255, 255, 255, 0.78);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-close:hover {
+  background: rgba(9, 9, 11, 0.68);
+  color: #fff;
+}
+
+.ds-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* --- Sleeve ---------------------------------------------------------------- */
+
+.ds-sleeve {
+  padding: 18px 20px 0;
+  border-radius: 14px;
+  background: var(--ds-tone-bg);
+}
+
+.ds-sleeve-name {
+  min-width: 0;
+  color: #fff;
+  font-size: clamp(25px, 2vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  word-break: break-word;
+}
+
+.ds-ext {
+  color: rgba(255, 255, 255, 0.48);
+  font-weight: 400;
+}
+
+.ds-sleeve-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.ds-sleeve-path {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--ds-tone-ink);
+  font-size: 12.5px;
+  opacity: 0.85;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-sleeve-spec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 14px;
+  margin-top: 12px;
+  padding: 11px 0 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+}
+
+/* --- Analysis card --------------------------------------------------------- */
+
+.ds-controls {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--fy-line);
+  border-radius: 12px;
+  background: var(--fy-panel);
+}
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ds-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 14px;
+}
+
+.ds-cell > span {
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.ds-cell > b {
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-size: 14px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-grid .ds-cell {
+  border-right: 1px solid var(--fy-line);
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.ds-grid .ds-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.ds-grid .ds-cell:nth-child(n + 4) {
+  border-bottom: none;
+}
+
+.ds-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-status svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.ds-status[data-tone="error"] {
+  color: color-mix(in oklab, var(--fy-danger) 82%, white);
+}
+
+.ds-status-action {
+  color: var(--fy-accent);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ds-controlrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--fy-line);
+}
+
+.ds-controlrow-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.ds-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: var(--fy-text-1);
+}
+
+.ds-btn:disabled {
+  background: transparent;
+  color: var(--fy-text-4);
+  cursor: not-allowed;
+}
+
+.ds-btn[data-applied="true"] {
+  background: color-mix(in oklab, var(--fy-success) 14%, transparent);
+  color: var(--fy-success);
+}
+
+.ds-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ds-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ds-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ds-toggle:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.ds-toggle:disabled {
+  color: var(--fy-text-4);
+  cursor: not-allowed;
+}
+
+.ds-toggle[data-on="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.ds-toggle[data-on="true"] svg {
+  color: var(--fy-accent);
+}
+
+.ds-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 8px;
+  color: var(--fy-text-4);
+}
+
+.ds-icon:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.ds-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* --- Saved regions --------------------------------------------------------- */
+
+.ds-regionbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0;
+  padding: 0 10px 10px;
+}
+
+.ds-region {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  border-radius: 8px;
+  background: var(--fy-panel);
+  color: var(--fy-text-3);
+}
+
+.ds-region > button:first-child {
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.ds-region[data-active="true"] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: var(--fy-text-1);
+}
+
+.ds-region-x {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  color: var(--fy-text-4);
+}
+
+.ds-region-x:hover {
+  color: var(--fy-danger);
+}
+
+.ds-region-x:disabled {
+  cursor: not-allowed;
+}
+
+.ds-region-x svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* --- Panels ---------------------------------------------------------------- */
+
+.ds-sec {
+  margin-top: 14px;
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: var(--fy-panel);
+}
+
+.ds-sec h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--fy-text-1);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.ds-sec h2 .mono {
+  color: var(--fy-text-4);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ds-empty {
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+/* --- Tag chips ------------------------------------------------------------- */
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-chip {
+  display: inline-flex;
+  max-width: 100%;
+  height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+  font-size: 14px;
+}
+
+.ds-chip[data-origin="deterministic"] {
+  background: rgba(159, 195, 214, 0.15);
+  color: #d6e8f2;
+}
+
+.ds-chip[data-origin="semantic_ai"] {
+  background: rgba(201, 182, 238, 0.15);
+  color: #e7dbf7;
+}
+
+.ds-chip-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+
+.ds-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-chip-origin {
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.ds-chip-x {
+  display: grid;
+  width: 0;
+  height: 20px;
+  overflow: hidden;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--fy-text-4);
+  opacity: 0;
+  transition: width 120ms ease, opacity 120ms ease;
+}
+
+.ds-chip:hover .ds-chip-x,
+.ds-chip:focus-within .ds-chip-x {
+  width: 20px;
+  margin-right: -6px;
+  opacity: 1;
+}
+
+.ds-chip-x:hover {
+  background: rgba(229, 72, 77, 0.16);
+  color: var(--fy-danger);
+}
+
+.ds-chip-x svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ds-chip--suggest {
+  padding-right: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  color: var(--fy-text-3);
+}
+
+.ds-chip--suggest:hover {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  color: var(--fy-text-1);
+}
+
+.ds-tagadd {
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.ds-tagadd svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+.ds-tagadd input {
+  width: 64px;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ds-tagadd input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.ds-tagadd input:focus {
+  width: 92px;
+}
+
+.ds-tagadd input::placeholder {
+  color: var(--fy-text-4);
+}
+
+/* --- Similar --------------------------------------------------------------- */
+
+.ds-sims {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-sim {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.ds-sim:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.ds-sim-wave {
+  display: block;
+  height: 24px;
+  color: var(--fy-text-4);
+}
+
+.ds-sim-wave .ds-wave {
+  gap: 2px;
+}
+
+.ds-sim-wave .ds-wave i {
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.ds-sim-body {
+  min-width: 0;
+}
+
+.ds-sim-name {
+  display: block;
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-sim-score {
+  color: var(--fy-text-3);
+  font-size: 12px;
+  text-align: right;
+}
+
+/* --- Used in --------------------------------------------------------------- */
+
+.ds-use {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-use li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--fy-line);
+}
+
+.ds-use li:last-child {
+  border-bottom: none;
+}
+
+.ds-use-name {
+  color: var(--fy-text-1);
+  font-size: 14px;
+}
+
+.ds-use-kind {
+  color: var(--fy-text-4);
+  font-size: 11.5px;
+}
+
+/* --- Blind comparison ------------------------------------------------------ */
+
+.ds-blind {
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid var(--fy-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ds-blind-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ds-blind-slot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.ds-blind-slot + .ds-blind-slot {
+  border-left: 1px solid var(--fy-line);
+}
+
+.ds-blind-hear {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.ds-blind-hear:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ds-blind-hear svg {
+  width: 11px;
+  height: 11px;
+  margin-left: 1px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.ds-blind-num {
+  color: var(--fy-text-2);
+  font-size: 13px;
+}
+
+.ds-blind-figure {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ds-blind-wave {
+  display: block;
+  height: 16px;
+}
+
+.ds-blind-wave .ds-wave {
+  gap: 2px;
+}
+
+.ds-blind-wave .ds-wave i {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.ds-blind-name {
+  overflow: hidden;
+  color: var(--fy-text-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-blind-ask,
+.ds-blind-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--fy-line);
+  color: var(--fy-text-3);
+  font-size: 12.5px;
+}
+
+.ds-blind-ask {
+  justify-content: space-between;
+}
+
+.ds-blind-ask-buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.ds-blind-ask-buttons button {
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--fy-text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ds-blind-ask-buttons button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-1);
+}
+
+.ds-blind-score {
+  color: var(--fy-text-1);
+  font-size: 13px;
+}
+
+.ds-blind-word {
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.ds-blind-again {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: 6px;
+  color: var(--fy-text-4);
+}
+
+.ds-blind-again:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-1);
+}
+
+.ds-blind-again svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* --- Narrow ---------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .ds-scroll {
+    padding: 20px 20px 240px;
+  }
+
+  .ds-sleeve-name {
+    font-size: 25px;
+  }
+}
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* Hover fills and the chip's remove affordance still appear; only the
+   crossfade and the width reveal are skipped. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-play,
+  .ds-close,
+  .ds-btn,
+  .ds-toggle,
+  .ds-chip-x {
+    transition: none;
+  }
+}
+

@@ -1,0 +1,398 @@
+/* PROTOTYPE ONLY — the open file's panel. See README.md for the rules.
+ *
+ * Layout only: where the head, the clip, the cards and the shelves sit, and
+ * the boxes the dot canvases need to be measured in. Every fill, edge, radius
+ * and type size comes from dotlight. Classes are `v8d-dsr-*`; the two places
+ * that touch a `.dl-*` rule do it under this file's own parent.
+ */
+
+.v8d-dsr {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.v8d-dsr__scroll {
+  flex: 1;
+  min-height: 0;
+  /* Room for the transport deck floating over the bottom of the pane. */
+  padding: 14px 16px 168px;
+  overflow-y: auto;
+}
+
+/* --- Head ----------------------------------------------------------------- */
+
+/* One row: the tile, the file's two lines, then every verb at the right. */
+.v8d-dsr__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.v8d-dsr__art {
+  display: block;
+  flex: none;
+}
+
+.v8d-dsr__id {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v8d-dsr__name {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.v8d-dsr__acts {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The one spacer the layout needs: what sits left, its tail at the right. */
+.v8d-dsr-grow {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- The + menu ----------------------------------------------------------- */
+
+.v8d-dsr-start {
+  position: relative;
+  display: inline-flex;
+}
+
+.v8d-dsr-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  min-width: 208px;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.v8d-dsr-menu .dl-button {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* --- The clip ------------------------------------------------------------- */
+
+.v8d-dsr-clip {
+  padding: 2px 0 0;
+}
+
+.v8d-dsr-clip__track {
+  position: relative;
+  height: 74px;
+  border-radius: var(--dl-radius-md);
+}
+
+.v8d-dsr-clip__wave {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: var(--dl-radius-md);
+}
+
+.v8d-dsr-clip__shade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background: color-mix(in oklab, var(--dl-page) 62%, transparent);
+  pointer-events: none;
+}
+
+.v8d-dsr-clip__loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--dl-text-1) 26%, transparent);
+  pointer-events: none;
+}
+
+.v8d-dsr-clip__head {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 4;
+  width: 1px;
+  background: color-mix(in oklab, var(--dl-text-1) 62%, transparent);
+  pointer-events: none;
+}
+
+.v8d-dsr-clip__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.v8d-dsr-clip__track:has(.v8d-dsr-clip__input:focus-visible) {
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 3px;
+}
+
+.v8d-dsr-clip__edge {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  z-index: 3;
+  width: 9px;
+  margin-left: -4px;
+  cursor: ew-resize;
+}
+
+.v8d-dsr-clip__edge::before {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 4px;
+  width: 1px;
+  background: color-mix(in oklab, var(--dl-text-1) 44%, transparent);
+  content: "";
+}
+
+.v8d-dsr-clip__edge:focus-visible {
+  outline: 2px solid var(--dl-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.v8d-dsr__spec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 0 12px;
+}
+
+/* --- Rules and what needs you --------------------------------------------- */
+
+.v8d-dsr-rule {
+  margin: 0 0 10px;
+}
+
+.v8d-dsr-missing {
+  padding: 6px 0 8px;
+}
+
+.v8d-dsr-missing__line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-dsr-missing__line > * {
+  flex: none;
+}
+
+.v8d-dsr-missing__line > .dl-path {
+  flex: 1 1 auto;
+}
+
+.v8d-dsr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- Shelves -------------------------------------------------------------- */
+
+.v8d-dsr-shelves {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+.v8d-dsr-region {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 12px;
+}
+
+/* Five readouts as label/value pairs: label muted, value at name size, never
+   louder than the file itself. Two tight rows in the pane's width. */
+.v8d-dsr-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+
+.v8d-dsr-stat {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.v8d-dsr-verbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.v8d-dsr-regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v8d-dsr-region-row {
+  display: inline-flex;
+  align-items: center;
+  padding-left: 2px;
+  border-radius: var(--dl-radius-md);
+}
+
+.v8d-dsr-region-row[data-active="true"] {
+  background: var(--dl-hover);
+}
+
+.v8d-dsr-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 12px;
+}
+
+.v8d-dsr-suggest {
+  display: inline-flex;
+  align-items: center;
+}
+
+.v8d-dsr-empty {
+  display: block;
+  padding: 2px 0 12px;
+}
+
+/* --- Blind comparison ----------------------------------------------------- */
+
+.v8d-dsr-body {
+  padding: 2px 0 8px;
+}
+
+.v8d-dsr-blind {
+  overflow: hidden;
+}
+
+.v8d-dsr-blind__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.v8d-dsr-blind__slots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.v8d-dsr-blind__slot {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-dsr-blind__wave {
+  flex: 1;
+  min-width: 0;
+}
+
+.v8d-dsr-blind__name {
+  flex: none;
+  max-width: 46%;
+}
+
+.v8d-dsr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --- List shelves --------------------------------------------------------- */
+
+.v8d-dsr-sims,
+.v8d-dsr-list {
+  margin-bottom: 10px;
+}
+
+.v8d-dsr-sim__open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.v8d-dsr-sim__open:hover {
+  color: var(--dl-text-1);
+}
+
+.v8d-dsr-filed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 12px;
+}
+
+/* --- Auto Tag's proposals ------------------------------------------------- */
+
+.v8d-dsr-props {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 6px;
+  list-style: none;
+}
+
+.v8d-dsr-prop {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-dsr-prop__name {
+  flex: 1;
+  min-width: 0;
+}

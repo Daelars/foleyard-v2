@@ -29,8 +29,28 @@ export const SEED_RULES: TagRule[] = [
   { tok: "wind", tags: ["wind", "weather"] },
 ];
 
-/** Per-invocation bound so one call cannot walk the whole library. */
+/**
+ * Origin every filename-rule write lands with. It is also what the
+ * library's "rules only" origin filter reads, so promoted candidates must
+ * use it too instead of pretending a rule hit was a hand tag.
+ */
+export const AUTO_TAG_ORIGIN = "deterministic" as const;
+
+/**
+ * Per-invocation bound for `tag-files` input batches. It matches the v2
+ * selection/payload limit (500), so a batch that passes transport always
+ * passes here and the limit never silently drops sounds.
+ */
 export const MAX_TAG_FILES = 500;
+
+/**
+ * Bound on one promotion walk. Promotions match against the whole library
+ * rather than a selection, so the old 500-file bound stopped after the
+ * first page of matches and reported nothing. Generous enough for real
+ * libraries (tens of thousands of sounds) while still finite: a walk that
+ * reaches it reports `truncated` in the result.
+ */
+export const MAX_PROMOTE_FILES = 50_000;
 
 /** How many files the candidate walk scans before reporting truncated. */
 export const MAX_QUEUE_FILES = 2000;

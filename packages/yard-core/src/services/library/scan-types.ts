@@ -61,6 +61,12 @@ export interface PathValidation {
 }
 
 export interface ScanFileRecord {
+  /**
+   * Caller-assigned row id. The scanner assigns it before extraction so the
+   * arrival list resolves without a second read; storage generates one when
+   * absent.
+   */
+  id?: string;
   path: string;
   filename: string;
   libraryRoot?: string | null;
@@ -75,6 +81,38 @@ export interface ScanFileRecord {
   mtimeMs: number;
   removedAt: string | null;
   lastScannedAt: string;
+  /**
+   * Set when the extraction that produced this row failed or found no duration:
+   * the size, mtime and extractor version it ran against. Null when extraction
+   * succeeded, so a later change is detected normally.
+   */
+  metadataOutcome?: MetadataOutcomeIdentity | null;
+}
+
+/** Identity a metadata extraction attempt ran against. */
+export interface MetadataOutcomeIdentity {
+  size: number;
+  mtimeMs: number;
+  version: number;
+}
+
+/**
+ * Narrow projection reconcile needs to decide whether a discovered file is
+ * unchanged. Reading only these columns keeps a 500-path batch off the
+ * full-row mapping.
+ */
+export interface ScanExistingFileRow {
+  id: string;
+  path: string;
+  libraryRoot: string | null;
+  directory: string | null;
+  duration: number | null;
+  fileSize: number | null;
+  mtimeMs: number | null;
+  removedAt: string | null;
+  metadataOutcomeSize: number | null;
+  metadataOutcomeMtimeMs: number | null;
+  metadataOutcomeVersion: number | null;
 }
 
 export function isSupportedAudioFile(fileName: string) {

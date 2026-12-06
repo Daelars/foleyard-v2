@@ -21,6 +21,13 @@ export const files = sqliteTable('files', {
   channels: integer('channels'),
   fileSize: integer('file_size'),
   mtimeMs: integer('mtime_ms'),
+  /**
+   * Identity of the extraction attempt that last failed or found no duration,
+   * written by the scanner. Null means the last extraction produced metadata.
+   */
+  metadataOutcomeSize: integer('metadata_outcome_size'),
+  metadataOutcomeMtimeMs: integer('metadata_outcome_mtime_ms'),
+  metadataOutcomeVersion: integer('metadata_outcome_version'),
   isFavorite: integer('is_favorite', { mode: 'boolean' }).default(false),
   removedAt: text('removed_at'),
   lastScannedAt: text('last_scanned_at'),
@@ -44,7 +51,13 @@ export const fileTags = sqliteTable(
     confidence: real('confidence'),
     createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   },
-  (table) => [primaryKey({ columns: [table.fileId, table.tagId] }), index('idx_file_tags_tag_id').on(table.tagId)],
+  // The primary key `(file_id, tag_id)` serves the origin `EXISTS` probe and
+  // per-file attachment reads; `tag_id` serves reverse lookups. No origin
+  // index: it would not change any plan and would tax every attachment write.
+  (table) => [
+    primaryKey({ columns: [table.fileId, table.tagId] }),
+    index('idx_file_tags_tag_id').on(table.tagId),
+  ],
 );
 
 export const tagAliases = sqliteTable(
@@ -89,4 +102,36 @@ export const fileCollections = sqliteTable(
     index('idx_file_collections_collection_id').on(table.collectionId),
     index('idx_file_collections_file_id').on(table.fileId),
   ],
+);
+
+/** Cached level measurement for one Audio file (Dossier). */
+export const fileAnalysis = sqliteTable('file_analysis', {
+  fileId: text('file_id')
+    .primaryKey()
+    .references(() => files.id, { onDelete: 'cascade' }),
+  sourceSize: integer('source_size').notNull(),
+  sourceMtimeMs: integer('source_mtime_ms').notNull(),
+  analyzerVersion: integer('analyzer_version').notNull(),
+  samplePeakDb: real('sample_peak_db'),
+  truePeakDb: real('true_peak_db'),
+  integratedLufs: real('integrated_lufs'),
+  durationSeconds: real('duration_seconds').notNull(),
+  analyzedAt: text('analyzed_at').notNull(),
+});
+
+/** Named in/out regions saved per Audio file (Dossier). */
+export const fileRegions = sqliteTable(
+  'file_regions',
+  {
+    id: text('id').primaryKey(),
+    fileId: text('file_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    startSeconds: real('start_seconds').notNull(),
+    endSeconds: real('end_seconds').notNull(),
+    createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index('idx_file_regions_file').on(table.fileId, table.startSeconds)],
 );

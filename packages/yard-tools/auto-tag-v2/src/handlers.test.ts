@@ -13,6 +13,7 @@ import {
   type V2AnalysisPorts,
   type V2EmbeddingPorts,
   type V2LibraryReadPorts,
+  type V2ShelfPage,
   type V2TagPorts,
 } from "yard-core";
 
@@ -27,12 +28,15 @@ import {
   AUTO_TAG_V2_LATEST_ARRIVALS,
   AUTO_TAG_V2_LIST_CANDIDATES,
   AUTO_TAG_V2_LIST_ORIGINS,
+  AUTO_TAG_V2_LIST_SHELF,
   AUTO_TAG_V2_PREVIEW,
   AUTO_TAG_V2_PROMOTE_CANDIDATE,
   AUTO_TAG_V2_RECORD_COVERAGE,
   AUTO_TAG_V2_REMOVE_BY_ORIGIN,
+  AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
   AUTO_TAG_V2_TAG_FILES,
   AUTO_TAG_V2_TAG_SEMANTIC,
+  collectPromoteTargets,
   createAutoTagV2Definition,
   registerAutoTagV2Handlers,
   type AutoTagV2ClapStatusResult,
@@ -44,6 +48,7 @@ import {
   type AutoTagV2PreviewResult,
   type AutoTagV2PromoteCandidateResult,
   type AutoTagV2RecordCoverageResult,
+  type AutoTagV2RepairPromotedResult,
   type AutoTagV2TagFilesResult,
   type AutoTagV2TagSemanticResult,
   type CoverageSnapshot,
@@ -102,6 +107,7 @@ type World = {
   vectors: Map<string, { dim: number; vec: Uint8Array }>;
   progress: { calls: number };
   scanCalls: { pages: number };
+  lookups: { getFileById: number; getFilesByIds: number };
   definition: ExtensionV2Definition;
 };
 
@@ -124,9 +130,16 @@ function world(overrides?: {
   ];
   const byId = new Map(files.map((file) => [file.id, file]));
   const scanCalls = { pages: 0 };
+  const lookups = { getFileById: 0, getFilesByIds: 0 };
   const library: V2LibraryReadPorts = {
-    getFileById: (id) => byId.get(id) ?? null,
-    getFilesByIds: (ids) => ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : [])),
+    getFileById: (id) => {
+      lookups.getFileById += 1;
+      return byId.get(id) ?? null;
+    },
+    getFilesByIds: (ids) => {
+      lookups.getFilesByIds += 1;
+      return ids.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []));
+    },
     listPage: (cursor) => {
       scanCalls.pages += 1;
       const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
@@ -219,7 +232,13 @@ function world(overrides?: {
         });
       }
     },
-    detach: () => {},
+    detach: (fileId, tagId) => {
+      for (let index = attachments.length - 1; index >= 0; index -= 1) {
+        if (attachments[index]?.fileId === fileId && attachments[index]?.tagId === tagId) {
+          attachments.splice(index, 1);
+        }
+      }
+    },
     attachmentsForFiles: (fileIds) => attachments
       .filter((entry) => fileIds.includes(entry.fileId))
       .flatMap((entry) => {
@@ -348,6 +367,7 @@ function world(overrides?: {
     vectors,
     progress,
     scanCalls,
+    lookups,
     definition,
   };
 }
@@ -454,6 +474,58 @@ describe("auto-tag-v2 tag-files", () => {
     expect(w.attachments).toEqual([]);
   });
 
+  it("resolves the batch with one multi-id lookup and no per-file reads", async () => {
+    const w = world();
+    const result = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f1", "f2", "f3", "gone"] },
+      selection: { fileIds: [] },
+    });
+    const value = immediateValue<AutoTagV2TagFilesResult>(result);
+    expect(value.missing).toEqual(["gone"]);
+    expect(w.lookups.getFilesByIds).toBe(1);
+    expect(w.lookups.getFileById).toBe(0);
+    // Attach liveness rides on the resolved set; no per-attachment lookups.
+    expect(w.attachBatches).toHaveLength(1);
+  });
+
+  it("skips per-job coverage for a scan batch and records manual runs", async () => {
+    const w = world();
+    const scanJob = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f1"], batchId: "scan:test", scanStartedAt: "2026-01-01T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(scanJob.ok).toBe(true);
+    const skipped = immediateValue<AutoTagV2CoverageHistoryResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_COVERAGE_HISTORY,
+        input: {},
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(skipped.entries).toEqual([]);
+
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_TAG_FILES,
+      input: { fileIds: ["f2"] },
+      selection: { fileIds: [] },
+    });
+    const manual = immediateValue<AutoTagV2CoverageHistoryResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_COVERAGE_HISTORY,
+        input: {},
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(manual.entries).toHaveLength(1);
+  });
+
   it("settles the batch as a job with progress", async () => {
     const w = world();
     const submitted = await w.host.submitJob({
@@ -549,7 +621,7 @@ describe("auto-tag-v2 candidates", () => {
     expect((await listCandidates(w)).words).not.toContain("paper");
   });
 
-  it("promoting creates the tag once and attaches manual", async () => {
+  it("promoting creates the tag once and attaches deterministic", async () => {
     const w = world();
     await w.host.execute({
       extensionId: AUTO_TAG_V2_ID,
@@ -566,10 +638,14 @@ describe("auto-tag-v2 candidates", () => {
     const value = immediateValue<AutoTagV2PromoteCandidateResult>(result);
     expect(value.tag).toBe("paper");
     expect(value.attached).toBe(1);
+    expect(value.scanned).toBe(3);
+    expect(value.truncated).toBe(false);
     expect(value.missing).toEqual([]);
     expect(w.created).toEqual(["paper"]);
+    // The "rules only" filter reads this origin, so a promoted word must
+    // land deterministic rather than pretending it was a hand tag.
     expect(w.attachments).toEqual([
-      { fileId: "f3", tagId: w.tagsByName.get("paper"), origin: "manual", confidence: null },
+      { fileId: "f3", tagId: w.tagsByName.get("paper"), origin: "deterministic", confidence: null },
     ]);
     // Promoting overrides the earlier dismiss.
     expect((await listCandidates(w)).words).not.toContain("paper");
@@ -578,6 +654,144 @@ describe("auto-tag-v2 candidates", () => {
     )!;
     expect(validateV2Value(command.result!, value, "result")).toBeNull();
   });
+
+  it("promotes every match past the old 500-sound cap", async () => {
+    const files = Array.from({ length: 620 }, (_, index) =>
+      record(`m${index}`, `paper-rustle-${String(index).padStart(4, "0")}.wav`),
+    );
+    const w = world({ files });
+    const value = immediateValue<AutoTagV2PromoteCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+        input: { word: "paper" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.attached).toBe(620);
+    expect(value.scanned).toBe(620);
+    expect(value.truncated).toBe(false);
+    expect(w.attachments).toHaveLength(620);
+    expect(w.attachments.every((entry) => entry.origin === "deterministic")).toBe(true);
+  });
+
+  it("reports truncation instead of stopping silently at the promotion bound", () => {
+    const files = Array.from({ length: 5 }, (_, index) =>
+      record(`p${index}`, `paper-${index}.wav`),
+    );
+    const pager = (cursor: string | null) => {
+      const start = cursor ? Number.parseInt(cursor, 10) : 0;
+      const slice = files.slice(start, start + 2);
+      return {
+        files: slice,
+        nextCursor: start + 2 < files.length ? String(start + 2) : null,
+      };
+    };
+    const truncated = collectPromoteTargets(pager, "paper", 3);
+    expect(truncated.targets).toHaveLength(3);
+    expect(truncated.truncated).toBe(true);
+
+    const complete = collectPromoteTargets(pager, "paper", 5);
+    expect(complete.targets).toHaveLength(5);
+    expect(complete.truncated).toBe(false);
+    expect(complete.scanned).toBe(5);
+
+    expect(collectPromoteTargets(pager, "nope", 5).targets).toEqual([]);
+  });
+
+  it("surfaces promoted attachments through the rules-only origin filter", async () => {
+    const w = world();
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      input: { word: "paper" },
+      selection: { fileIds: [] },
+    });
+    const deterministic = immediateValue<{ entries: string[]; summary: string }>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_ORIGINS,
+        input: { origin: "deterministic" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(deterministic.entries.map((entry) => JSON.parse(entry).id)).toEqual(["f3"]);
+    const manual = immediateValue<{ entries: string[]; summary: string }>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_ORIGINS,
+        input: { origin: "manual" },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(manual.entries).toEqual([]);
+  });
+
+  it("repairs manual attachments left by earlier promotes", async () => {
+    const w = world();
+    // What the old promote wrote: a manual row on a filename match.
+    const legacyTagId = "t-legacy";
+    w.tagsByName.set("paper", legacyTagId);
+    w.attachments.push({ fileId: "f3", tagId: legacyTagId, origin: "manual", confidence: null });
+
+    const value = immediateValue<AutoTagV2RepairPromotedResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+        input: { word: "paper", confirm: true },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.words).toEqual(["paper"]);
+    expect(value.repaired).toBe(1);
+    expect(value.missing).toEqual([]);
+    expect(value.truncated).toBe(false);
+    expect(w.attachments).toEqual([
+      { fileId: "f3", tagId: legacyTagId, origin: "deterministic", confidence: null },
+    ]);
+  });
+
+  it("repairs recorded promotions without an explicit word and demands confirmation", async () => {
+    const w = world();
+    await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      input: { word: "paper" },
+      selection: { fileIds: [] },
+    });
+    const row = w.attachments.find((entry) => entry.fileId === "f3")!;
+    row.origin = "manual";
+    const legacyTagId = row.tagId;
+
+    const refused = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect((refused as { ok: boolean }).ok).toBe(false);
+    expect(row.origin).toBe("manual");
+
+    const value = immediateValue<AutoTagV2RepairPromotedResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+        input: { confirm: true },
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(value.repaired).toBe(1);
+    expect(
+      w.attachments.filter((entry) => entry.fileId === "f3" && entry.tagId === legacyTagId),
+    ).toEqual([
+      expect.objectContaining({ origin: "deterministic" }),
+    ]);
+    const command = w.definition.commands.find(
+      (entry) => entry.id === AUTO_TAG_V2_REPAIR_PROMOTED_ORIGINS,
+    )!;
+    expect(validateV2Value(command.result!, value, "result")).toBeNull();
+  });
+
 
   it("promoting explicit IDs attaches only those and reports missing", async () => {
     const w = world();
@@ -622,6 +836,112 @@ describe("auto-tag-v2 candidates", () => {
       selection: { fileIds: ["f3"] },
     });
     expect(w.attachments.some((entry) => entry.fileId === "f3" && entry.origin === "deterministic")).toBe(true);
+  });
+});
+
+describe("auto-tag-v2 shelf", () => {
+  async function listShelf(w: World, input: Record<string, unknown> = {}) {
+    return immediateValue<V2ShelfPage>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: AUTO_TAG_V2_LIST_SHELF,
+        input,
+        selection: { fileIds: [] },
+      }),
+    );
+  }
+
+  it("lists pending candidates with accept and reject verbs and a total", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    expect(page.total).toBeGreaterThan(0);
+    const paper = page.items.find((item) => item.label === "paper");
+    expect(paper).toBeDefined();
+    expect(paper?.id).toBe("filename_token:paper");
+    expect(paper?.status).toMatchObject({ tone: "info" });
+    expect(paper?.lines?.map((line) => line.id)).toEqual([
+      "source",
+      "seen",
+      "sounds",
+    ]);
+    expect(paper?.verbs?.map((verb) => verb.commandId)).toEqual([
+      AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      AUTO_TAG_V2_DISMISS_CANDIDATE,
+    ]);
+    // Listing writes no tags and attaches nothing.
+    expect(w.created).toEqual([]);
+    expect(w.attachments).toEqual([]);
+  });
+
+  it("caps the page while the badge total reports the full queue", async () => {
+    const w = world();
+    const page = await listShelf(w, { limit: 1 });
+    expect(page.items).toHaveLength(1);
+    expect((page.total ?? 0) > page.items.length).toBe(true);
+  });
+
+  it("runs the row's accept input through promote-candidate", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    const paper = page.items.find((item) => item.label === "paper")!;
+    const accept = paper.verbs!.find(
+      (verb) => verb.commandId === AUTO_TAG_V2_PROMOTE_CANDIDATE,
+    )!;
+    const promoted = immediateValue<AutoTagV2PromoteCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: accept.commandId,
+        input: accept.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(promoted.tag).toBe("paper");
+    expect(promoted.attached).toBe(1);
+    expect(w.created).toEqual(["paper"]);
+    expect((await listShelf(w)).items.map((item) => item.label)).not.toContain("paper");
+  });
+
+  it("runs the row's reject input through dismiss-candidate", async () => {
+    const w = world();
+    const page = await listShelf(w);
+    const paper = page.items.find((item) => item.label === "paper")!;
+    const reject = paper.verbs!.find(
+      (verb) => verb.commandId === AUTO_TAG_V2_DISMISS_CANDIDATE,
+    )!;
+    const dismissed = immediateValue<AutoTagV2DismissCandidateResult>(
+      await w.host.execute({
+        extensionId: AUTO_TAG_V2_ID,
+        commandId: reject.commandId,
+        input: reject.input,
+        selection: { fileIds: [] },
+      }),
+    );
+    expect(dismissed.dismissedCount).toBe(1);
+    expect((await listShelf(w)).items.map((item) => item.label)).not.toContain("paper");
+  });
+
+  it("keeps the shelf behind the same permission preflight as any command", async () => {
+    const w = world({ granted: ["library:read"] });
+    const result = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_LIST_SHELF,
+      input: {},
+      selection: { fileIds: [] },
+    });
+    expect(result).toMatchObject({ ok: false, code: "permission-denied" });
+  });
+
+  it("declares the shelf contribution for the sidebar", () => {
+    const definition = createAutoTagV2Definition();
+    const shelf = definition.contributions?.find(
+      (contribution) => contribution.type === "shelf",
+    );
+    expect(shelf?.commandId).toBe(AUTO_TAG_V2_LIST_SHELF);
+    expect(shelf?.shelf?.verbs?.map((verb) => verb.commandId)).toEqual([
+      AUTO_TAG_V2_PROMOTE_CANDIDATE,
+      AUTO_TAG_V2_DISMISS_CANDIDATE,
+    ]);
+    expect(shelf?.shelf?.visibleRows).toBe(3);
   });
 });
 
@@ -908,6 +1228,33 @@ describe("auto-tag-v2 coverage history", () => {
     expect(entries).toHaveLength(30);
     expect(entries[0]!.tagged).toBe(0);
     expect(entries[29]!.tagged).toBe(0);
+  });
+
+  it("records one snapshot per scan id, even when the trigger retries", async () => {
+    const w = world();
+    const first = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_RECORD_COVERAGE,
+      input: { scanId: "2026-11-03T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(immediateValue<AutoTagV2RecordCoverageResult>(first)).toEqual({
+      recorded: true,
+      entriesCount: 1,
+    });
+    const second = await w.host.execute({
+      extensionId: AUTO_TAG_V2_ID,
+      commandId: AUTO_TAG_V2_RECORD_COVERAGE,
+      input: { scanId: "2026-11-03T00:00:00.000Z" },
+      selection: { fileIds: [] },
+    });
+    expect(immediateValue<AutoTagV2RecordCoverageResult>(second)).toEqual({
+      recorded: false,
+      entriesCount: 1,
+    });
+    expect(await history(w)).toEqual([
+      expect.objectContaining({ scanId: "2026-11-03T00:00:00.000Z" }),
+    ]);
   });
 
   it("aggregates libraries larger than two thousand files", async () => {

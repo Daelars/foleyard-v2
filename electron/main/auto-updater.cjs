@@ -1,16 +1,28 @@
-const { autoUpdater } = require("electron-updater");
-
 const { CHANNELS } = require("./ipc-channels.cjs");
 
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 let mainWindow = null;
 
+/**
+ * `electron-updater` costs roughly half a second to load and nothing needs it
+ * until `initAutoUpdater()` runs after the window opens, so it is required on
+ * first use instead of at main-process boot.
+ */
+let updater = null;
+function getAutoUpdater() {
+  if (!updater) {
+    updater = require("electron-updater").autoUpdater;
+  }
+  return updater;
+}
+
 function setUpdateWindow(windowInstance) {
   mainWindow = windowInstance;
 }
 
 function initAutoUpdater() {
+  const autoUpdater = getAutoUpdater();
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
 
@@ -83,12 +95,12 @@ function isNoPublishedReleaseError(error) {
 
 function checkForUpdates() {
   try {
-    autoUpdater.checkForUpdates().catch(() => {});
+    getAutoUpdater().checkForUpdates().catch(() => {});
   } catch {}
 }
 
 function quitAndInstall() {
-  autoUpdater.quitAndInstall();
+  getAutoUpdater().quitAndInstall();
 }
 
 function simulateUpdate() {

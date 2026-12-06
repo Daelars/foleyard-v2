@@ -16,10 +16,12 @@ import {
  * real application drop menu: the renderer validates an OS drop into a
  * drop context, and the drop payload (Library IDs + destination grant)
  * arrives as command input. `open-settings` is global and settles
- * immediately with the settings surface. `prepare-drag` requires the
- * `desktop.native` capability (a native drag target only exists in the
- * desktop app); a web host denies it with a typed reason instead of
- * staging a copy nothing can drag.
+ * immediately with the settings surface. `list-shelf` reads the bounded
+ * recent-drop history and `undo-drop` deletes one copy the tool made,
+ * so the V8 sidebar can show recent drops with real verbs.
+ * `prepare-drag` requires the `desktop.native` capability (a native
+ * drag target only exists in the desktop app); a web host denies it
+ * with a typed reason instead of staging a copy nothing can drag.
  */
 
 export const DROP_RULES_V2_ID = "drop-rules-v2";
@@ -28,6 +30,8 @@ export const DROP_RULES_V2_PREVIEW = "drop-rules-v2.preview";
 export const DROP_RULES_V2_APPLY = "drop-rules-v2.apply";
 export const DROP_RULES_V2_PREPARE_DRAG = "drop-rules-v2.prepare-drag";
 export const DROP_RULES_V2_OPEN_SETTINGS = "drop-rules-v2.open-settings";
+export const DROP_RULES_V2_LIST_SHELF = "drop-rules-v2.list-shelf";
+export const DROP_RULES_V2_UNDO_DROP = "drop-rules-v2.undo-drop";
 
 export const DROP_RULES_V2_SETTINGS = [
   "drop-rules-v2.copy-on-drop",
@@ -93,12 +97,25 @@ function prepareDragResultSchema(): ExtensionV2ValueSchema {
   return {
     kind: "object",
     properties: {
-      fileId: { kind: "string" },
-      outputName: { kind: "string" },
-      dragPath: { kind: "string" },
-      staged: { kind: "boolean" },
+      fileIds: { kind: "string-array" },
+      outputNames: { kind: "string-array" },
+      dragPaths: { kind: "string-array" },
+      staged: { kind: "number", integer: true, min: 0 },
+      needsStaging: { kind: "boolean" },
+      missing: { kind: "string-array" },
+      failed: { kind: "string-array" },
+      failedReasons: { kind: "string-array" },
     },
-    required: ["fileId", "outputName", "dragPath", "staged"],
+    required: [
+      "fileIds",
+      "outputNames",
+      "dragPaths",
+      "staged",
+      "needsStaging",
+      "missing",
+      "failed",
+      "failedReasons",
+    ],
   };
 }
 
@@ -112,11 +129,22 @@ function openSettingsResultSchema(): ExtensionV2ValueSchema {
   };
 }
 
+function undoDropResultSchema(): ExtensionV2ValueSchema {
+  return {
+    kind: "object",
+    properties: {
+      removed: { kind: "number", integer: true, min: 0 },
+      outputName: { kind: "string" },
+    },
+    required: ["removed", "outputName"],
+  };
+}
+
 export function createDropRulesV2Definition(): ExtensionV2Definition {
   const dropInput = dropInputSchema();
   return {
     id: DROP_RULES_V2_ID,
-    name: "Drop Rules v2",
+    name: "Drop Rules",
     version: "1.0.0",
     apiVersion: V2_EXTENSION_API_VERSION,
     description:
@@ -126,6 +154,7 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
       "files:read",
       "files:copy",
       "files:write",
+      "files:delete",
       "drop:read",
       "drop:modify",
       "settings:read",
@@ -152,20 +181,24 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
       {
         id: DROP_RULES_V2_PREPARE_DRAG,
         title: "Prepare Drag",
-        description: "Prepare one sound for drag-out using the configured rules.",
+        description:
+          "Prepare dragged sounds for drag-out using the configured rules, in one batch.",
         scope: "drop",
         requiredCapabilities: ["desktop.native"],
         input: {
           kind: "object",
           properties: {
+            // Batch input for a whole drag; `fileId` stays for single-sound callers.
+            fileIds: { kind: "string-array", minItems: 1 },
             fileId: { kind: "string", minLength: 1 },
             stagingGrantId: { kind: "string", minLength: 1 },
+            // One drag's own folder inside the staging grant root.
+            stagingSubdirectory: { kind: "string", minLength: 1, maxLength: 128 },
             copyOnDrop: { kind: "boolean" },
             renameOnDrop: { kind: "boolean" },
             renamePattern: { kind: "string" },
             markUsed: { kind: "boolean" },
           },
-          required: ["fileId"],
         },
         result: prepareDragResultSchema(),
         docsId: "commands",
@@ -176,6 +209,38 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
         description: "Open the Drop Rules settings.",
         scope: "global",
         result: openSettingsResultSchema(),
+        docsId: "commands",
+      },
+      {
+        id: DROP_RULES_V2_LIST_SHELF,
+        title: "Recent drops",
+        description:
+          "List the most recent Drop Rules copies as shelf rows with an undo verb. Nothing is written.",
+        scope: "global",
+        input: {
+          kind: "object",
+          properties: {
+            limit: { kind: "number", integer: true, min: 1, max: 100 },
+          },
+        },
+        docsId: "commands",
+      },
+      {
+        id: DROP_RULES_V2_UNDO_DROP,
+        title: "Delete copy",
+        description:
+          "Delete the copy one drop made and forget it, while its destination grant is still live.",
+        scope: "global",
+        destructive: true,
+        input: {
+          kind: "object",
+          properties: {
+            dropId: { kind: "string", minLength: 1 },
+            destGrantId: { kind: "string", minLength: 1 },
+          },
+          required: ["dropId", "destGrantId"],
+        },
+        result: undoDropResultSchema(),
         docsId: "commands",
       },
     ],
@@ -242,25 +307,49 @@ export function createDropRulesV2Definition(): ExtensionV2Definition {
         id: "drop-rules-v2.drop-preview",
         type: "drop-menu",
         commandId: DROP_RULES_V2_PREVIEW,
-        title: "Preview Drop Rules (v2)",
+        title: "Preview Drop Rules",
       },
       {
         id: "drop-rules-v2.drop-apply",
         type: "drop-menu",
         commandId: DROP_RULES_V2_APPLY,
-        title: "Apply Drop Rules (v2)",
+        title: "Apply Drop Rules",
       },
       {
         id: "drop-rules-v2.drop-prepare-drag",
         type: "drop-menu",
         commandId: DROP_RULES_V2_PREPARE_DRAG,
-        title: "Prepare Drag (v2)",
+        title: "Prepare Drag",
       },
       {
         id: "drop-rules-v2.settings-open",
         type: "settings",
         commandId: DROP_RULES_V2_OPEN_SETTINGS,
-        title: "Drop Rules v2",
+        title: "Drop Rules",
+      },
+      {
+        id: "drop-rules-v2.shelf-drops",
+        type: "shelf",
+        commandId: DROP_RULES_V2_LIST_SHELF,
+        title: "Drops",
+        order: 20,
+        shelf: {
+          verbs: [
+            {
+              commandId: DROP_RULES_V2_UNDO_DROP,
+              label: "Delete copy",
+              icon: "undo",
+              destructive: true,
+            },
+          ],
+          tail: {
+            commandId: DROP_RULES_V2_PREVIEW,
+            label: "Preview",
+            icon: "open",
+          },
+          visibleRows: 3,
+          emptyText: "No recent drops",
+        },
       },
     ],
   };

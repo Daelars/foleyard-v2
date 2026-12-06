@@ -111,6 +111,68 @@ it("hands long files to the server peaks route without fetching the body (#232)"
   expect(decode).not.toHaveBeenCalled();
 });
 
+it("keeps list rows on server peaks without streaming or decoding audio", async () => {
+  const decode = vi.fn();
+  vi.stubGlobal(
+    "OfflineAudioContext",
+    class {
+      async decodeAudioData() {
+        decode();
+        return stereoBuffer();
+      }
+    },
+  );
+  const fetchSpy = vi.fn(async (url: string) => {
+    if (typeof url === "string" && url.startsWith("/api/waveform")) {
+      return { ok: true, json: async () => ({ peaks: Array(128).fill(0.5) }) };
+    }
+    throw new Error(`unexpected fetch of ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchSpy);
+  const { computeServerPeaks } = await freshModule();
+
+  const peaks = await computeServerPeaks("row-1", "v1");
+  expect(peaks).toHaveLength(PEAKS);
+  expect(fetchSpy).toHaveBeenCalledTimes(1);
+  expect(String(firstFetchUrl(fetchSpy))).toContain("/api/waveform");
+  expect(String(firstFetchUrl(fetchSpy))).toContain("peaks=128");
+  expect(String(firstFetchUrl(fetchSpy))).not.toContain("/api/audio");
+  expect(decode).not.toHaveBeenCalled();
+});
+
+it("does not let a row's server peaks stand in for the deck decode", async () => {
+  const decode = vi.fn();
+  vi.stubGlobal(
+    "OfflineAudioContext",
+    class {
+      async decodeAudioData() {
+        decode();
+        return stereoBuffer();
+      }
+    },
+  );
+  const fetchSpy = vi.fn(async (url: string) => {
+    if (typeof url === "string" && url.startsWith("/api/waveform")) {
+      return { ok: true, json: async () => ({ peaks: Array(PEAKS).fill(0.25) }) };
+    }
+    if (typeof url === "string" && url.startsWith("/api/audio")) {
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+    }
+    throw new Error(`unexpected fetch of ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchSpy);
+  const { computeAndCachePeaks, computeServerPeaks } = await freshModule();
+
+  await computeServerPeaks("file-mix", "v1");
+  const deck = await computeAndCachePeaks("file-mix", "v1");
+  expect(decode).toHaveBeenCalledTimes(1);
+  const urls = fetchSpy.mock.calls.map((call) => String((call as unknown[])[0]));
+  expect(urls.some((url) => url.startsWith("/api/waveform"))).toBe(true);
+  expect(urls.some((url) => url.startsWith("/api/audio"))).toBe(true);
+  // The decoded audio wins for the deck, not the row's placeholder peaks.
+  expect(Math.max(...deck)).toBeCloseTo(1, 3);
+});
+
 it("caps simultaneous decode work (#232)", async () => {
   let active = 0;
   let peak = 0;
@@ -188,4 +250,29 @@ it("survives a remount: an aborted first waiter does not fail the shared decode"
   expect(peaks).toHaveLength(PEAKS);
   expect(Math.max(...peaks)).toBeCloseTo(1, 3);
   expect(fetchSpy).toHaveBeenCalledTimes(1);
+});
+
+it("bounds the in-memory peak cache so a long session cannot retain every row", async () => {
+  vi.stubGlobal("OfflineAudioContext", undefined);
+  vi.stubGlobal("AudioContext", undefined);
+  const fetchSpy = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ peaks: Array(128).fill(0.5) }),
+  }));
+  vi.stubGlobal("fetch", fetchSpy);
+  const { computeServerPeaks, PEAK_MEMORY_ENTRIES } = await freshModule();
+
+  // One more file than the cache can hold.
+  for (let index = 0; index <= PEAK_MEMORY_ENTRIES; index += 1) {
+    await computeServerPeaks(`row-${index}`, "v1");
+  }
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 1);
+
+  // The most recent entry is still served from memory...
+  await computeServerPeaks(`row-${PEAK_MEMORY_ENTRIES}`, "v1");
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 1);
+
+  // ...and the first one was evicted rather than retained forever.
+  await computeServerPeaks("row-0", "v1");
+  expect(fetchSpy).toHaveBeenCalledTimes(PEAK_MEMORY_ENTRIES + 2);
 });

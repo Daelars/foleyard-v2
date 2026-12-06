@@ -1,6 +1,6 @@
 {
   "name": "foleyard",
-  "version": "0.1.8",
+  "version": "0.2.0",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -12,7 +12,7 @@
     "predev": "node scripts/verify-workspace-root.cjs",
     "dev": "next dev",
     "dev:desktop": "node scripts/dev-desktop.cjs",
-    "bench:scan": "tsx scripts/benchmark-scan.ts",
+    "bench:scan": "node scripts/performance/scan/run.mjs",
     "bench:performance": "node scripts/performance/run.mjs",
     "bench:all": "tsx benchmarks/v2/run-all.ts",
     "bench:duration-fallback": "tsx benchmarks/v2/duration-fallback/run.ts",
@@ -108,5 +108,8 @@
   "overrides": {
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3"
+  },
+  "patchedDependencies": {
+    "music-metadata@11.12.3": "patches/music-metadata@11.12.3.patch"
   }
 }

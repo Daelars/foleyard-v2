@@ -49,10 +49,75 @@ checks the docs bundle (`prepare-docs` + `check-docs`, so a stale or missing
 `dist-electron/`. The release workflow packages through the same chain and
 asserts the staged manifest carries the build id.
 
+`bun install` also applies the committed dependency patches in `patches/`,
+declared under `patchedDependencies` in `package.json`. Today that is
+`music-metadata@11.12.3.patch`: it reuses one `CombinedTagMapper` per process
+instead of rebuilding its tag mappers for every parsed file, which costs about
+0.16 ms of CPU per 32 KiB header parse. Parsed output is unchanged. Drop the
+patch once music-metadata shares the mapper upstream; `patches/README.md`
+holds the parity numbers and the upstream issue/PR text.
+
 Fixture isolation: `src/test/fixtures.ts` builds throwaway libraries and
 databases per test; integration tests live in `src/test/integration/`.
+`vitest.config.ts` points every test file at its own temporary database
+(`FOLEYARD_DATABASE_PATH`, set by `src/test/vitest.setup.ts` under a run
+directory removed by `src/test/vitest.global-setup.ts`), so a run can never
+read or write the checkout's `foleyard.sqlite`.
 `scripts/check-expected-failures.cjs` (CI) counts `it.fails(` in
 `src/test/integration/` and requires the count to equal the ledger below.
+
+Scan/index benchmark:
+
+```bash
+bun run bench:scan -- --scenario all --runs 3
+bun run bench:scan -- --scenario cold --root P:\SoundLibary --verify-durations 200
+bun run bench:scan -- --scenario nochange --source-db <copy.sqlite> --runs 3
+```
+
+`scripts/performance/scan/run.mjs` bundles the TypeScript driver
+(`scripts/performance/scan/driver.ts`) with Bun, so `@/` aliases resolve
+without tsx, and runs it with `node --expose-gc`. Scans go through the
+production entrypoint (`startScan` / `getScanStatus` in
+`src/lib/scanner/run-scan.ts`), so later scanner changes (worker threads, new
+repository calls) are measured automatically. The bundle rewrites `@/lib/db`
+to `scripts/performance/scan/db-instrumented.ts` for per-call timers; no
+product file changes and end-to-end numbers never depend on the timers.
+
+Metadata extraction runs in the scanner's `worker_threads` pool, and the
+benchmark measures that pool rather than its in-process fallback: the same
+`bun build` step also bundles `src/lib/metadata-worker.ts` to
+`benchmarks/scan/generated/metadata-worker.mjs` and the launcher points
+`FOLEYARD_METADATA_WORKER_PATH` at it, which is the override the pool uses
+outside Next. Each run records the worker count actually used and the jobs
+served in-process (from the pool's `getStats()`), and both appear in the
+timing table. `--workers N` sets `FOLEYARD_METADATA_WORKERS` (`0` extracts
+in-process as a control arm; the default is the pool's own
+`clamp(cores - 2, 2, 4)`). If workers were requested and the pool fell back
+to in-process extraction, the benchmark exits non-zero instead of reporting a
+worker-less number as the pool's. Reported CPU is `process.cpuUsage()`, which
+is process-wide and therefore includes worker-thread time.
+
+Scenarios: `cold` (empty DB, full scan), `nochange` (copy brought current,
+then a rescan), `touch50` (50 rows' `mtime_ms` changed in the database only,
+then a rescan), `flat10k` (10,000 generated WAVs: cold and rescan) and
+`autotag` (cold scan plus the post-scan Auto Tag jobs, waited to settle).
+`--runs N` prints every run and the median. Each run records wall time, CPU
+user/sys, peak RSS (10 ms samples plus `maxRSS`), files/sec, event-loop delay
+p50/p99/max, DB and WAL bytes (WAL peak, since SQLite checkpoints), scan
+counters and the arrivals handed to `onComplete`/Auto Tag.
+`--verify-durations N` compares stored duration, sample rate and channels
+against `music-metadata` `parseFile(path, { duration: true })` and always
+checks the 96 kHz Designed Kick loops (about 8.0 s after a current scan).
+Non-autotag scenarios disable the Auto Tag extension so no post-scan jobs run
+in the background.
+
+The benchmark never opens the live index. Every run uses a throwaway copy
+under ignored `benchmarks/scan/` and refuses `%APPDATA%\Foleyard`, the
+checkout database and the source database; libraries are only read.
+`--source-db` defaults to `FOLEYARD_BENCH_SOURCE_DB` (or the performance
+review's copy); pass a copy taken with `sqlite3 <live> ".backup '<copy>'"`.
+`scripts/performance/scan/BASELINE.md` holds the `feat/v8-perf` numbers this
+performance pass measures against.
 
 Authoring a v2 extension:
 
@@ -107,12 +172,16 @@ thresholds and `bun run test:coverage` are the source of truth.
 ## Source map (real file paths)
 
 - `package.json` — scripts (`dev`, `dev:desktop`, `typecheck`, `lint`, `test`, `test:coverage`, `build`)
+- `patches/` — committed dependency patches applied by `bun install`; `patches/README.md` documents each one
 - `vitest.config.ts` — suite + coverage thresholds
 - `src/test/fixtures.ts` — fixture isolation
 - `src/test/integration/` — integration suite incl. `it.fails` ledger tests
 - `scripts/check-expected-failures.cjs` — ledger count check (CI)
 - `scripts/dev-desktop.cjs`, `scripts/verify-workspace-root.cjs`,
   `scripts/rebuild-traced.cjs`, `scripts/clean-binary.cjs` — dev/build tooling
+- `scripts/performance/scan/` - scan/index benchmark (`run.mjs` launcher,
+  `build.mjs` driver + metadata-worker bundler, `driver.ts`,
+  `db-instrumented.ts`, `fixtures.mjs`, `BASELINE.md`)
 
 ## Examples
 

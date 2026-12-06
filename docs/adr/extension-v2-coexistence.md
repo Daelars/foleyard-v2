@@ -13,7 +13,7 @@ v2 ships beside v1. The six packages under `packages/yard-tools/*` keep their v1
 
 ## Consequences
 
-- `make-pack-v2` is a separate bundled internal example (`make-pack-v2`, displayed Make Pack v2), disabled by default, with its own settings namespace. It does not replace Make Pack and does not migrate v1 settings.
+- `make-pack-v2` is a separate bundled internal example (`make-pack-v2`, displayed Make Pack), disabled by default, with its own settings namespace. It does not replace Make Pack and does not migrate v1 settings.
 - Additive application integration only. A shared facility that needs a behavioral change is isolated and its existing callers tested. v1 commands are never silently routed through v2.
 - Development fixtures register through the same production adapters and never enter production catalogs or packaged builds.
 - A future v1 replacement needs its own compatibility and rollback plan; this ADR does not authorize it.

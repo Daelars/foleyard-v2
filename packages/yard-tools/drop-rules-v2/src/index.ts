@@ -1,21 +1,29 @@
 export {
   DROP_RULES_V2_APPLY,
   DROP_RULES_V2_ID,
+  DROP_RULES_V2_LIST_SHELF,
   DROP_RULES_V2_OPEN_SETTINGS,
   DROP_RULES_V2_PREPARE_DRAG,
   DROP_RULES_V2_PREVIEW,
   DROP_RULES_V2_SETTINGS,
+  DROP_RULES_V2_UNDO_DROP,
   createDropRulesV2Definition,
 } from "./definition";
 export {
+  MAX_RECENT_DROPS,
+  RECENT_DROPS_KEY,
   registerDropRulesV2Handlers,
   runApply,
+  runListShelf,
   runOpenSettings,
   runPrepareDrag,
   runPreview,
+  runUndoDrop,
   type DropRulesV2ApplyResult,
   type DropRulesV2PrepareDragResult,
   type DropRulesV2PreviewResult,
+  type DropRulesV2RecentDrop,
+  type DropRulesV2UndoDropResult,
 } from "./handlers";
 export {
   DEFAULT_RENAME_PATTERN,

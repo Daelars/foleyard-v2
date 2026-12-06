@@ -10,6 +10,7 @@ import { SqliteAudioFileRepository } from "@/lib/database/file-repository";
 import { SqliteTagRepository } from "@/lib/database/tag-repository";
 import { SqliteCollectionRepository } from "@/lib/database/collection-repository";
 import { SqliteSettingsRepository } from "@/lib/database/settings-repository";
+import { METADATA_EXTRACTION_VERSION } from "@/lib/metadata";
 import { startScan, getScanStatus } from "@/lib/scanner/run-scan";
 
 // Area: scanner (#139). Replaces two files and 17 tests that constructed
@@ -58,6 +59,7 @@ vi.mock("@/lib/db", () => ({
   getFileById: (id: string) => state.files!.getFileById(id),
   getFileByPath: (path: string) => state.files!.getFileByPath(path),
   getFilesByPaths: (paths: string[]) => state.files!.getFilesByPaths(paths),
+  getScanExistingRows: (paths: string[]) => state.files!.getScanExistingRows(paths),
   upsertFile: (record: never) => state.files!.upsertFile(record),
   batchTouchFiles: (entries: never, now: string) => state.files!.batchTouchFiles(entries, now),
   batchTouchActiveFiles: (paths: string[], now: string) => state.files!.batchTouchActiveFiles(paths, now),
@@ -66,16 +68,21 @@ vi.mock("@/lib/db", () => ({
     state.files!.batchUpdateFileMetadata(records, now),
   batchMarkRemoved: (paths: string[], removedAt: string, now: string) =>
     state.files!.batchMarkRemoved(paths, removedAt, now),
-  reconcileMovedFiles: () => state.files!.reconcileMovedFiles(),
-  analyzeStatistics: () => state.files!.analyzeStatistics(),
+  reconcileMovedFiles: (removedPaths?: string[]) => state.files!.reconcileMovedFiles(removedPaths),
+  analyzeStatistics: (options?: { changedRows?: number; totalRows?: number }) =>
+    state.files!.analyzeStatistics(options),
   toggleFavorite: (id: string) => state.files!.toggleFavorite(id),
   getLibraryRoot: () => state.settings!.getLibraryRoot(),
   getLibraryRoots: () => state.settings!.getLibraryRoots(),
   getLibraryStats: () => state.settings!.getLibraryStats(),
+  getMetadataExtractionVersion: () => state.settings!.getMetadataExtractionVersion(),
   setLibraryRoots: (roots: string[]) => state.settings!.setLibraryRoots(roots),
+  setMetadataExtractionVersion: (version: number) =>
+    state.settings!.setMetadataExtractionVersion(version),
 }));
 
 vi.mock("@/lib/metadata", () => ({
+  METADATA_EXTRACTION_VERSION: 2,
   extractMetadata: (
     filePath: string,
     options?: { fileSize?: number; filename?: string; format?: string | null; fullParse?: boolean },
@@ -155,6 +162,11 @@ describe("scanner", () => {
       const status = await runScanToIdle();
       expect(status.phase).toBe("complete");
       expect(status.added).toBe(2);
+      // The run goes through the real wiring, so it also records the
+      // extractor version that wrote this index (the mock declares 2).
+      expect(settings.getMetadataExtractionVersion()).toBe(
+        METADATA_EXTRACTION_VERSION,
+      );
 
       const rows = files.getFiles({ limit: 10 });
       expect(rows.map((row) => row.path).sort()).toEqual([kick, snare].sort());

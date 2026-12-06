@@ -74,9 +74,16 @@ export interface PaletteInput {
   toggleAutoplay: () => void;
   toggleFavoriteCurrent: () => void;
   addCurrentToShelf: () => void;
+  analyzeCurrentFile: () => void;
+  /** The library's tag-origin filter, moved here from the old header tabs. */
+  filterOriginAll: () => void;
+  filterOriginManual: () => void;
+  filterOriginRules: () => void;
+  filterOriginAi: () => void;
   /** v2 palette entries (R6): resolved by the v2 bridge, dispatched via runV2Command. */
   v2ToolCommands?: PaletteToolCommand[];
-  runV2Command?: (extensionId: string, commandId: string) => void;
+  /** `title` is the entry's label, used in the outcome message. */
+  runV2Command?: (extensionId: string, commandId: string, title?: string) => void;
   playSound: (fileId: string) => void;
   moveNext: () => void;
   movePrev: () => void;
@@ -168,6 +175,13 @@ export function usePalette(input: PaletteInput) {
         autoTagEnabled: input.autoTagEnabled,
         v2ToolCommands: input.v2ToolCommands ?? [],
         sounds: paletteSounds,
+        shortcuts: {
+          "transport:toggle-play": shortcutBindings["toggle-playback"],
+          "transport:next": shortcutBindings["move-next"],
+          "transport:prev": shortcutBindings["move-prev"],
+          "file:toggle-favorite": shortcutBindings["toggle-favorite"],
+          "view:settings": shortcutBindings["open-settings"],
+        },
       }),
     [
       paletteQuery,
@@ -179,6 +193,7 @@ export function usePalette(input: PaletteInput) {
       input.autoTagEnabled,
       input.v2ToolCommands,
       paletteSounds,
+      shortcutBindings,
     ],
   );
 
@@ -204,7 +219,11 @@ export function usePalette(input: PaletteInput) {
         if (kind === "v2tool") {
           const split = rest.indexOf(":");
           if (split !== -1) {
-            actions.runV2Command?.(rest.slice(0, split), rest.slice(split + 1));
+            actions.runV2Command?.(
+              rest.slice(0, split),
+              rest.slice(split + 1),
+              entry.label,
+            );
           }
         } else if (kind === "sound") {
           actions.playSound(rest);

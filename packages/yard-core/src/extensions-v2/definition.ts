@@ -368,7 +368,8 @@ export type ExtensionV2ContributionType =
   | "toolbar"
   | "sidebar"
   | "settings"
-  | "drop-menu";
+  | "drop-menu"
+  | "shelf";
 
 export const KNOWN_V2_CONTRIBUTION_TYPES: readonly ExtensionV2ContributionType[] =
   [
@@ -380,7 +381,76 @@ export const KNOWN_V2_CONTRIBUTION_TYPES: readonly ExtensionV2ContributionType[]
     "sidebar",
     "settings",
     "drop-menu",
+    "shelf",
   ];
+
+/**
+ * Icon vocabulary a shelf verb may name. It is data, not renderer code:
+ * the renderer maps each name to one of its own icons, so definitions
+ * never import React or a component library.
+ */
+export type V2ShelfVerbIcon =
+  | "check"
+  | "close"
+  | "trash"
+  | "play"
+  | "add"
+  | "open"
+  | "copy"
+  | "keep"
+  | "undo"
+  | "stop"
+  | "retry";
+
+export const KNOWN_V2_SHELF_VERB_ICONS: readonly V2ShelfVerbIcon[] = [
+  "check",
+  "close",
+  "trash",
+  "play",
+  "add",
+  "open",
+  "copy",
+  "keep",
+  "undo",
+  "stop",
+  "retry",
+];
+
+/**
+ * One declared shelf verb. Rows reference it by `commandId`; the verb
+ * always executes through the normal command path, so approvals,
+ * capabilities and availability are rechecked at invocation.
+ */
+export type ExtensionV2ShelfVerb = {
+  commandId: string;
+  label: string;
+  icon?: V2ShelfVerbIcon;
+  /**
+   * Inline confirmation for this verb. Defaults to the command's own
+   * `destructive` flag so a destructive command cannot be made silent
+   * by omission; set `true` for a recoverable-but-notable verb.
+   */
+  destructive?: boolean;
+};
+
+/**
+ * Shelf presentation declared beside the list command contribution.
+ *
+ * `commandId` on the contribution is the list command: its immediate
+ * result is validated as a `V2ShelfPage`. `verbs` is the whitelist a
+ * row may reference, and `tail` is the optional whole-shelf verb
+ * ("Clear shelf", "Remove all", "Copy N"). The list command returns
+ * `total` when it caps rows, which is the badge count and the
+ * "Show N more" denominator.
+ */
+export type ExtensionV2ShelfOptions = {
+  verbs?: ExtensionV2ShelfVerb[];
+  tail?: ExtensionV2ShelfVerb;
+  /** Rows shown before "Show N more"; default 3, max 20. */
+  visibleRows?: number;
+  /** Shown when the page has no rows. */
+  emptyText?: string;
+};
 
 export type ExtensionV2Contribution = {
   id: string;
@@ -388,6 +458,8 @@ export type ExtensionV2Contribution = {
   commandId: string;
   title?: string;
   order?: number;
+  /** Present only on `shelf` contributions. */
+  shelf?: ExtensionV2ShelfOptions;
 };
 
 export type ExtensionV2DocsRef = {

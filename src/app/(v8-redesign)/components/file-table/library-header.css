@@ -1,0 +1,82 @@
+/*
+ * Library header bar — layout only. Every control is the dotlight kit's
+ * (Text, TextField, IconButton, SegmentedControl); this file places them on
+ * one line with the prototype's 12px/14px insets.
+ */
+
+.v8lh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+  padding: 12px 14px 8px;
+  background: var(--dl-surface);
+}
+
+.v8lh-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.v8lh-title-text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.v8lh-count {
+  flex: 0 0 auto;
+}
+
+.v8lh-tools {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8lh-search {
+  min-width: 140px;
+  flex: 1 1 auto;
+}
+
+.v8lh-search .dl-field__control {
+  background: var(--dl-inset);
+}
+
+.v8lh-search-clear {
+  width: 22px !important;
+  height: 22px;
+}
+
+.v8lh-browse {
+  flex: 0 0 28px;
+}
+
+.v8lh-browse[aria-pressed="true"] {
+  background: var(--dl-fill);
+  color: var(--dl-text-1);
+}
+
+.v8lh-density {
+  flex: 0 0 auto;
+}
+
+/* Active-search actions (Smart Collections): the prototype has no saved-search
+   affordance, so the old header's save/update actions keep a quiet slot. */
+.v8lh-action {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--dl-text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.v8lh-action:hover {
+  background: var(--dl-hover);
+  color: var(--dl-text-1);
+}

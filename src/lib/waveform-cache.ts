@@ -8,19 +8,21 @@ import { generateWaveform, WAVEFORM_PEAK_COUNT, type WaveformPeaks } from "./wav
 const pending = new Map<string, Promise<WaveformPeaks>>();
 let running = 0;
 const waiting: Array<() => void> = [];
-/** Semaphore-bounded slot (max 2 concurrent generations). Exported for unit testing. */
+const GENERATION_SLOTS = 2;
+/**
+ * Semaphore-bounded slot (max 2 concurrent generations). Exported for unit
+ * testing. A released slot is handed straight to the next waiter without
+ * decrementing the counter, so a new caller cannot take the freed slot in the
+ * window between the hand-off and the waiter resuming (which would over-admit).
+ */
 export async function withGenerationSlot<T>(work: () => Promise<T>): Promise<T> {
-  if (running >= 2) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
-    running++;
-  } else {
-    running++;
-  }
+  if (running < GENERATION_SLOTS) running++;
+  else await new Promise<void>((resolve) => waiting.push(resolve));
   try { return await work(); }
   finally {
-    running--;
     const next = waiting.shift();
     if (next) next();
+    else running--;
   }
 }
 

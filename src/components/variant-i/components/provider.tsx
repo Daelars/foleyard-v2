@@ -8,11 +8,13 @@ import type { HTMLAttributes, ReactNode } from "react";
  *   <VariantIProvider className="h-full">…</VariantIProvider>
  *
  * The provider renders the `[data-variant-i]` scope marker (which activates
- * the tokens in styles.css), the shared keyframe stylesheet, and the faint
- * red ambient blooms the specimen shows at its frame edges. The
+ * the tokens in styles.css) and the shared keyframe stylesheet. The
  * `data-variant-i` marker and the keyframes are global once mounted, so
  * fixed-position library portals rendered anywhere under the route keep the
  * same tokens and animation names.
+ *
+ * The V8 shell's background is a flat `#09090b`; the provider adds no
+ * ambience of its own so the real app matches the prototype pixel for pixel.
  *
  * Import the library stylesheet once from the route layout:
  *   import "src/components/variant-i/styles.css";
@@ -35,15 +37,6 @@ export function VariantIProvider({
   return (
     <div data-variant-i className={className} {...props}>
       <style>{KEYFRAME_CSS}</style>
-      {/* Faint red ambience at the frame edges, as in the mockup. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -left-24 top-1/3 size-72 rounded-full bg-[color-mix(in_oklab,var(--accent-fill)_7%,transparent)] blur-3xl"
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -right-24 top-0 size-80 rounded-full bg-[color-mix(in_oklab,var(--accent-fill)_8%,transparent)] blur-3xl"
-      />
       {children}
     </div>
   );

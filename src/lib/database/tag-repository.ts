@@ -24,6 +24,53 @@ export class SqliteTagRepository implements TagRepository {
     return this.db.select().from(schema.tags).orderBy(asc(schema.tags.name)).all() as Tag[];
   }
 
+  /**
+   * Attached-file count per tag, ignoring removed files (#257 shape).
+   *
+   * Counting from `file_tags` alone lets `idx_file_tags_tag_id` serve the
+   * aggregate as an index-only scan instead of probing `files` once per
+   * attachment. Attachments of removed files are then subtracted in one small
+   * pass over the removed files. The `removed_at >= ''` range predicate is
+   * what keeps the planner on `idx_files_removed_at`; with `IS NOT NULL`
+   * alone it falls back to scanning every attachment and probing `files`,
+   * which is the cost this method exists to avoid.
+   *
+   * `file_tags` has no `ON DELETE CASCADE`, but `foreign_keys = ON` plus the
+   * scan reconciler clearing join rows before it deletes a file means every
+   * surviving attachment has a `files` row, so orphan rows cannot inflate a
+   * count.
+   */
+  getTagFileCounts(): Record<string, number> {
+    const counts = this.countAttachmentsByTag(
+      "SELECT ft.tag_id AS tagId, COUNT(*) AS n FROM file_tags ft GROUP BY ft.tag_id",
+    );
+    const removed = this.countAttachmentsByTag(
+      `SELECT ft.tag_id AS tagId, COUNT(*) AS n
+         FROM file_tags ft
+        WHERE ft.file_id IN (
+          SELECT id FROM files
+           WHERE removed_at IS NOT NULL AND removed_at >= ''
+        )
+        GROUP BY ft.tag_id`,
+    );
+    for (const [tagId, removedCount] of Object.entries(removed)) {
+      const remaining = (counts[tagId] ?? 0) - removedCount;
+      // A tag whose attachments all belong to removed files is absent from
+      // the map, exactly as the previous join-based aggregate omitted it.
+      if (remaining > 0) counts[tagId] = remaining;
+      else delete counts[tagId];
+    }
+    return counts;
+  }
+
+  /** One grouped attachment count, keyed by tag. */
+  private countAttachmentsByTag(sql: string): Record<string, number> {
+    const rows = this.sqlite.prepare(sql).all() as Array<{ tagId: string; n: number }>;
+    const counts: Record<string, number> = {};
+    for (const row of rows) counts[row.tagId] = row.n;
+    return counts;
+  }
+
   getTagsForFile(fileId: string): Tag[] {
     const rows = this.db
       .select({ tag: schema.tags })
@@ -229,35 +276,48 @@ export class SqliteTagRepository implements TagRepository {
     origins: Record<"manual" | "deterministic" | "semantic_ai", number>;
     allTags: string[];
   } {
-    const total = (
-      this.sqlite
-        .prepare("SELECT COUNT(*) AS n FROM files WHERE removed_at IS NULL")
-        .get() as { n: number }
-    ).n;
-    const tagged = (
-      this.sqlite
-        .prepare(
-          "SELECT COUNT(DISTINCT ft.file_id) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL",
-        )
-        .get() as { n: number }
-    ).n;
-    const tagRows = this.sqlite
+    // Two statements instead of four: the active total and the tagged-file
+    // count share one row, and the per-tag counts, per-origin counts and
+    // vocabulary union into one grouped result. This runs once per scan
+    // batch (not once per 500-file job), so the win is bounded but free.
+    const counts = this.sqlite
       .prepare(
-        "SELECT t.name AS name, COUNT(*) AS n FROM file_tags ft JOIN tags t ON t.id = ft.tag_id JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY t.id",
+        `SELECT
+           (SELECT COUNT(*) FROM files WHERE removed_at IS NULL) AS total,
+           (SELECT COUNT(DISTINCT ft.file_id) FROM file_tags ft
+              JOIN files f ON f.id = ft.file_id
+             WHERE f.removed_at IS NULL) AS tagged`,
       )
-      .all() as Array<{ name: string; n: number }>;
-    const originRows = this.sqlite
+      .get() as { total: number; tagged: number };
+    const rows = this.sqlite
       .prepare(
-        "SELECT ft.origin AS origin, COUNT(DISTINCT ft.file_id) AS n FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.removed_at IS NULL GROUP BY ft.origin",
+        `SELECT 'tag' AS kind, t.name AS name, COUNT(*) AS n
+           FROM file_tags ft
+           JOIN tags t ON t.id = ft.tag_id
+           JOIN files f ON f.id = ft.file_id
+          WHERE f.removed_at IS NULL
+          GROUP BY t.id
+         UNION ALL
+         SELECT 'origin' AS kind, ft.origin AS name, COUNT(DISTINCT ft.file_id) AS n
+           FROM file_tags ft
+           JOIN files f ON f.id = ft.file_id
+          WHERE f.removed_at IS NULL
+          GROUP BY ft.origin
+         UNION ALL
+         SELECT 'all' AS kind, t.name AS name, 0 AS n
+           FROM tags t`,
       )
-      .all() as Array<{ origin: string; n: number }>;
+      .all() as Array<{ kind: string; name: string; n: number }>;
     const tags: Record<string, number> = {};
-    for (const row of tagRows) tags[row.name] = row.n;
+    const allTags: string[] = [];
     const origins = { manual: 0, deterministic: 0, semantic_ai: 0 };
-    for (const row of originRows) {
-      if (row.origin in origins) origins[row.origin as keyof typeof origins] = row.n;
+    for (const row of rows) {
+      if (row.kind === "tag") tags[row.name] = row.n;
+      else if (row.kind === "all") allTags.push(row.name);
+      else if (row.name in origins) origins[row.name as keyof typeof origins] = row.n;
     }
-    return { total, tagged, tags, origins, allTags: this.getAllTags().map((tag) => tag.name) };
+    allTags.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+    return { total: counts.total, tagged: counts.tagged, tags, origins, allTags };
   }
 
   /**
@@ -345,6 +405,15 @@ export class SqliteTagRepository implements TagRepository {
       .run();
   }
 
+  /** Every retired name with the tag it resolves to. */
+  getTagAliases(): Array<{ tagId: string; alias: string }> {
+    return this.db
+      .select({ tagId: schema.tagAliases.tagId, alias: schema.tagAliases.alias })
+      .from(schema.tagAliases)
+      .orderBy(asc(schema.tagAliases.alias))
+      .all();
+  }
+
   resolveTagAlias(alias: string): string | null {
     const row = this.db
       .select({ tagId: schema.tagAliases.tagId })
@@ -418,6 +487,8 @@ function getTagRepo(): SqliteTagRepository {
 }
 
 export const getAllTags = () => getTagRepo().getAllTags();
+export const getTagFileCounts = () => getTagRepo().getTagFileCounts();
+export const getTagAliases = () => getTagRepo().getTagAliases();
 export const coverageAggregate = () => getTagRepo().coverageAggregate();
 export const coverageMemberPage = (
   input: Parameters<SqliteTagRepository["coverageMemberPage"]>[0],

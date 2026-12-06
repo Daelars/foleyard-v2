@@ -51,6 +51,10 @@ const eslintConfig = defineConfig([
     "benchmarks/ui/mock/**",
     "benchmarks/results/**",
     "benchmarks/v2/fixtures/**",
+    // Vendored V9.1 design source. It is typechecked with the app, but its
+    // React Compiler and theme-token audit stays with the prototype it came
+    // from; rewriting it here would change the surface it exists to hold.
+    "src/app/(v9-redesign)/proto/**",
   ]),
 ]);
 

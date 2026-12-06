@@ -22,6 +22,8 @@ export interface PaletteEntry {
   label: string;
   section: PaletteSection;
   hint: string;
+  /** Bound key for commands that have a shortcut; shown as the row's kbd. */
+  shortcut?: string;
 }
 
 export interface PaletteBuildInput {
@@ -36,6 +38,8 @@ export interface PaletteBuildInput {
   /** v2 extension entries (R6): `v2tool:` IDs resolved by the v2 bridge. */
   v2ToolCommands?: PaletteToolCommand[];
   sounds: PaletteSound[];
+  /** Command id → bound shortcut, rendered as the row's kbd. */
+  shortcuts?: Record<string, string>;
   soundLimit?: number;
 }
 
@@ -94,8 +98,15 @@ export function buildPaletteEntries(input: PaletteBuildInput): PaletteEntry[] {
   // Built-in actions render from the single descriptor table (#242).
   for (const command of BUILTIN_COMMANDS) {
     const label = command.title(input);
+    const shortcut = input.shortcuts?.[command.id];
     push(
-      { id: command.id, label, section: command.section, hint: command.hint },
+      {
+        id: command.id,
+        label,
+        section: command.section,
+        hint: command.hint,
+        ...(shortcut ? { shortcut } : {}),
+      },
       [label, ...(command.keywords?.(input) ?? [])],
       command.available ? command.available(input) : true,
     );

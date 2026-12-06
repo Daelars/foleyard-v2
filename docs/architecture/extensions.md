@@ -24,7 +24,7 @@ marketplace, or public authoring SDK.
 - `src/lib/extensions-v2/host.ts` composes the production registry and
   per-port handlers behind `getAppV2Host()`.
 - The renderer owns all UI: V3 adapters in
-  `src/app/(variant-i)/components/`, palette entries, context menus,
+  `src/app/(v8-redesign)/components/`, palette entries, context menus,
   dialogs, and panels. Contributions declare intent; the renderer
   resolves items per point through the shared availability evaluator.
 
@@ -50,16 +50,70 @@ commandId, selection, input }`:
    handler with an engine-owned `runMode` and narrow operation
    services. Operation errors map to typed failure codes; a v2
    failure is final and never falls through to another system.
-4. **Services.** Handlers use paged Library reads, named selection
-   sources (shelf reads `v2shelf:sound-shelf-v2`, recent reads the
-   recent record), authorized file/archive output, namespaced
-   settings/state, and job reporting — never raw DB, routes, React,
-   or Electron.
+4. **Services.** Handlers use paged and batched Library reads
+   (`getFile`, `getFiles`, `listPage`), named selection sources (shelf
+   reads `v2shelf:sound-shelf-v2`, recent reads the recent record),
+   authorized file/archive output, namespaced settings/state, and job
+   reporting — never raw DB, routes, React, or Electron. `getFiles`
+   answers many ids through one prepared statement per chunk, and
+   attach batches may carry the live set already resolved, so a
+   500-file job does not look the same row up once per tag.
 5. **UI.** Values, review plans, and job outcomes return typed; the
    route-local adapters render dialogs, progress and results (there is
-   no generic form/preview/result renderer). Per-item availability comes
-   from the same evaluator as preflight. Disable removes contributions
-   and listeners.
+   no generic form/preview/result renderer). Shelf contributions are
+   the one list contract: the list command returns a validated
+   `V2ShelfPage`, row verbs are declared command references, and the
+   V8 `ExtensionShelf` invokes them through the same execute route.
+   Per-item availability comes from the same evaluator as preflight.
+   Disable removes contributions and listeners. The `sidebar` point
+   mounts as the right-hand panels and, in a build with
+   `NEXT_PUBLIC_FOLEYARD_V8_SIDEBAR=1`, as the V8 column's extension
+   rows over the same resolved items — no new contribution type and no
+   change to the executor.
+
+### Shelf trace
+
+1. The catalog carries the `shelf` contribution (list command, declared
+   verbs, tail, `visibleRows`). `resolveV2Shelves` attaches availability
+   exactly like every other point.
+2. `<ExtensionShelf>` reads the list command through
+   `POST /api/extensions-v2/execute`. The host runs the normal
+   preflight, then validates the immediate value as a `V2ShelfPage`
+   against the declared verb IDs (`result-invalid` otherwise).
+3. A row verb is another execute call: the row supplies `input`, the
+   command's schema validates it, and enablement, approvals,
+   capabilities, availability and grants are rechecked. There is no
+   shelf-only action channel.
+4. Refresh hints are the existing typed events (`state-changed`,
+   `contributions-changed`, `approvals-changed`, `job-transition`),
+   delivered to renderers over `GET /api/extensions-v2/events`
+   (server-sent events). Every hint triggers a reread of the list
+   command.
+5. The badge count is the page `total`; the running pip comes from
+   `GET /api/extensions-v2/jobs/summary`
+   (`V2JobManager.listJobsByExtension`) over the bounded job history.
+6. The list command owns where rows come from. Auto Tag reads its
+   candidate queue; Folder Janitor reads the latest scan snapshot it
+   persisted in extension state, so the shelf renders between scans.
+   Rows are live-filtered against the index, and the shelf's remove
+   commands edit the same snapshot so the next reread matches.
+
+Shipped shelves use only real tool data: Auto Tag lists pending
+candidates, Make Pack lists its bounded finished-pack history
+(`make-pack-v2/src/history.ts`) with a destructive Forget verb that
+removes the record, never files, Sound Shelf lists shelved sounds whose
+Play, Unshelve and destructive Clear tail all run the normal command
+preflight, and Smart Collections lists saved searches with their
+repository-resolved match counts. New-pack-style dialog intents stay
+renderer-owned: the tail names an existing command and the sidebar
+routes it to the dialog instead of executing it headless.
+
+Drop Rules is the deletion-shaped reference: `drop-rules-v2.list-shelf`
+reads a bounded recent-drop history from extension state, and its
+destructive `drop-rules-v2.undo-drop` verb deletes the copy through
+`files.deleteOutput` inside the recorded destination grant. Grants are
+process-scoped, so a restart expires that access; the verb then reports
+the typed grant reason and the row stays.
 
 Module dependency direction (enforced by
 `node scripts/check-v2-boundaries.cjs` in CI): definitions →
@@ -70,8 +124,12 @@ tool packages import `yard-core` and relatives only.
 ## Contracts
 
 - Internal, API version 2: definition vocabulary (commands, permissions,
-  scopes, settings, contributions, value schemas), failure codes,
-  catalog and outcome envelopes.
+  scopes, settings, contributions including the additive `shelf`
+  contribution, value schemas), failure codes, catalog and outcome
+  envelopes.
+- Shelf pages (`V2ShelfPage`) are data validated by `validateV2ShelfPage`;
+  their verbs reference declared commands only and execute through the
+  standard command path.
 - Destination and source access travel through grant stores; raw paths
   never reach handlers.
 - No provider contracts (waveform/metadata/search) exist; extension
@@ -89,9 +147,12 @@ tool packages import `yard-core` and relatives only.
 
 - `packages/yard-tools/*-v2/src/{definition,handlers}.ts`
 - `packages/yard-core/src/extensions-v2/{registry,catalog,availability,permissions,grants,host,jobs,plans,transport,operations}.ts`
+- `packages/yard-core/src/extensions-v2/shelf-contract.ts` — shelf page contract
 - `src/lib/extensions-v2/host.ts` — production registry + enablement
-- `src/app/api/extensions-v2/**/route.ts` — HTTP surface
-- `src/app/(variant-i)/components/extensions/**` — V3 adapters
+- `src/lib/extensions-v2/{shelves,event-client}.ts` — renderer shelf/event adapters
+- `src/components/extensions-v2/extension-shelf.tsx` — V8 shelf component
+- `src/app/api/extensions-v2/**/route.ts` — HTTP surface (incl. `events`, `jobs/summary`)
+- `src/app/(v8-redesign)/components/extensions/**` — V3 adapters
 - `src/components/CommandPalette/` + `src/app/library/use-palette.ts`
 
 ## Examples
@@ -107,6 +168,10 @@ curl -X POST /api/extensions-v2/execute \
   -d '{"extensionId":"sound-shelf-v2","commandId":"sound-shelf-v2.list","selection":{"fileIds":[]}}'
 # Jobs and plans
 curl '/api/extensions-v2/jobs'
+# Per-extension job rollup (shelf badge)
+curl '/api/extensions-v2/jobs/summary'
+# Renderer event stream (SSE; keep open)
+curl -N '/api/extensions-v2/events'
 ```
 
 ## Related documentation

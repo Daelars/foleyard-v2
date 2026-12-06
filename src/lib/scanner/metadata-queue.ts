@@ -5,12 +5,23 @@ const DEFAULT_CAPACITY = 500;
 
 export function createMetadataQueue(
   concurrency: number,
-  onResult: (record: MetadataUpdateRecord) => void,
+  onResult: (record: MetadataUpdateRecord, task: MetadataTask) => void,
   extractor: MetadataSeam,
   onError: () => void,
-  options?: { capacity?: number },
+  options?: {
+    capacity?: number;
+    /** Called once a task is admitted, so the caller can track deferred writes. */
+    onAdmit?: (task: MetadataTask) => void;
+    /**
+     * Called when extraction threw. A file whose row was deferred still has to
+     * be indexed, so the caller writes it with null metadata here.
+     */
+    onFailure?: (task: MetadataTask) => void;
+  },
 ) {
   const capacity = options?.capacity ?? DEFAULT_CAPACITY;
+  const onAdmit = options?.onAdmit ?? (() => {});
+  const onFailure = options?.onFailure ?? (() => {});
   // Index-based deque: tasks leave by advancing `head` instead of
   // Array.shift, so a large backlog never pays the O(n) shift cost. The
   // array compacts when the waste grows past a threshold.
@@ -74,6 +85,7 @@ export function createMetadataQueue(
             });
           } catch {
             onError();
+            if (!cancelled && !fatalError) onFailure(task);
             return;
           }
 
@@ -86,7 +98,7 @@ export function createMetadataQueue(
               bitDepth: metadata.bitDepth,
               channels: metadata.channels,
               fileSize: metadata.fileSize,
-            });
+            }, task);
           }
         } catch (error) {
           fatalError = error instanceof Error ? error : new Error(String(error));
@@ -120,6 +132,7 @@ export function createMetadataQueue(
       if (fatalError) {
         throw fatalError;
       }
+      onAdmit(task);
       pending.push(task);
       runNext();
     },

@@ -1,22 +1,24 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
 
 import type { ExtensionV2Catalog } from "@yard-core";
 import {
-  FOLDER_JANITOR_V2_DELETE_FOLDERS,
-  FOLDER_JANITOR_V2_ID,
-  FOLDER_JANITOR_V2_SCAN_FOLDER,
-  FOLDER_JANITOR_V2_SCAN_LIBRARY,
-} from "@foleyard/folder-janitor-v2";
-import { LIBRARY_GATHERER_V2_ID } from "@foleyard/library-gatherer-v2";
+  DROP_RULES_V2_ID,
+  DROP_RULES_V2_PREVIEW,
+} from "@foleyard/drop-rules-v2";
 
 import {
-  invokeV2Command,
   resolveV2UiPoint,
   type V2UiState,
 } from "@/lib/extensions-v2/contributions";
+
+import {
+  canOfferV2Command,
+  routeForV2Command,
+  runV2CommandOutcome,
+  type V2CommandOpeners,
+} from "./command-outcomes";
 
 /**
  * Bridge between the v2 catalog and the existing command palette
@@ -30,6 +32,12 @@ import {
  * shortcuts keep working. Unavailable entries are omitted here (the
  * palette filters by query); the dedicated `V2PaletteSection` shows
  * reasons.
+ *
+ * Offering is a promise about the outcome: an entry appears only when its
+ * command has a route this renderer can carry through (a surface or dialog
+ * opener is wired, or a selection supplies the command's input). Commands
+ * whose result has nowhere to go are hidden instead of answered with a
+ * generic success. Dispatch itself is `runV2CommandOutcome`.
  */
 export type V2PaletteBridgeCommand = {
   extensionId: string;
@@ -38,80 +46,118 @@ export type V2PaletteBridgeCommand = {
   title: string;
 };
 
-export type V2PaletteDialogOpeners = {
-  /** Open the janitor report dialog (library target). */
-  onOpenJanitor?: () => void;
-  /** Open the gather dialog (grant orchestration lives there). */
-  onOpenGather?: () => void;
-};
-
 export function useV2PaletteBridge(
   selectedIds: string[],
   catalog: ExtensionV2Catalog | null,
   uiState: V2UiState,
-  openers: V2PaletteDialogOpeners = {},
+  openers: V2CommandOpeners = {},
 ): {
   v2ToolCommands: V2PaletteBridgeCommand[];
-  runV2Command: (extensionId: string, commandId: string) => void;
+  runV2Command: (extensionId: string, commandId: string, title?: string) => void;
 } {
   const selectionKey = selectedIds.join("\0");
+  const {
+    openJanitor,
+    openGather,
+    openDropPreview,
+    openSaveSearch,
+    showShelf,
+    showAutoTag,
+    openExtensionSettings,
+    requestClearShelf,
+  } = openers;
 
-  const items = useMemo(
-    () =>
-      resolveV2UiPoint(
-        catalog,
-        "palette",
-        { fileIds: selectionKey.split("\0").filter(Boolean) },
-        uiState,
-      ).filter((item) => item.availability.available),
-    [catalog, selectionKey, uiState],
-  );
+  const items = useMemo(() => {
+    const fileIds = selectionKey.split("\0").filter(Boolean);
+    const paletteOpeners: V2CommandOpeners = {
+      openJanitor,
+      openGather,
+      openDropPreview,
+      openSaveSearch,
+      showShelf,
+      showAutoTag,
+      openExtensionSettings,
+      requestClearShelf,
+    };
+    const offered = (item: {
+      extensionId: string;
+      commandId: string;
+    }): boolean => {
+      const route = routeForV2Command(item.extensionId, item.commandId);
+      return (
+        route !== null &&
+        canOfferV2Command(route, paletteOpeners, fileIds.length > 0)
+      );
+    };
+    const resolved = resolveV2UiPoint(
+      catalog,
+      "palette",
+      { fileIds },
+      uiState,
+    ).filter((item) => item.availability.available && offered(item));
+    if (fileIds.length === 0) return resolved;
+    // Drop Rules preview is declared for the palette but its scope is
+    // `drop`: offer it against the current selection, which is what the
+    // preview dialog plans names for. Apply and prepare-drag stay in the
+    // drop menu because they need a staging/destination grant.
+    const dropPreview = resolveV2UiPoint(
+      catalog,
+      "palette",
+      { fileIds, dropFileCount: fileIds.length },
+      uiState,
+    ).filter(
+      (item) =>
+        item.availability.available &&
+        item.extensionId === DROP_RULES_V2_ID &&
+        item.commandId === DROP_RULES_V2_PREVIEW &&
+        offered(item) &&
+        !resolved.some((existing) => existing.key === item.key),
+    );
+    return [...resolved, ...dropPreview];
+  }, [
+    catalog,
+    selectionKey,
+    uiState,
+    openJanitor,
+    openGather,
+    openDropPreview,
+    openSaveSearch,
+    showShelf,
+    showAutoTag,
+    openExtensionSettings,
+    requestClearShelf,
+  ]);
 
-  const { onOpenJanitor, onOpenGather } = openers;
   const runV2Command = useCallback(
-    (extensionId: string, commandId: string) => {
-      // Dialog-owned tools (same routing as row/menu invocation):
-      // janitor scans/deletes and gather need their dialogs; only
-      // index removals run headless from here.
-      if (
-        extensionId === FOLDER_JANITOR_V2_ID &&
-        (commandId === FOLDER_JANITOR_V2_SCAN_LIBRARY ||
-          commandId === FOLDER_JANITOR_V2_SCAN_FOLDER ||
-          commandId === FOLDER_JANITOR_V2_DELETE_FOLDERS) &&
-        onOpenJanitor
-      ) {
-        onOpenJanitor();
-        return;
-      }
-      if (extensionId === LIBRARY_GATHERER_V2_ID && onOpenGather) {
-        onOpenGather();
-        return;
-      }
-      const fileIds = selectionKey.split("\0").filter(Boolean);
-      void invokeV2Command({ extensionId, commandId, fileIds }).then((result) => {
-        if (!result.ok) {
-          toast.error(result.message);
-          return;
-        }
-        const body = result.body as {
-          ok?: boolean;
-          error?: { message?: string };
-          outcome?: { kind?: string; jobId?: string; planId?: string };
-        };
-        if (!body?.ok) {
-          toast.error(body?.error?.message ?? "Extension command failed.");
-          return;
-        }
-        if (body.outcome?.kind === "job") {
-          toast.success(`Job started${body.outcome.jobId ? ` (${body.outcome.jobId})` : ""}.`);
-        } else if (body.outcome?.kind === "review") {
-          toast.success("Review ready — confirm in the extension panel.");
-        } else {
-          toast.success("Extension command completed.");
-        }
+    (extensionId: string, commandId: string, title = commandId) => {
+      void runV2CommandOutcome({
+        extensionId,
+        commandId,
+        title,
+        fileIds: selectionKey.split("\0").filter(Boolean),
+        openers: {
+          openJanitor,
+          openGather,
+          openDropPreview,
+          openSaveSearch,
+          showShelf,
+          showAutoTag,
+          openExtensionSettings,
+          requestClearShelf,
+        },
       });
     },
-    [selectionKey, onOpenJanitor, onOpenGather],
+    [
+      selectionKey,
+      openJanitor,
+      openGather,
+      openDropPreview,
+      openSaveSearch,
+      showShelf,
+      showAutoTag,
+      openExtensionSettings,
+      requestClearShelf,
+    ],
   );
 
   return {

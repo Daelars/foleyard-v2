@@ -36,7 +36,6 @@ import {
 } from "@/app/library/use-tags";
 import { consumeFavoritesTotal } from "@/app/library/use-favorites";
 import { toShelfFileIds } from "@/app/library/use-shelf-v2";
-import { resolveBulkRemove } from "@/app/library/use-bulk-actions";
 import {
   applyEnterView,
   applyFilterTag,
@@ -108,6 +107,7 @@ function baseInput(overrides: Partial<LibraryFilesInput> = {}): LibraryFilesInpu
     tagId: null,
     tagOrigin: null,
     directory: null,
+    browseFolders: false,
     getTags: () => KNOWN_TAGS,
     getSelectedFile: () => null,
     syncSelectedFile: () => {},
@@ -351,17 +351,29 @@ describe("client mutation lifecycle", () => {
     const lastGetUrl = () =>
       [...fetch.calls].reverse().find((c) => (c.init?.method ?? "GET") === "GET")!.url;
 
-    // One root lists it; two roots list nothing.
+    // Flat All files lists every root; folder mode stops at the library
+    // root, and multiple roots have no single root level of files.
+    await act(async () => {
+      await result.current.loadFiles();
+    });
+    expect(lastGetUrl()).not.toContain("libraryRoot=");
+    expect(lastGetUrl()).not.toContain("atLibraryRoot=");
+    rerender({ input: baseInput({ browseFolders: true, onShelfItemsLoaded }) });
     await act(async () => {
       await result.current.loadFiles();
     });
     expect(lastGetUrl()).toContain("libraryRoot=");
+    expect(lastGetUrl()).toContain("atLibraryRoot=true");
     const callsBeforeEmpty = fetch.calls.length;
-    rerender({ input: baseInput({ libraryRoots: ["/a", "/b"], onShelfItemsLoaded }) });
+    rerender({
+      input: baseInput({ libraryRoots: ["/a", "/b"], browseFolders: true, onShelfItemsLoaded }),
+    });
     await act(async () => {
       await result.current.loadFiles();
     });
-    expect(fetch.calls.length, "two roots fetch nothing").toBe(callsBeforeEmpty);
+    expect(fetch.calls.length, "two roots have no folder level to list").toBe(
+      callsBeforeEmpty,
+    );
 
     rerender({ input: baseInput({ view: "favorites", onShelfItemsLoaded }) });
     await act(async () => {
@@ -432,8 +444,14 @@ describe("client mutation lifecycle", () => {
     });
     expect(onShelfItemsLoaded).toHaveBeenCalledWith([]);
 
-    // Directories load for the plain workspace and clear for search.
+    // Directories load in folder mode and clear for the flat list and search.
     rerender({ input: baseInput({ onShelfItemsLoaded }) });
+    const flatCalls = fetch.calls.length;
+    await act(async () => {
+      await result.current.loadDirectories();
+    });
+    expect(fetch.calls.length, "flat All files lists no folders").toBe(flatCalls);
+    rerender({ input: baseInput({ browseFolders: true, onShelfItemsLoaded }) });
     await act(async () => {
       await result.current.loadDirectories();
     });
@@ -524,8 +542,6 @@ describe("client mutation lifecycle", () => {
       "b",
     ]);
     expect(toShelfFileIds([{ id: "a" }, { id: "b" }])).toEqual(["a", "b"]);
-    expect(resolveBulkRemove({ stage: "confirm", choice: "disk" }, ["a"])).toBe("disk");
-    expect(resolveBulkRemove({ stage: "choose" }, ["a"])).toBeNull();
 
     // View routing: top-level views, tags, directories, collections, rail.
     const composed = {

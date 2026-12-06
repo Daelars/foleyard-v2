@@ -66,14 +66,14 @@ and tags. Each step links to the guide that documents it in full.
 - `src/app/library/use-library-files.ts` — file list loading
 - `src/app/library/use-settings-scan.ts` — settings scan controls
 - `src/hooks/use-scan-polling.ts` — 2 s scan polling
-- `src/app/(variant-i)/components/player.tsx` — player composition
+- `src/app/(v8-redesign)/components/player.tsx` — player composition
 
 ## Examples
 
 There is no extension authoring in this path (see
 `docs/extensions-v2.md` for that), and prototype screens under
 `src/app/prototype/**` stay experimental and throwaway. Once the
-loop above works, Make Pack v2 is worth a look: Settings,
+loop above works, Make Pack is worth a look: Settings,
 Extensions, enable it, approve its permissions, and pack a few
 sounds (see `docs/extensions-v2-make-pack.md`). The runnable-in-repository
 examples are `core/query-library` and `extensions-v2/minimal` (reported

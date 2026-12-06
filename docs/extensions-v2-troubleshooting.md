@@ -51,6 +51,7 @@ redacted; local views may show more.
 | job interrupted after restart | job history keeps known outputs + recovery note | review outputs, resubmit with fresh authorization; effects never replay |
 | state migration disabled the extension | settings GET diagnosis names the failure; prior data is preserved | fix the stored shape or reset, then re-enable |
 | empty shelf/recent source | sources report store failure instead of empty | check the persisted record; the adapter reads the v2 store directly |
+| gather shelf empty, or its Gather verb asks for a destination | rows come from the latest `preview-gather`/`gather` walk; source and destination grants are session-scoped | open Library Gatherer, pick the source folders and destination again, then preview |
 | catalog missing an extension | registry validation rejects with a diagnostic code | fix duplicate IDs, namespace ownership, unresolved command refs, or unknown permissions |
 
 ### Diagnostics hygiene

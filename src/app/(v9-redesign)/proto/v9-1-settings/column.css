@@ -1,0 +1,647 @@
+/* PROTOTYPE ONLY — `/p/foleyard/v9-1-settings`, the column.
+ *
+ * Layout only, all `v8d-col-`. Every fill, edge, radius, shadow and type size
+ * comes from dotlight: the rows are `.dl-list__row`, the heads `.dl-list__row`
+ * at 32px, the swatch `.dl-legend__swatch` at 6px, the seams `DotChart`. What
+ * is set here is where those go — 40px rows, 32px heads, the column's two
+ * scroll regions, and the hover that swaps a row's tail for its verbs.
+ *
+ *   header    32px: the filter field, then the one button that starts things
+ *   places    40px rows, the collections section 32px
+ *   inbox     takes the leftover height; a card is two lines, 6px inset
+ *   shelves   pinned under the list, capped at 45% and scrolling on their own
+ *   footer    40px: undo, the two things the inbox can make, Settings
+ */
+
+.v8d-col {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* --- Header --------------------------------------------------------------- */
+
+.v8d-col-head-band {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px 4px;
+}
+
+.v8d-col-search {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-menu {
+  position: absolute;
+  top: 42px;
+  right: 6px;
+  left: 6px;
+  z-index: 30;
+  overflow: hidden;
+  padding: 4px;
+}
+
+.v8d-col-menu-item {
+  min-height: 32px;
+  height: 32px;
+  gap: 9px;
+  padding: 0 8px;
+  font-size: var(--dl-text-md);
+}
+
+.v8d-col-menu-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Regions -------------------------------------------------------------- */
+
+.v8d-col-places {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 50%;
+  overflow-y: auto;
+  gap: 2px;
+  padding: 0 6px 6px;
+  scrollbar-width: none;
+}
+
+.v8d-col-places::-webkit-scrollbar {
+  display: none;
+}
+
+.v8d-col-places[data-empty="true"] {
+  flex: 1 1 auto;
+  padding-top: 8px;
+  /* The empty column is the whole column: without this the region stops at
+     half its parent and the footer floats in the middle of nowhere. */
+  max-height: none;
+}
+
+/* The list is the only region that takes the leftover height, and it never
+   shrinks below one whole card: the shelves give way instead. */
+/* With every shelf open the inbox is squeezed to its floor and the cards it
+   cannot show were silent — no bar, no cue, just a card cut in half. The fade
+   marks the cut; when the content fits it falls on empty ground and is not
+   seen. */
+.v8d-col-inbox {
+  flex: 1 1 0;
+  min-height: 78px;
+  overflow-y: auto;
+  padding: 6px 6px 4px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+}
+
+.v8d-col-shelves {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: 42%;
+  overflow-y: auto;
+  padding: 2px 6px 4px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+}
+
+.v8d-col-inbox::-webkit-scrollbar,
+.v8d-col-shelves::-webkit-scrollbar {
+  display: none;
+}
+
+.v8d-col-list {
+  gap: 0;
+  margin: 0;
+}
+
+.v8d-col-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.v8d-col-empty {
+  padding: 4px 8px 0;
+  margin: 0;
+}
+
+/* --- Rows ----------------------------------------------------------------- */
+
+.v8d-col-item {
+  position: relative;
+}
+
+.v8d-col-item[data-dim="true"] {
+  opacity: 0.55;
+}
+
+/* An open row is one surface: the head line and its body share the fill the
+   row would have had on hover, and the line itself stands back. */
+.v8d-col-item[data-open="true"],
+.v8d-col-card[data-open="true"],
+.v8d-col-card[data-active="true"] {
+  border-radius: var(--dl-radius-md);
+  background: var(--dl-hover);
+}
+
+.v8d-col-item[data-open="true"] > .v8d-col-row,
+.v8d-col-card[data-open="true"] > .dl-list__row,
+.v8d-col-card[data-active="true"] > .dl-list__row {
+  background: transparent;
+}
+
+.v8d-col-row {
+  min-height: 40px;
+  gap: 9px;
+  padding: 0 6px 0 8px;
+}
+
+.v8d-col-item[data-open="true"] > .v8d-col-row {
+  padding-right: 64px;
+}
+
+.v8d-col-slot {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 16px;
+  place-items: center;
+}
+
+/* A collection's colour: the kit's swatch, at 6px. */
+.v8d-col-swatch {
+  width: 6px;
+  height: 6px;
+}
+
+/* A file's artwork slot: its peaks as a seam, not a glyph box. */
+.v8d-col-art {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 18px;
+}
+
+.v8d-col-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-tail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 120ms var(--dl-ease);
+}
+
+/* v8's right slot is a word, not a pill: the status tint is the only colour,
+   so a shelf of decided files stays quiet and the names keep their width. */
+.v8d-col-status {
+  flex: none;
+  overflow: hidden;
+  color: var(--dl-text-3);
+  font-size: var(--dl-text-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8d-col-status[data-tone="success"] {
+  color: color-mix(in oklab, var(--dl-green) 74%, var(--dl-text-2));
+}
+
+.v8d-col-status[data-tone="warn"] {
+  color: color-mix(in oklab, var(--dl-yellow) 78%, var(--dl-text-2));
+}
+
+.v8d-col-status[data-tone="danger"] {
+  color: color-mix(in oklab, var(--dl-red) 80%, var(--dl-text-2));
+}
+
+.v8d-col-status[data-tone="info"] {
+  color: color-mix(in oklab, var(--dl-blue) 74%, var(--dl-text-2));
+}
+
+.v8d-col-status[data-tone="muted"] {
+  color: var(--dl-text-4);
+}
+
+/* The verbs take the tail's place, without moving the row. */
+.v8d-col-acts {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 120ms var(--dl-ease);
+}
+
+.v8d-col-item:hover > .v8d-col-acts,
+.v8d-col-item:focus-within > .v8d-col-acts,
+.v8d-col-item[data-open="true"] > .v8d-col-acts,
+.v8d-col-item[data-asking="true"] > .v8d-col-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.v8d-col-item:has(> .v8d-col-acts):hover > .v8d-col-row .v8d-col-tail,
+.v8d-col-item:has(> .v8d-col-acts):focus-within > .v8d-col-row .v8d-col-tail {
+  opacity: 0;
+}
+
+/* --- Heads ---------------------------------------------------------------- */
+
+.v8d-col-section {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.v8d-col-section > .v8d-col-head {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-head {
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.v8d-col-rule {
+  flex: 1 1 auto;
+  min-width: 8px;
+  align-self: center;
+  height: 1px;
+}
+
+.v8d-col-chev {
+  flex: none;
+  transition: transform 150ms var(--dl-ease);
+}
+
+.v8d-col-head-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-source {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* --- Lines (a row's body) -------------------------------------------------- */
+
+.v8d-col-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 6px 6px 37px;
+  list-style: none;
+}
+
+.v8d-col-line {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+}
+
+.v8d-col-line-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --- A card ---------------------------------------------------------------
+ *
+ * v8's three lines: the source's glyph and name with the status badge on the
+ * first, the thing itself on the second, the reading on the third. Hover swaps
+ * the badge for the verbs in that same right-hand slot and leaves the name
+ * alone, so a card never loses the text it is about.
+ */
+
+.v8d-col-card {
+  position: relative;
+  border-radius: var(--dl-radius-md);
+}
+
+/* The card's verbs take the badge's slot the same way a row's do. */
+.v8d-col-card:hover > .v8d-col-card-acts,
+.v8d-col-card:focus-within > .v8d-col-card-acts,
+.v8d-col-card[data-open="true"] > .v8d-col-card-acts,
+.v8d-col-card[data-asking="true"] > .v8d-col-card-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.v8d-col-card:has(> .v8d-col-card-acts):hover .v8d-col-card-top .v8d-col-tail,
+.v8d-col-card:has(> .v8d-col-card-acts):focus-within .v8d-col-card-top .v8d-col-tail {
+  opacity: 0;
+}
+
+/* The source label ends where the verbs begin, as it did in v8; the title on
+   its own line beneath keeps its width, so hover never eats the card's name.
+   The badge and the verbs are both parked on the line's right edge, out of
+   flow, so neither moves when one replaces the other — only the gutter the
+   line reserves for them changes, and the 11.5px label gives that up. */
+.v8d-col-card-top {
+  position: relative;
+  padding-right: 92px;
+}
+
+.v8d-col-card-top .v8d-col-tail {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+}
+
+.v8d-col-card:has(> .v8d-col-card-acts):hover .v8d-col-card-top,
+.v8d-col-card:has(> .v8d-col-card-acts):focus-within .v8d-col-card-top,
+.v8d-col-card[data-open="true"] .v8d-col-card-top {
+  padding-right: 116px;
+}
+
+/* The inline confirm is wider than the verbs it replaces; :has keeps this at
+   the same weight as the hover rule above, which would otherwise win. */
+.v8d-col-card:has(> .v8d-col-card-acts)[data-asking="true"] .v8d-col-card-top {
+  padding-right: 132px;
+}
+
+.v8d-col-card-main {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  min-height: 0;
+  padding: 5px 8px 6px;
+}
+
+.v8d-col-card-top {
+  display: flex;
+  min-width: 0;
+  min-height: 22px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* v8's title line: the card's own name, full width, under the source. */
+.v8d-col-card-title {
+  flex: none;
+  min-width: 0;
+  margin-top: 3px;
+}
+
+/* The counts under the source: v8's third line, on its own so three truncating
+   readings never share one line. */
+.v8d-col-card-aside {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-left: 0;
+  padding-right: 2px;
+}
+
+.v8d-col-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-card-acts {
+  top: 2px;
+  transform: none;
+}
+
+.v8d-col-card-body {
+  padding: 0 8px 6px 10px;
+}
+
+/* A digest's rows, on the card's own fill. */
+.v8d-col-nest {
+  padding: 2px 0 4px;
+}
+
+/* --- Proposals ------------------------------------------------------------- */
+
+.v8d-col-prop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 0;
+}
+
+.v8d-col-prop-top {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.v8d-col-prop-acts {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.v8d-col-prop-bar {
+  display: flex;
+  align-items: center;
+}
+
+/* A decided tag stops asking: its reading steps back. */
+.v8d-col-prop[data-decision="accepted"] .v8d-col-prop-bar,
+.v8d-col-prop[data-decision="rejected"] .v8d-col-prop-bar {
+  opacity: 0.45;
+}
+
+/* --- Tails and the footer -------------------------------------------------- */
+
+.v8d-col-more {
+  width: 100%;
+  padding: 0 8px;
+  justify-content: flex-start;
+  font-weight: 400;
+}
+
+.v8d-col-tail-row {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 4px 0 8px;
+}
+
+.v8d-col-tail-btn {
+  padding: 0 6px;
+  justify-content: flex-start;
+}
+
+.v8d-col-settled .v8d-col-name {
+  opacity: 0.7;
+}
+
+.v8d-col-settled .v8d-col-slot,
+.v8d-col-settled .v8d-col-art {
+  opacity: 0.55;
+}
+
+.v8d-col-foot {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 8px;
+}
+
+.v8d-col-undo {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.v8d-col-undo-text {
+  min-width: 0;
+}
+
+.v8d-col-grow {
+  flex: 1 1 auto;
+}
+
+/* --- The Auto Tag pane (tag-pane.tsx) ------------------------------------- */
+
+.v8d-col-pane {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.v8d-col-pane-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px 32px;
+}
+
+.v8d-col-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v8d-col-crumbs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.v8d-col-crumb {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.v8d-col-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--dl-pad-sm);
+}
+
+.v8d-col-wave-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.v8d-col-wave-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.v8d-col-ruler {
+  display: flex;
+  justify-content: space-between;
+}
+
+.v8d-col-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.v8d-col-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--dl-pad-sm);
+}
+
+.v8d-col-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v8d-col-similar {
+  margin: 0;
+}
+
+/* In a panel there is no glyph slot to line up under. */
+.v8d-col-panel-body .v8d-col-lines {
+  padding-left: 0;
+}
+
+.v8d-col-pane-empty {
+  padding: 32px 24px;
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .v8d-col-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v8d-col-acts,
+  .v8d-col-tail,
+  .v8d-col-chev {
+    transition: none;
+  }
+}

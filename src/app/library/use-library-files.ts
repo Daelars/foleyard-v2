@@ -46,15 +46,32 @@ export interface LibraryFilesInput extends LibraryFilesCallbacks {
   tagId: string | null;
   tagOrigin: TagOrigin | null;
   directory: FileTableDirectory | null;
+  /** All files view: folder rows at the library root instead of the flat list. */
+  browseFolders: boolean;
 }
 
 interface FilesPage {
   files?: FileRecord[];
+  /** Scope population with every filter applied, independent of paging. */
+  total?: number;
   favoritesTotal?: number;
   hasMore?: boolean;
   /** Opaque keyset cursor for the next page (#256). */
   nextCursor?: string | null;
 }
+
+/**
+ * Copy for the list's inline error state. The header drops its count and the
+ * table offers a Retry instead of the empty state, so a failed `/api/files`
+ * is never read as an empty library.
+ */
+export const LIBRARY_LOAD_ERROR = "Couldn't load your library";
+
+/** One toast slot per failure kind, so retries replace instead of stack. */
+const LIBRARY_ERROR_TOAST_ID = "library-files-error";
+const LIBRARY_MORE_ERROR_TOAST_ID = "library-files-more-error";
+const LIBRARY_SHELF_ERROR_TOAST_ID = "library-shelf-error";
+const LIBRARY_DIRECTORIES_ERROR_TOAST_ID = "library-directories-error";
 
 /**
  * Library files data layer: server-sorted list, pagination, directories,
@@ -67,6 +84,14 @@ export function useLibraryFiles(input: LibraryFilesInput) {
   const [directories, setDirectories] = useState<FileTableDirectory[]>([]);
   const [isLoadingFiles, setIsLoadingFiles] = useState(false);
   const [hasMoreFiles, setHasMoreFiles] = useState(false);
+  /**
+   * The current scope's whole population, from `/api/files` `total`. The
+   * library header shows this instead of the loaded page length; null until
+   * the first list response arrives.
+   */
+  const [totalFiles, setTotalFiles] = useState<number | null>(null);
+  /** Non-null when the last list load failed; the table shows it with Retry. */
+  const [filesError, setFilesError] = useState<string | null>(null);
   const {
     favoritesCount,
     loadFavoritesCount,
@@ -79,6 +104,13 @@ export function useLibraryFiles(input: LibraryFilesInput) {
 
   const filesRequestIdRef = useRef(0);
   const filesQueryRef = useRef<string | null>(null);
+  /**
+   * The last list query requested, successful or not. Mount loads files
+   * before `/api/settings` supplies the roots, then the dependency change
+   * asks for the same flat query again; this key makes the second ask a
+   * no-op. Explicit refreshes pass `force`.
+   */
+  const filesLoadKeyRef = useRef<string | null>(null);
   const filesNextCursorRef = useRef<string | null>(null);
   const isLoadingMoreFilesRef = useRef(false);
   const directoriesRequestIdRef = useRef(0);
@@ -120,15 +152,16 @@ export function useLibraryFiles(input: LibraryFilesInput) {
     );
   }, []);
 
-  const loadFiles = useCallback(async () => {
-    const requestId = filesRequestIdRef.current + 1;
-    filesRequestIdRef.current = requestId;
-    filesQueryRef.current = null;
-    filesNextCursorRef.current = null;
-    isLoadingMoreFilesRef.current = false;
-    setHasMoreFiles(false);
-
+  const loadFiles = useCallback(async (force = false) => {
     if (input.view === "shelf") {
+      const requestId = filesRequestIdRef.current + 1;
+      filesRequestIdRef.current = requestId;
+      filesQueryRef.current = null;
+      filesLoadKeyRef.current = null;
+      filesNextCursorRef.current = null;
+      isLoadingMoreFilesRef.current = false;
+      setHasMoreFiles(false);
+      setFilesError(null);
       setIsLoadingFiles(true);
       try {
         // Sound Shelf v2 owns membership and read-time repair; this
@@ -161,11 +194,12 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         if (filesRequestIdRef.current === requestId) {
           const items = (data.files ?? []) as FileRecord[];
           setFiles(items);
+          setTotalFiles(items.length);
           callbacksRef.current.onShelfItemsLoaded(items);
         }
       } catch {
         if (filesRequestIdRef.current === requestId) {
-          toast.error("Failed to load shelf");
+          toast.error("Failed to load shelf", { id: LIBRARY_SHELF_ERROR_TOAST_ID });
         }
       } finally {
         if (filesRequestIdRef.current === requestId) {
@@ -183,14 +217,42 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       tagOrigin: input.tagOrigin,
       directory: input.directory,
       libraryRoots: input.libraryRoots,
+      browseFolders: input.browseFolders,
       sort,
     });
     if (described.kind !== "list") {
+      filesRequestIdRef.current += 1;
+      filesLoadKeyRef.current = null;
+      filesQueryRef.current = null;
+      filesNextCursorRef.current = null;
+      isLoadingMoreFilesRef.current = false;
+      setHasMoreFiles(false);
       setFiles([]);
+      setTotalFiles(0);
+      setFilesError(null);
       setIsLoadingFiles(false);
       return;
     }
 
+    // The route mounts before `/api/settings` supplies the roots, then asks
+    // again with the same roots-independent query. One key means one first
+    // page: the duplicate ask is a no-op, and explicit refreshes pass
+    // `force` (scan settle, retry, shelf change).
+    if (!force && filesLoadKeyRef.current === described.query) {
+      return;
+    }
+
+    const requestId = filesRequestIdRef.current + 1;
+    filesRequestIdRef.current = requestId;
+    filesQueryRef.current = null;
+    filesLoadKeyRef.current = described.query;
+    filesNextCursorRef.current = null;
+    isLoadingMoreFilesRef.current = false;
+    setHasMoreFiles(false);
+    setFilesError(null);
+    // The previous scope's population says nothing about this query; the
+    // header falls back to the loaded rows until this page answers.
+    setTotalFiles(null);
     setIsLoadingFiles(true);
     try {
       const response = await fetch(`/api/files?${described.fetchParams}`);
@@ -206,10 +268,18 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       filesNextCursorRef.current =
         typeof data.nextCursor === "string" ? data.nextCursor : null;
       setFiles(pageFiles);
+      setTotalFiles(
+        typeof data.total === "number" ? data.total : pageFiles.length,
+      );
       setHasMoreFiles(data.hasMore === true && pageFiles.length > 0);
-      noteFavoritesTotal(data.favoritesTotal);    } catch {
+      noteFavoritesTotal(data.favoritesTotal);
+      toast.dismiss(LIBRARY_ERROR_TOAST_ID);
+    } catch {
       if (filesRequestIdRef.current === requestId) {
-        toast.error("Failed to load library");
+        // A retry must reach the server even when the query is unchanged.
+        filesLoadKeyRef.current = null;
+        setFilesError(LIBRARY_LOAD_ERROR);
+        toast.error("Failed to load library", { id: LIBRARY_ERROR_TOAST_ID });
       }
     } finally {
       if (filesRequestIdRef.current === requestId) {
@@ -224,6 +294,7 @@ export function useLibraryFiles(input: LibraryFilesInput) {
     input.tagOrigin,
     input.directory,
     input.libraryRoots,
+    input.browseFolders,
     sort,
     noteFavoritesTotal,
   ]);
@@ -264,7 +335,9 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       setHasMoreFiles(data.hasMore === true && pageFiles.length > 0);
     } catch {
       if (filesRequestIdRef.current === requestId) {
-        toast.error("Failed to load more files");
+        toast.error("Failed to load more files", {
+          id: LIBRARY_MORE_ERROR_TOAST_ID,
+        });
       }
     } finally {
       isLoadingMoreFilesRef.current = false;
@@ -281,7 +354,8 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       input.view === "favorites" ||
       input.view === "collection" ||
       input.view === "extensions" ||
-      input.view === "shelf"
+      input.view === "shelf" ||
+      (input.view === "all" && !input.browseFolders)
     ) {
       setDirectories([]);
       return;
@@ -302,10 +376,12 @@ export function useLibraryFiles(input: LibraryFilesInput) {
     } catch (error) {
       if (directoriesRequestIdRef.current === requestId) {
         console.error("Failed to load directories:", error);
-        toast.error("Failed to load directories");
+        toast.error("Failed to load directories", {
+          id: LIBRARY_DIRECTORIES_ERROR_TOAST_ID,
+        });
       }
     }
-  }, [input.search, input.view, input.directory, input.tagId]);
+  }, [input.search, input.view, input.directory, input.tagId, input.browseFolders]);
 
   /**
    * One batch, one request, one outcome. The batch carries an explicit target
@@ -495,6 +571,8 @@ export function useLibraryFiles(input: LibraryFilesInput) {
         const data = (await res.json()) as {
           removed?: string[];
           failed?: Array<{ id: string }>;
+          trashed?: string[];
+          unlinked?: string[];
         };
         const removedIds = new Set(data.removed ?? ids);
         // Server truth wins: restore anything the server did not remove.
@@ -502,9 +580,17 @@ export function useLibraryFiles(input: LibraryFilesInput) {
           ...prev,
           ...snapshot.filter((file) => targets.has(file.id) && !removedIds.has(file.id)),
         ]);
+        setTotalFiles((total) =>
+          total === null ? total : Math.max(0, total - removedIds.size),
+        );
         callbacksRef.current.onFilesRemoved(removedIds, mode);
         void loadFavoritesCount();
-        return { removedIds, failed: data.failed ?? [] };
+        return {
+          removedIds,
+          failed: data.failed ?? [],
+          trashed: data.trashed ?? [],
+          unlinked: data.unlinked ?? [],
+        };
       } catch {
         setFiles(snapshot);
         toast.error("Failed to remove files");
@@ -526,7 +612,19 @@ export function useLibraryFiles(input: LibraryFilesInput) {
       if (result.failed.length > 0) {
         toast.error(`Could not remove ${result.failed.length} file(s)`);
       } else if (choice === "disk") {
-        toast.success(`Deleted ${result.removedIds.size} file(s) from disk`);
+        const trashed = result.trashed.length;
+        const unlinked = result.unlinked.length;
+        if (trashed > 0 && unlinked > 0) {
+          toast.success(
+            `Moved ${trashed} file(s) to the Recycle Bin, deleted ${unlinked} permanently`,
+          );
+        } else if (trashed > 0) {
+          toast.success(`Moved ${trashed} file(s) to the Recycle Bin`);
+        } else if (unlinked > 0) {
+          toast.success(`Deleted ${unlinked} file(s) from disk permanently`);
+        } else {
+          toast.success(`Deleted ${result.removedIds.size} file(s) from disk`);
+        }
       } else {
         toast.success(`Removed ${result.removedIds.size} file(s) from library`);
       }
@@ -552,6 +650,10 @@ export function useLibraryFiles(input: LibraryFilesInput) {
 
   return {
     files,
+    /** Scope population from the list API; falls back to the loaded rows. */
+    totalFiles,
+    /** Set when the last list load failed; the table shows Retry for it. */
+    filesError,
     orderedFiles,
     sortKey: sort.key,
     sortDir: sort.dir,

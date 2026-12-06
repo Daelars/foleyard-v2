@@ -82,27 +82,27 @@ was adopted from the retired v1 tools and the app serves save-search,
 pack exports, drop handling, library gathering, the shelf scratchpad
 and janitor cleanup reports through them.
 
-- Make Pack v2 (`make-pack-v2`): three commands, three settings, seven
-  contributions.
-- Sound Shelf v2 (`sound-shelf-v2`): add/remove/clear/list through the
+- Make Pack (`make-pack-v2`): five commands, three settings, eight
+  contributions (including the finished-pack shelf).
+- Sound Shelf (`sound-shelf-v2`): add/remove/clear/list through the
   v2 shelf store with read-time repair.
-- Smart Collections v2 (`smart-collections-v2`): save-search through
+- Smart Collections (`smart-collections-v2`): save-search through
   the v2 collections ops; invalid queries fail with reasons.
-- Folder Janitor v2 (`folder-janitor-v2`): scan-library, scan-folder,
+- Folder Janitor (`folder-janitor-v2`): scan-library, scan-folder,
   remove-files, delete-folders (review plan required for deletes).
-- Library Gatherer v2 (`library-gatherer-v2`): preview-gather and
+- Library Gatherer (`library-gatherer-v2`): preview-gather and
   gather through readable source grants plus library-mutation inserts.
-- Drop Rules v2 (`drop-rules-v2`): preview, apply, prepare-drag,
+- Drop Rules (`drop-rules-v2`): preview, apply, prepare-drag,
   open-settings through destination/staging grants with rename
   patterns and a used-sounds report.
-- Auto Tag v2 (`auto-tag-v2`): preview and tag-files with
+- Auto Tag (`auto-tag-v2`): preview and tag-files with
   deterministic filename rules, the candidate queue, a vector-backed
   find-similar row entry, and opt-in CLAP semantic tagging over the
   approved vocabulary (parity notes in its package README).
 
 ### Enable and approve (explicit, reversible)
 
-1. Settings, Extensions, enable Make Pack v2.
+1. Settings, Extensions, enable Make Pack.
 2. Approve its declared permissions (Approve button, or
    `POST /api/extensions-v2/extensions/make-pack-v2/approvals`
    with `{ permissions: [...] }`).
@@ -149,15 +149,15 @@ replays completed file operations.
   in-flight runs fail closed at their next permission check.
 - Restart expires destination grants and interrupts live jobs with
   known outputs; history stays reviewable.
-- Every Tools grid card except Drop Rules v2 has a run button opening
+- Every Tools grid card except Drop Rules has a run button opening
   its dialog or view (`V2_RUN_LABELS` in
   `src/components/extensions-v2/run-labels.ts`): pack/shelf/search/
-  janitor/gather/auto-tag. Drop Rules v2 has none by design — its UI
+  janitor/gather/auto-tag. Drop Rules has none by design — its UI
   is the drop zone plus the palette and settings surface. Dialog-owned
   palette and row/menu commands (janitor scans/deletes, gather)
   likewise open their dialogs instead of invoking headless.
-- Drop Rules v2 stages drag-out copies into a staging grant rather
-  than the configured raw folder path; Folder Janitor v2 cannot tell
+- Drop Rules stages drag-out copies into a staging grant rather
+  than the configured raw folder path; Folder Janitor cannot tell
   an unreadable-but-present file from a missing one (no `stat` op).
   Both are documented in their package READMEs.
 

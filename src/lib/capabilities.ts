@@ -32,7 +32,7 @@ export const CAPABILITIES: Omit<CapabilityDescription, "availability">[] = [
   { id: "library.write", owner: "server", title: "Mutate indexed library", featureStatus: "shipped", contract: "internal", requiredPermissions: ["library:write"], docsId: "library" },
   { id: "files.read", owner: "server", title: "Read audio files within roots", featureStatus: "shipped", contract: "internal", requiredPermissions: ["files:read"], docsId: "filesystem" },
   { id: "files.write", owner: "server", title: "Write audio files to granted destinations", featureStatus: "shipped", contract: "internal", requiredPermissions: ["files:write"], docsId: "filesystem" },
-  { id: "files.delete", owner: "server", title: "Delete files/folders (permanent, no recycle bin)", featureStatus: "shipped", contract: "internal", requiredPermissions: ["files:delete"], docsId: "filesystem" },
+  { id: "files.delete", owner: "server", title: "Delete files/folders (library delete uses the Recycle Bin where available)", featureStatus: "shipped", contract: "internal", requiredPermissions: ["files:delete"], docsId: "filesystem" },
   { id: "collections.write", owner: "server", title: "Create and mutate collections", featureStatus: "shipped", contract: "internal", requiredPermissions: ["collections:write"], docsId: "collections" },
   { id: "shelf.read", owner: "server", title: "Read Sound Shelf scratchpad", featureStatus: "shipped", contract: "internal", requiredPermissions: ["library:read"], docsId: "collections" },
   { id: "shelf.write", owner: "server", title: "Mutate Sound Shelf scratchpad", featureStatus: "shipped", contract: "internal", requiredPermissions: ["library:read"], docsId: "collections" },

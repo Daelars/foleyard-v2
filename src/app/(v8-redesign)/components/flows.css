@@ -1,0 +1,674 @@
+/*
+ * V8 flow surfaces (V8 redesign, pieces 10 and 11): Make Pack, the Drop
+ * Rules preview, first run and the extension approval details. Restyle
+ * only — the same commands, grants and scan status feed these surfaces.
+ *
+ * Every colour is a `--fy-*` token from the variant I scope or a
+ * translucent white step. Prefixed `v8f-` so nothing leaks.
+ */
+
+/* --- Dialog shell --------------------------------------------------------- */
+/* Prototype `.v8-scrim` + `.v8-modal` + `.v8-dialog-head` / `-body` / `-foot`.
+   Type inherits the global `--font-sans` / `--font-mono` stacks, which are the
+   prototype's own, so these panels need no local face override. */
+
+.v8f,
+.v8f-scrim {
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.4px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.v8f {
+  display: flex;
+  flex-direction: column;
+  color: var(--fy-text-2);
+}
+
+.v8f .mono,
+.v8f-scrim .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.v8f-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  overflow: auto;
+  padding: 32px;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.v8f-modal {
+  display: flex;
+  width: min(520px, 100%);
+  max-height: 84vh;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--fy-line-strong);
+  border-radius: 14px;
+  background: var(--fy-shell);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+.v8f-head {
+  display: flex;
+  height: 52px;
+  flex: 0 0 52px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 20px;
+}
+
+.v8f-head h2 {
+  color: var(--fy-text-1);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.v8f-head-meta {
+  margin-left: auto;
+  padding-right: 6px;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.v8f-act {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--fy-text-3);
+}
+
+.v8f-act:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--fy-text-1);
+}
+
+.v8f-act svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.7;
+}
+
+.v8f-act:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--fy-focus);
+  outline-offset: 2px;
+}
+
+.v8f-body {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 0 20px 18px;
+}
+
+.v8f-foot {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--fy-line);
+}
+
+.v8f-foot .v8f-btn[data-tone="ghost"] {
+  margin: 0;
+}
+
+/* --- Controls ------------------------------------------------------------- */
+
+.v8f-btn {
+  display: inline-flex;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--fy-text-1);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  transition: background-color 120ms ease;
+}
+
+.v8f-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.v8f-btn svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.8;
+}
+
+.v8f-btn:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--fy-focus);
+}
+
+.v8f-btn[data-tone="primary"] {
+  background: var(--fy-accent);
+  color: #fff;
+}
+
+.v8f-btn[data-tone="primary"]:hover {
+  background: var(--fy-accent-hover);
+}
+
+.v8f-btn[data-tone="ghost"] {
+  background: transparent;
+  color: var(--fy-text-3);
+}
+
+.v8f-btn[data-tone="ghost"]:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--fy-text-1);
+}
+
+.v8f-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.v8f-btn[data-tone="primary"]:disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--fy-text-4);
+}
+
+.v8f-input {
+  width: 180px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--fy-canvas);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-1);
+  font-size: 12px;
+  outline: none;
+}
+
+.v8f-input:focus {
+  box-shadow: inset 0 0 0 1px var(--fy-focus);
+}
+
+.v8f-input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--fy-danger);
+}
+
+.v8f-switch {
+  width: 26px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  outline: none;
+  transition: background-color 120ms ease;
+}
+
+.v8f-switch i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--fy-text-3);
+  transition:
+    background-color 120ms ease,
+    transform 120ms ease;
+}
+
+.v8f-switch[aria-checked="true"] {
+  background: var(--fy-accent);
+}
+
+.v8f-switch[aria-checked="true"] i {
+  background: #08130c;
+  transform: translateX(12px);
+}
+
+.v8f-switch:focus-visible {
+  box-shadow: 0 0 0 2px var(--fy-focus);
+}
+
+.v8f-select {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--fy-canvas);
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-1);
+  font-size: 12px;
+  outline: none;
+}
+
+/* --- Forms ---------------------------------------------------------------- */
+
+.v8f-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 0;
+}
+
+.v8f-group legend,
+.v8f-form-row > span:first-child {
+  margin-bottom: 4px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.v8f-group--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.v8f-group--row legend {
+  width: 100%;
+}
+
+.v8f-radio {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 8px;
+  color: var(--fy-text-1);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.v8f-radio[data-disabled="true"] {
+  color: var(--fy-text-4);
+  cursor: not-allowed;
+}
+
+.v8f-radio input,
+.v8f-check input {
+  accent-color: var(--fy-accent);
+}
+
+.v8f-radio-meta {
+  color: var(--fy-text-4);
+  font-size: 11px;
+}
+
+.v8f-form-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.v8f-form-row .v8f-input {
+  width: 100%;
+  height: 32px;
+}
+
+.v8f-dest {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v8f-dest .v8f-input {
+  flex: 1;
+}
+
+.v8f-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fy-text-1);
+  font-size: 13px;
+}
+
+/* --- Preview list, tables and notes -------------------------------------- */
+
+.v8f-preview {
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--fy-line);
+}
+
+.v8f-preview li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 34px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+}
+
+.v8f-preview li + li {
+  border-top: 1px solid var(--fy-line);
+}
+
+.v8f-preview-src {
+  overflow: hidden;
+  color: var(--fy-text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8f-preview-out {
+  overflow: hidden;
+  color: var(--fy-text-1);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v8f-preview li[data-missing="true"] .v8f-preview-out {
+  color: var(--fy-danger);
+}
+
+.v8f-table {
+  width: 100%;
+  font-size: 11.5px;
+}
+
+.v8f-table th {
+  padding: 4px 8px;
+  color: var(--fy-text-4);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.v8f-table td {
+  padding: 4px 8px;
+  border-top: 1px solid var(--fy-line);
+  color: var(--fy-text-2);
+  word-break: break-all;
+}
+
+.v8f-note {
+  color: var(--fy-text-4);
+  font-size: 11.5px;
+}
+
+.v8f-desc {
+  color: var(--fy-text-3);
+  font-size: 12px;
+}
+
+.v8f-validation {
+  color: #d9a27f;
+  font-size: 12px;
+}
+
+.v8f-validation[data-tone="error"] {
+  color: var(--fy-danger);
+}
+
+/* --- Progress ------------------------------------------------------------- */
+
+.v8f-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v8f-bar {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.v8f-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--fy-accent);
+  transition: width 90ms linear;
+}
+
+.v8f-bar[data-indeterminate="true"] i {
+  width: 35%;
+  animation: v8f-scan 1.2s ease-in-out infinite;
+}
+
+@keyframes v8f-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+/* --- Reduced motion ------------------------------------------------------- */
+
+/* The indeterminate bar holds a still segment instead of sweeping; the
+   switch knob and buttons lose their crossfade only. */
+@media (prefers-reduced-motion: reduce) {
+  .v8f-btn,
+  .v8f-switch,
+  .v8f-switch i,
+  .v8f-bar i {
+    transition: none;
+  }
+
+  .v8f-bar[data-indeterminate="true"] i {
+    animation: none;
+  }
+}
+
+.v8f-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+}
+
+/* --- First run ------------------------------------------------------------ */
+
+.v8f-first {
+  display: flex;
+  width: min(420px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: auto;
+  text-align: center;
+}
+
+.v8f-first .mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.v8f-first-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--fy-text-2);
+}
+
+.v8f-first-icon svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+.v8f-first h1 {
+  color: var(--fy-text-1);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.v8f-first-form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.v8f-first-row {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+}
+
+.v8f-first-row .v8f-input {
+  width: auto;
+  height: 32px;
+  flex: 1;
+}
+
+.v8f-first-row .v8f-btn {
+  height: 32px;
+}
+
+.v8f-first-row .v8f-btn[data-tone="ghost"] {
+  margin: 0;
+}
+
+.v8f-first-error {
+  color: var(--fy-danger);
+  font-size: 12px;
+}
+
+.v8f-first-note {
+  color: var(--fy-text-4);
+  font-size: 12px;
+}
+
+.v8f-scan {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* --- Approval details ----------------------------------------------------- */
+
+.v8f-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v8f-sec > p {
+  color: var(--fy-text-2);
+  font-size: 12.5px;
+}
+
+.v8f-sec-head {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--fy-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.v8f-perms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.v8f-perm {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  box-shadow: inset 0 0 0 1px var(--fy-line-strong);
+  color: var(--fy-text-3);
+}
+
+.v8f-perm[data-granted="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fy-success) 35%, transparent);
+  color: #9fd9b5;
+}
+
+.v8f-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.v8f-row {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.v8f-row + .v8f-row {
+  border-top: 1px solid var(--fy-line);
+}
+
+.v8f-row .v8f-input {
+  width: 180px;
+  flex-shrink: 0;
+}
+
+.v8f-row .v8f-select {
+  width: 180px;
+  flex-shrink: 0;
+}
+
+.v8f-rows[data-disabled="true"] {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.v8f-row-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.v8f-row-label {
+  color: var(--fy-text-1);
+  font-size: 12.5px;
+}
+
+.v8f-row-desc,
+.v8f-row-default {
+  color: var(--fy-text-4);
+  font-size: 11.5px;
+}
+
+.v8f-row-default {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.v8f-row-error {
+  color: var(--fy-danger);
+  font-size: 11.5px;
+}

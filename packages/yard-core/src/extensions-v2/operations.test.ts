@@ -141,6 +141,7 @@ describe("createV2OperationServices permission confinement", () => {
     const services = createV2OperationServices(servicesArgs({ effectivePermissions: [] }));
     expect(() => services.library.getFile("a")).toThrowError(V2OperationError);
     expect(() => services.library.getFile("a")).toThrowError(/"library:read"/);
+    expect(() => services.library.getFiles(["a"])).toThrowError(/"library:read"/);
     await expect(services.files.readFile("a")).rejects.toThrowError(/"files:read"/);
     await expect(services.files.copyToOutput("a", "out.mp3", "grant")).rejects.toThrowError(
       /"files:copy"/,
@@ -165,10 +166,42 @@ describe("createV2OperationServices permission confinement", () => {
       servicesArgs({ effectivePermissions: ["library:read"] }),
     );
     expect(readOnly.library.getFile("a")!.id).toBe("a");
+    expect(readOnly.library.getFiles(["b", "a", "gone", "a"]).map((file) => file.id)).toEqual([
+      "b",
+      "a",
+    ]);
     await expect(readOnly.files.readFile("a")).rejects.toThrowError(/"files:read"/);
     await expect(readOnly.files.copyToOutput("a", "o.mp3", "g")).rejects.toThrowError(
       /"files:copy"/,
     );
+  });
+
+  it("reads and writes one state key when the host stores keys separately", () => {
+    const rows = new Map<string, unknown>();
+    const services = createV2OperationServices(
+      servicesArgs({
+        extensionState: {
+          readAll: () => {
+            throw new Error("per-key store should not rewrite the whole blob");
+          },
+          writeAll: () => {
+            throw new Error("per-key store should not rewrite the whole blob");
+          },
+          readKey: (_extensionId, key) => rows.get(key),
+          writeKey: (_extensionId, key, value) => {
+            rows.set(key, value);
+          },
+          removeKey: (_extensionId, key) => {
+            rows.delete(key);
+          },
+        },
+      }),
+    );
+    services.state.write("draft", { step: 1 });
+    expect(rows.get("draft")).toEqual({ step: 1 });
+    expect(services.state.read("draft")).toEqual({ step: 1 });
+    services.state.remove("draft");
+    expect(rows.has("draft")).toBe(false);
   });
 });
 
@@ -214,6 +247,47 @@ describe("v2 file operations and grants", () => {
     await expect(services.files.copyToOutput("a", "o.mp3", "nope")).rejects.toThrowError(
       /unknown or was revoked/,
     );
+  });
+
+  it("copies into one subfolder of the grant root without widening it", async () => {
+    const { grants, grant, ports } = grantedSetup();
+    const { ports: withSubdirectory } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant", "/grant/drag-1"],
+      initialText: { "/lib/a.mp3": "audio-a" },
+    });
+    void ports;
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: withSubdirectory, library: libraryFake([record("a")]) }),
+    );
+    const copied = await services.files.copyToOutput("a", "001-a.mp3", grant.grantId, {
+      subdirectory: "drag-1",
+    });
+    expect(copied.path).toBe("/grant/drag-1/001-a.mp3");
+    // The subdirectory is one folder segment under the same grant root, so a
+    // second grant is never needed per operation.
+    for (const escape of ["../outside", "drag-1/../../outside", "..", "."]) {
+      await expect(
+        services.files.copyToOutput("a", "001-a.mp3", grant.grantId, { subdirectory: escape }),
+      ).rejects.toThrowError(/single folder name/);
+    }
+  });
+
+  it("denies a subfolder that is a link out of the grant root", async () => {
+    const grants = new V2GrantStore(() => "2026-09-06T00:00:00.000Z");
+    const grant = grants.issue("fixture-greeter", "/grant");
+    const { ports } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant", "/outside"],
+      links: { "/grant/drag-1": "/outside" },
+      initialText: { "/lib/a.mp3": "audio-a" },
+    });
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: ports, library: libraryFake([record("a")]) }),
+    );
+    await expect(
+      services.files.copyToOutput("a", "001-a.mp3", grant.grantId, { subdirectory: "drag-1" }),
+    ).rejects.toThrowError(/not writable/);
   });
 
   it("denies traversal and junction escapes on output", async () => {
@@ -274,6 +348,79 @@ describe("v2 file operations and grants", () => {
     expect(bytes.has("/grant/owned.mp3")).toBe(false);
     expect(new TextDecoder().decode(bytes.get("/grant/unrelated.txt")!)).toBe("keep me");
     expect(services.workspace.ownedPaths()).toEqual([]);
+  });
+});
+
+describe("v2 output deletion", () => {
+  function deletionSetup() {
+    const grants = new V2GrantStore(() => "2026-09-06T00:00:00.000Z");
+    const grant = grants.issue("fixture-greeter", "/grant");
+    const { ports, bytes } = fileFake({
+      roots: ["/lib"],
+      dirs: ["/grant"],
+      initialText: { "/lib/a.mp3": "audio-a", "/grant/copy.mp3": "copy" },
+    });
+    return { grants, grant, ports, bytes };
+  }
+
+  it("deletes one output file inside a live destination grant", async () => {
+    const { grants, grant, ports, bytes } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({
+        grants,
+        files: ports,
+        library: libraryFake([record("a")]),
+        effectivePermissions: [
+          "library:read",
+          "files:read",
+          "files:copy",
+          "files:write",
+          "files:delete",
+        ],
+      }),
+    );
+    const deleted = await services.files.deleteOutput(grant.grantId, "copy.mp3");
+    expect(deleted.path).toBe("/grant/copy.mp3");
+    expect(bytes.has("/grant/copy.mp3")).toBe(false);
+    // Deletion is not job-owned cleanup: dispose has nothing to report.
+    expect(services.workspace.ownedPaths()).toEqual([]);
+  });
+
+  it("denies deletion without files:delete", async () => {
+    const { grants, grant, ports } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({ grants, files: ports, library: libraryFake([record("a")]) }),
+    );
+    await expect(services.files.deleteOutput(grant.grantId, "copy.mp3")).rejects.toThrowError(
+      /"files:delete"/,
+    );
+  });
+
+  it("rejects paths and files that are not a live grant output", async () => {
+    const { grants, grant, ports } = deletionSetup();
+    const services = createV2OperationServices(
+      servicesArgs({
+        grants,
+        files: ports,
+        library: libraryFake([record("a")]),
+        effectivePermissions: [
+          "library:read",
+          "files:read",
+          "files:copy",
+          "files:write",
+          "files:delete",
+        ],
+      }),
+    );
+    await expect(
+      services.files.deleteOutput(grant.grantId, "../outside.mp3"),
+    ).rejects.toThrowError(/single file name/);
+    await expect(
+      services.files.deleteOutput(grant.grantId, "missing.mp3"),
+    ).rejects.toThrowError(/no longer in the destination/);
+    await expect(
+      services.files.deleteOutput("nope", "copy.mp3"),
+    ).rejects.toThrowError(/unknown or was revoked/);
   });
 });
 

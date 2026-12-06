@@ -31,6 +31,20 @@ export const V2_MAX_TAG_NAME_LENGTH = 80;
 export type V2CollectionPorts = {
   list(): Collection[];
   get(id: string): Collection | null;
+  /**
+   * Matching-file count for one smart Collection, resolved by the app's
+   * filter service. `null` when the Collection is regular, missing, or
+   * has no valid query. Hosts without a count port fall back to the
+   * Collection's `fileCount`.
+   */
+  countSmart?(id: string): number | null;
+  /**
+   * Matching-file counts for smart Collections, resolved in one batch by
+   * the app's filter service. Missing, regular, and unmeasurable ids map
+   * to `null`. Hosts with only a per-id count port fall back to one call
+   * per id. Every requested id is present in the result.
+   */
+  countSmartMany?(ids: string[]): Map<string, number | null>;
   createSmart(name: string, filter: string): string;
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -70,6 +84,17 @@ export type V2TagPorts = {
 
 export type V2TagAttachment = FileTagAttachment & { tagName: string };
 
+/**
+ * Caller-supplied liveness for a batch attach. A handler that just resolved
+ * these ids through `library.getFiles` already knows they are live; passing
+ * the set skips one index lookup per attachment while the permission check
+ * and the per-entry id validation still run. Ids outside the set keep the
+ * normal lookup, so a partial or stale set never bypasses the check.
+ */
+export type V2TagAttachOptions = {
+  liveFileIds?: ReadonlySet<string>;
+};
+
 /** One active file with its attachments, for coverage member pages. */
 export type V2CoverageMember = {
   fileId: string;
@@ -94,6 +119,16 @@ export type V2CoverageAggregate = {
 export type V2CollectionOperations = {
   list(): Collection[];
   get(id: string): Collection | null;
+  /** Matching-file count for a smart Collection, or null when not measurable. */
+  countSmart(id: string): number | null;
+  /**
+   * Batched smart counts: one read for the whole set instead of one
+   * round-trip per Collection. Missing, regular, and unmeasurable ids
+   * map to `null`, exactly like `countSmart`. Every requested id is
+   * present in the result. Hosts without a batch port fall back to the
+   * per-id path under the same permission check.
+   */
+  countSmartMany(ids: string[]): Map<string, number | null>;
   createSmart(name: string, filter: string): { id: string };
   updateSmartFilter(id: string, filter: string): void;
   attachFile(fileId: string, collectionId: string): void;
@@ -110,13 +145,14 @@ export type V2TagOperations = {
   /**
    * Batch attach (#258): one transaction for many attachments when the host
    * supports it. Optional so fixture hosts keep the per-attach shape.
+   * `options.liveFileIds` carries liveness the caller already resolved.
    */
   attachMany?(entries: ReadonlyArray<{
     fileId: string;
     tagId: string;
     origin?: TagOrigin;
     confidence?: number | null;
-  }>): void;
+  }>, options?: V2TagAttachOptions): void;
   /** SQL-backed coverage aggregate over active files (#257). */
   coverage?(): V2CoverageAggregate;
   /** One page of coverage members plus the full match count (#257). */
@@ -212,6 +248,13 @@ export function createV2CollectionOperations(args: V2OrganizationFactoryArgs): V
     }
   };
 
+  const countOne = (cleanId: string): number | null => {
+    const collection = ports().get(cleanId);
+    if (!collection?.isSmart) return null;
+    if (ports().countSmart) return ports().countSmart!(cleanId);
+    return collection.fileCount ?? null;
+  };
+
   return {
     list(): Collection[] {
       require("collections:read");
@@ -220,6 +263,19 @@ export function createV2CollectionOperations(args: V2OrganizationFactoryArgs): V
     get(id: string): Collection | null {
       require("collections:read");
       return ports().get(checkId(id, "Collection ID"));
+    },
+    countSmart(id: string): number | null {
+      require("collections:read");
+      return countOne(checkId(id, "Collection ID"));
+    },
+    countSmartMany(ids: string[]): Map<string, number | null> {
+      require("collections:read");
+      const cleanIds = [...new Set(ids.map((id) => checkId(id, "Collection ID")))];
+      if (cleanIds.length === 0) return new Map();
+      if (ports().countSmartMany) return ports().countSmartMany!(cleanIds);
+      const counts = new Map<string, number | null>();
+      for (const id of cleanIds) counts.set(id, countOne(id));
+      return counts;
     },
     createSmart(name: string, filter: string): { id: string } {
       require("collections:write");
@@ -297,8 +353,9 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
     return args.tags;
   };
 
-  const liveTarget = (fileId: string): void => {
+  const liveTarget = (fileId: string, knownLive?: ReadonlySet<string>): void => {
     require("library:read");
+    if (knownLive?.has(fileId)) return;
     if (args.isLiveFile && !args.isLiveFile(checkId(fileId, "Sound ID"))) {
       throw new V2OperationError(
         "input-invalid",
@@ -340,7 +397,7 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
       ports().attach(checkId(fileId, "Sound ID"), checkId(tagId, "Tag ID"), origin, confidence ?? null);
       args.notify?.("tags");
     },
-    attachMany(entries): void {
+    attachMany(entries, options): void {
       require("tags:write");
       const clean = entries.map((entry) => ({
         fileId: checkId(entry.fileId, "Sound ID"),
@@ -348,7 +405,7 @@ export function createV2TagOperations(args: V2OrganizationFactoryArgs): V2TagOpe
         origin: entry.origin,
         confidence: entry.confidence ?? null,
       }));
-      for (const entry of clean) liveTarget(entry.fileId);
+      for (const entry of clean) liveTarget(entry.fileId, options?.liveFileIds);
       if (clean.length === 0) return;
       const portsValue = ports();
       if (portsValue.attachMany) {
@@ -440,6 +497,8 @@ export function denyV2OrganizationOperations(extensionId: string): {
   const collections: V2CollectionOperations = {
     list: () => deny("collections:read"),
     get: () => deny("collections:read"),
+    countSmart: () => deny("collections:read"),
+    countSmartMany: () => deny("collections:read"),
     createSmart: () => deny("collections:write"),
     updateSmartFilter: () => deny("collections:write"),
     attachFile: () => deny("collections:write"),

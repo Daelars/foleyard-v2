@@ -189,7 +189,7 @@ describe("extractDurationFast", () => {
 });
 
 describe("extractMetadata duration fallback", () => {
-  it("resolves .aac duration without a header duration", async () => {
+  it("resolves .aac duration through the full parse", async () => {
     const target = write("long.aac", adtsFrames(300));
     const parseFile = vi.mocked(mm.parseFile);
     parseFile.mockClear();
@@ -202,7 +202,9 @@ describe("extractMetadata duration fallback", () => {
     expect(metadata.duration).toBeCloseTo(6.4, 6);
     expect(metadata.sampleRate).toBe(48_000);
     expect(metadata.channels).toBe(1);
-    expect(parseFile, "the fast reader replaces the full parse").not.toHaveBeenCalled();
+    // The fast reader is mp3-only after the dotlight merge: the probe cannot
+    // measure ADTS, so parity could not be shown and the branch is not taken.
+    expect(parseFile, "AAC keeps the full parse").toHaveBeenCalled();
   });
 
   it("resolves VBR .mp3 duration without a header duration", async () => {
@@ -218,6 +220,9 @@ describe("extractMetadata duration fallback", () => {
     expect(metadata.duration).toBeCloseTo((200 * 1152) / 44_100, 6);
     expect(metadata.sampleRate).toBe(44_100);
     expect(metadata.channels).toBe(2);
-    expect(parseFile, "the fast reader replaces the full parse").not.toHaveBeenCalled();
+    expect(
+      parseFile,
+      "the fast reader replaces the escalated full parse",
+    ).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ duration: true }));
   });
 });

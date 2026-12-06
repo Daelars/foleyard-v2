@@ -13,7 +13,11 @@ export function useWaveformPeaks(selectedFile: AudioPlayerFileRecord) {
     const controller = new AbortController();
 
     const sourceVersion = `${selectedFile.mtimeMs ?? "unknown"}:${selectedFile.fileSize ?? "unknown"}`;
-    computeAndCachePeaks(selectedFile.id, sourceVersion, controller.signal)
+    computeAndCachePeaks(selectedFile.id, sourceVersion, controller.signal, {
+      // Very long files read the server's peaks instead of streaming a
+      // prefix through the renderer; short previews still decode natively.
+      sizeBytes: selectedFile.fileSize,
+    })
       .then((peaks) => {
         if (!controller.signal.aborted) {
           setWaveform({ fileId: selectedFile.id, data: peaks });

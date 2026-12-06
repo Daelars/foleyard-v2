@@ -9,7 +9,7 @@ import type { FileRepositoryContext } from "./context";
 export function upsertFile(context: FileRepositoryContext, record: ScanFileRecord): void {
     context.db.insert(schema.files)
       .values({
-        id: uuid(),
+        id: record.id ?? uuid(),
         path: record.path,
         filename: record.filename,
         libraryRoot: record.libraryRoot ?? null,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_TAG_FILES } from "@foleyard/auto-tag-v2";
 
-import { triggerAutoTagAfterScan, type ScanCompletion } from "./auto-tag-trigger";
+import { triggerAutoTagAfterScan, type AutoTagTriggerDeps, type ScanCompletion } from "./auto-tag-trigger";
 
 // Area: post-scan trigger (#194, #234). The whole decision table through
 // injected doubles: disabled or unapproved submits nothing, an unchanged
@@ -11,7 +11,7 @@ import { triggerAutoTagAfterScan, type ScanCompletion } from "./auto-tag-trigger
 describe("triggerAutoTagAfterScan", () => {
   const at = "2026-09-07T00:00:00.000Z";
 
-  function deps(overrides: Record<string, unknown> = {}) {
+  function deps(overrides: Partial<AutoTagTriggerDeps> = {}) {
     const submitted: Array<{ fileIds: string[]; key: string }> = [];
     return {
       submitted,
@@ -96,5 +96,44 @@ describe("triggerAutoTagAfterScan", () => {
       },
     });
     await expect(triggerAutoTagAfterScan(scan(["a"]), world)).rejects.toThrow("host down");
+  });
+
+  it("waits for every chunk and records one coverage snapshot per scan", async () => {
+    const arrivals = Array.from({ length: MAX_TAG_FILES * 2 }, (_, index) => `f${index}`);
+    let next = 0;
+    const waited: string[] = [];
+    const coverage: string[] = [];
+    const world = deps({
+      submit: async () => {
+        next += 1;
+        return { ok: true, outcome: { kind: "job", jobId: `job-${next}` } };
+      },
+      waitFor: async (jobId: string) => {
+        // Settle out of submission order: coverage still waits for both.
+        waited.push(jobId);
+        return { state: "succeeded" };
+      },
+      recordCoverage: async (scanId: string) => {
+        coverage.push(scanId);
+        return { ok: true };
+      },
+    });
+    expect(await triggerAutoTagAfterScan(scan(arrivals), world)).toEqual({
+      submitted: 2,
+      files: arrivals.length,
+    });
+    expect(waited.sort()).toEqual(["job-1", "job-2"]);
+    expect(coverage).toEqual([at]);
+  });
+
+  it("surfaces a coverage failure after the jobs settle", async () => {
+    const world = deps({
+      submit: async () => ({ ok: true, outcome: { kind: "job", jobId: "job-1" } }),
+      waitFor: async () => ({ state: "succeeded" }),
+      recordCoverage: async () => ({ ok: false, code: "permission-denied", message: "denied" }),
+    });
+    await expect(triggerAutoTagAfterScan(scan(["a"]), world)).rejects.toThrow(
+      "Auto Tag coverage snapshot failed (permission-denied): denied",
+    );
   });
 });

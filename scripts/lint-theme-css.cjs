@@ -16,7 +16,7 @@ for (const token of [
   "--accent-fill: #f0503c",
   "--accent-fill-hover: #ff5a44",
   "--accent-text: #ff7a66",
-  "--canvas: #0b0b10",
+  "--canvas: #09090b",
   "--shell: #101014",
 ]) {
   if (!globals.includes(token)) {

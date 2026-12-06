@@ -2,10 +2,24 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../components/dotmatrix-loader.css";
+@import "../components/dotlight/dotlight.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* The UI typeface. One variable file, 100-900. */
+@font-face {
+  font-family: "Beacon";
+  src: url("/fonts/beacon.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
+  --font-ui: "Beacon", system-ui, sans-serif;
+
+  /* The dotlight kit draws in its own Inter stack. The app's typeface wins:
+     every kit component inherits Beacon, and mono stays the kit's mono. */
+  --dl-font: var(--font-ui);
   --sidebar: oklch(0.96 0.0025 228.78);
   --border: oklch(0.9113 0.0052 247.8814);
   --accent: oklch(0.9599 0.0025 228.7845);
@@ -39,9 +53,11 @@
   --sidebar-border: oklch(0.9113 0.0052 247.8814);
   --sidebar-ring: oklch(0.5895 0.1791 31.9223);
   --destructive-foreground: oklch(1 0 0);
-  --font-sans: DM Sans, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: DM Serif Text, ui-serif, serif;
-  --font-mono: DM Mono, ui-monospace, monospace;
+  --font-sans: var(--font-ui);
+  --font-serif: ui-serif, Georgia, serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
+    monospace;
   --shadow-color: #17171c;
   --shadow-opacity: 0.1;
   --shadow-blur: 0.5rem;
@@ -53,7 +69,7 @@
   /* Reskin visual-language tokens (ratified token law, issue #16). Fixed brand
      values, theme-independent, so every reskin slice reads them from one place
      instead of hard-coding accent hex. */
-  --canvas: #0b0b10;
+  --canvas: #09090b;
   --shell: #101014;
   --accent-fill: #f0503c;
   --accent-fill-hover: #ff5a44;
@@ -78,7 +94,8 @@
      Five levels, deepest to highest. A control picks exactly one level and
      inherits its fill, edge and elevation rather than inventing opacities;
      that is what makes the controls read as one family. Values are tuned
-     against --canvas (#0b0b10), not the prototype kits' darker #0a0a0e.
+     against --canvas (#09090b), the V8 shell's flat workspace tone; the
+     earlier prototype kits sat a shade darker at #0a0a0e.
 
        1 workspace  the canvas itself; has no fill of its own.
        2 inset      recessed wells: fields, switch and slider tracks, troughs.
@@ -191,7 +208,7 @@
   --color-accent: var(--accent);
   --color-muted: var(--muted);
   --font-heading: var(--font-sans);
-  --font-sans: DM Sans, ui-sans-serif, sans-serif, system-ui;
+  --font-sans: var(--font-ui);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -224,8 +241,10 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --font-mono: DM Mono, ui-monospace, monospace;
-  --font-serif: DM Serif Text, ui-serif, serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
+    monospace;
+  --font-serif: ui-serif, Georgia, serif;
   --radius: 0.5rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -284,8 +303,9 @@
 }
 
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* The prototype names Inter on `.fy-app`; the body rule is unlayered so it
+     wins over the layered `font-sans` utility. Resolve the same stack here. */
+  font-family: var(--font-sans);
   margin: 0;
   padding: 0;
   /* Percentage (not viewport) units: the app applies CSS zoom to the root
@@ -377,9 +397,11 @@ body {
   --sidebar-ring: oklch(0.5895 0.1791 31.9223);
   --destructive-foreground: oklch(1 0 0);
   --radius: 0.5rem;
-  --font-sans: DM Sans, ui-sans-serif, sans-serif, system-ui;
-  --font-serif: DM Serif Text, ui-serif, serif;
-  --font-mono: DM Mono, ui-monospace, monospace;
+  --font-sans: var(--font-ui);
+  --font-serif: ui-serif, Georgia, serif;
+  --font-mono:
+    "JetBrains Mono", "Cascadia Mono", Consolas, "SF Mono", ui-monospace,
+    monospace;
   --shadow-color: #14181f;
   --shadow-opacity: 0.6;
   --shadow-blur: 0.6rem;
@@ -415,6 +437,8 @@ body {
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
+    /* The prototype's base rhythm (`.fy-app` in v3.css): 1.45, not Tailwind's 1.5. */
+    line-height: 1.45;
   }
   html {
     @apply font-sans;

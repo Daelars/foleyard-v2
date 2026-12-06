@@ -123,12 +123,15 @@ export function Scrubber({
   duration,
   onSeek,
   label,
+  height = 28,
 }: {
   peaks: ReadonlyArray<number>;
   progress: number;
   duration: number;
   onSeek: (time: number) => void;
   label: string;
+  /** Track height in px. The deck's waveform is taller than the shell strip. */
+  height?: number;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const current = progress * duration;
@@ -177,7 +180,8 @@ export function Scrubber({
           onSeek(duration);
         }
       }}
-      className="group relative flex h-7 cursor-pointer touch-none items-center outline-none"
+      className="group relative flex cursor-pointer touch-none items-center outline-none"
+      style={{ height }}
     >
       <div aria-hidden className="flex h-full w-full items-center gap-[2px]">
         {peaks.map((peak, index) => {

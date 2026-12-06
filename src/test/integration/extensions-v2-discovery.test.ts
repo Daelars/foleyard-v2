@@ -27,6 +27,7 @@ import {
   getV2Registry,
   unregisterV2Extension,
 } from "@/lib/extensions-v2/host";
+import { deleteV2SettingsRow } from "@/lib/extensions-v2/settings-state";
 
 const PROBE_ID = "discovery-probe";
 let handlerCalls = 0;
@@ -70,6 +71,14 @@ afterEach(() => {
   } catch {
     // absence is explicit, not fatal
   }
+  // Unregister persists `enabled=false` for the probe. Delete that row so the
+  // file leaves no state behind; `vitest.setup.ts` already pointed the host at
+  // a throwaway database, never the checkout's `foleyard.sqlite`.
+  try {
+    deleteV2SettingsRow(`v2:enablement:${PROBE_ID}`);
+  } catch {
+    // the database was never opened by this file
+  }
   handlerCalls = 0;
 });
 
@@ -108,7 +117,7 @@ describe("v2 runtime discovery", () => {
     }
     const makePack = snapshot.extensionsV2.find((entry) => entry.id === "make-pack-v2");
     expect(makePack).toMatchObject({
-      name: "Make Pack v2",
+      name: "Make Pack",
       registered: true,
       apiVersion: 2,
       standing: "internal",
@@ -118,8 +127,10 @@ describe("v2 runtime discovery", () => {
       "make-pack-v2.from-selection",
       "make-pack-v2.from-shelf",
       "make-pack-v2.from-recent",
+      "make-pack-v2.list-shelf",
+      "make-pack-v2.forget-pack",
     ]);
-    expect(makePack!.contributions).toHaveLength(7);
+    expect(makePack!.contributions).toHaveLength(8);
     expect(makePack!.settings.map((setting) => setting.id)).toEqual([
       "make-pack-v2.pack-name",
       "make-pack-v2.default-format",

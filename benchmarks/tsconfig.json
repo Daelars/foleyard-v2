@@ -1,0 +1,18 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "plugins": [],
+    "paths": {
+      "@/*": ["../src/*"],
+      "@yard-core": ["../packages/yard-core/src/index.ts"],
+      "@yard-core/*": ["../packages/yard-core/src/*"],
+      "yard-core": ["../packages/yard-core/src/index.ts"],
+      "yard-core/*": ["../packages/yard-core/src/*"],
+      "@foleyard/*": ["../packages/yard-tools/*/src/index.ts"]
+    }
+  },
+  "include": ["v2/**/*.ts", "../src/types/**/*.d.ts"],
+  "exclude": ["ui/**", "fixtures/**", "node_modules", "dist"]
+}

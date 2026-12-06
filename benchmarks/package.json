@@ -1,0 +1,16 @@
+{
+  "name": "@foleyard/benchmarks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "bench:all": "tsx v2/run-all.ts",
+    "bench:duration-fallback": "tsx v2/duration-fallback/run.ts",
+    "bench:rescan-100k": "tsx v2/rescan-100k/run.ts",
+    "bench:audio-ai-batch": "tsx v2/audio-ai-batch/run.ts",
+    "bench:watch-incremental": "tsx v2/watch-incremental/run.ts",
+    "bench:search-typeahead": "tsx v2/search-typeahead/run.ts",
+    "bench:find-similar": "tsx v2/find-similar/run.ts",
+    "bench:collection-counts": "tsx v2/collection-counts/run.ts"
+  }
+}

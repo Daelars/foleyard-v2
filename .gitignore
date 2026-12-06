@@ -15,10 +15,34 @@ node_modules/
 
 /.agents
 /.skills
-/benchmarks
 /plan
 CLAUDE.md
 redesign-plan.md
+
+# benchmarks: source is tracked, generated output is not.
+# The old tree was ignored wholesale; the dashboard and the v2 benchmark code
+# are durable tooling, so only the generated parts stay out of git.
+/benchmarks/*
+!/benchmarks/package.json
+!/benchmarks/tsconfig.json
+!/benchmarks/CONTRACT.md
+!/benchmarks/README.md
+!/benchmarks/RESULTS.md
+!/benchmarks/SETUP.md
+!/benchmarks/ui/
+!/benchmarks/v2/
+/benchmarks/fixtures/
+/benchmarks/results/
+/benchmarks/performance/
+/benchmarks/auto-tag/
+/benchmarks/embeddings-compare/
+/benchmarks/bench-*/
+/benchmarks/v2/fixtures/
+/benchmarks/v2/results/
+/benchmarks/v2/**/node_modules/
+/benchmarks/ui/node_modules/
+/benchmarks/ui/dist/
+/benchmarks/ui/mock/
 
 
 # testing

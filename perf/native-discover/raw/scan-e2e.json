@@ -1,0 +1,5170 @@
+{
+  "generatedAt": "2026-12-05T21:07:14.053Z",
+  "benchmark": "native-discover-e2e",
+  "mode": "report",
+  "warning": "Warm OS cache only. Not a cold-cache benchmark; do not compare with cold-disk numbers.",
+  "machine": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v24.14.0",
+    "electron": null,
+    "execPath": "C:\\Program Files\\nodejs\\node.exe",
+    "cpu": "AMD Ryzen 7 5700X 8-Core Processor             ",
+    "logicalCpus": 16,
+    "totalMemMiB": 32654,
+    "release": "10.0.26300"
+  },
+  "settings": {
+    "discoveryBatchSize": 500,
+    "metadataConcurrency": 16,
+    "metadataCapacity": 500,
+    "warmups": 1,
+    "measuredRuns": 5,
+    "order": "alternating ABBA per measured iteration; always sequential"
+  },
+  "binary": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\native\\bin\\win32-x64\\foleyard-discover.exe",
+  "fixtures": {
+    "sharded": {
+      "root": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded",
+      "requestedFiles": 20000,
+      "audioFiles": 8000,
+      "totalFiles": 20000,
+      "layout": "sharded"
+    },
+    "flat": {
+      "root": "C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat",
+      "requestedFiles": 10000,
+      "audioFiles": 4000,
+      "totalFiles": 10000,
+      "layout": "flat"
+    }
+  },
+  "scenarios": {
+    "sharded/new-index": {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "node": {
+        "runs": 5,
+        "totalMs": {
+          "median": 3692.19,
+          "p95": 4210.95,
+          "min": 2724.22,
+          "max": 4210.95,
+          "samples": [
+            4210.95,
+            3692.19,
+            2874.83,
+            3801.38,
+            2724.22
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 1,
+            "p95": 1.31,
+            "min": 0.91,
+            "max": 1.31,
+            "samples": [
+              1.31,
+              1.27,
+              1,
+              0.91,
+              0.91
+            ]
+          },
+          "discovering": {
+            "median": 9.52,
+            "p95": 11.49,
+            "min": 7.78,
+            "max": 11.49,
+            "samples": [
+              10.56,
+              11.49,
+              8.16,
+              7.78,
+              9.52
+            ]
+          },
+          "indexing": {
+            "median": 3508.51,
+            "p95": 4016.93,
+            "min": 2557.63,
+            "max": 4016.93,
+            "samples": [
+              4016.93,
+              3508.51,
+              2703.02,
+              3626.8,
+              2557.63
+            ]
+          },
+          "metadata": {
+            "median": 153.09,
+            "p95": 160.97,
+            "min": 143.77,
+            "max": 160.97,
+            "samples": [
+              160.97,
+              158.39,
+              150.59,
+              153.09,
+              143.77
+            ]
+          },
+          "cleaning": {
+            "median": 12.25,
+            "p95": 20.86,
+            "min": 11.85,
+            "max": 20.86,
+            "samples": [
+              20.86,
+              12.25,
+              11.85,
+              12.58,
+              12.15
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 10.61,
+          "p95": 13,
+          "min": 8.86,
+          "max": 13,
+          "samples": [
+            12.14,
+            13,
+            9.33,
+            8.86,
+            10.61
+          ]
+        },
+        "firstIndexMs": {
+          "median": 83.16,
+          "p95": 110.07,
+          "min": 73.51,
+          "max": 110.07,
+          "samples": [
+            103.06,
+            110.07,
+            82.45,
+            73.51,
+            83.16
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 1.06,
+          "p95": 1.15,
+          "min": 1.03,
+          "max": 1.15,
+          "samples": [
+            1.15,
+            1.09,
+            1.06,
+            1.06,
+            1.03
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 2.16,
+          "p95": 2.37,
+          "min": 2.06,
+          "max": 2.37,
+          "samples": [
+            2.28,
+            2.37,
+            2.11,
+            2.16,
+            2.06
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 498.6,
+          "p95": 1065.88,
+          "min": 76.22,
+          "max": 1065.88,
+          "samples": [
+            1004.01,
+            498.6,
+            76.22,
+            1065.88,
+            85.33
+          ]
+        },
+        "cpuMs": {
+          "median": 4905,
+          "p95": 5328,
+          "min": 4421,
+          "max": 5328,
+          "samples": [
+            5328,
+            5250,
+            4859,
+            4421,
+            4905
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 227.72,
+          "p95": 229.37,
+          "min": 214.25,
+          "max": 229.37,
+          "samples": [
+            214.25,
+            227.71,
+            227.72,
+            227.89,
+            229.37
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 237.77,
+          "p95": 239.01,
+          "min": 233.14,
+          "max": 239.01,
+          "samples": [
+            233.14,
+            237.66,
+            237.77,
+            239.01,
+            238.22
+          ]
+        },
+        "maxRssMiB": {
+          "median": 237.77,
+          "p95": 239.01,
+          "min": 233.14,
+          "max": 239.01,
+          "samples": [
+            233.14,
+            237.66,
+            237.77,
+            239.01,
+            238.22
+          ]
+        },
+        "metadataCalls": {
+          "median": 8000,
+          "p95": 8000,
+          "min": 8000,
+          "max": 8000,
+          "samples": [
+            8000,
+            8000,
+            8000,
+            8000,
+            8000
+          ]
+        },
+        "metadataPeak": {
+          "median": 16,
+          "p95": 16,
+          "min": 16,
+          "max": 16,
+          "samples": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 56962.57,
+          "p95": 65664.6,
+          "min": 42316.57,
+          "max": 65664.6,
+          "samples": [
+            65664.6,
+            56962.57,
+            44742.81,
+            58607.06,
+            42316.57
+          ]
+        },
+        "repositoryMs": {
+          "median": 1477.06,
+          "p95": 2040.9,
+          "min": 807.66,
+          "max": 2040.9,
+          "samples": [
+            2040.9,
+            1477.06,
+            891.66,
+            1886.2,
+            807.66
+          ]
+        },
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "native": {
+        "runs": 5,
+        "totalMs": {
+          "median": 2874,
+          "p95": 4462.38,
+          "min": 2608.91,
+          "max": 4462.38,
+          "samples": [
+            4462.38,
+            2874,
+            2757.46,
+            2608.91,
+            2939.61
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 1.06,
+            "p95": 1.33,
+            "min": 0.96,
+            "max": 1.33,
+            "samples": [
+              1.33,
+              0.96,
+              1.06,
+              1.11,
+              0.99
+            ]
+          },
+          "discovering": {
+            "median": 32.15,
+            "p95": 37.13,
+            "min": 28.77,
+            "max": 37.13,
+            "samples": [
+              32.15,
+              32.93,
+              37.13,
+              28.77,
+              29.04
+            ]
+          },
+          "indexing": {
+            "median": 2700.74,
+            "p95": 4297.52,
+            "min": 2450.97,
+            "max": 4297.52,
+            "samples": [
+              4297.52,
+              2700.74,
+              2594.78,
+              2450.97,
+              2771.47
+            ]
+          },
+          "metadata": {
+            "median": 116.41,
+            "p95": 125.52,
+            "min": 112.8,
+            "max": 125.52,
+            "samples": [
+              116.41,
+              123.12,
+              112.8,
+              113.84,
+              125.52
+            ]
+          },
+          "cleaning": {
+            "median": 13.89,
+            "p95": 15.95,
+            "min": 11.42,
+            "max": 15.95,
+            "samples": [
+              14.72,
+              15.95,
+              11.42,
+              13.89,
+              12.41
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 71.17,
+          "p95": 81.3,
+          "min": 69.01,
+          "max": 81.3,
+          "samples": [
+            81.3,
+            71.17,
+            72.54,
+            69.01,
+            70.48
+          ]
+        },
+        "firstIndexMs": {
+          "median": 71.17,
+          "p95": 81.3,
+          "min": 69.01,
+          "max": 81.3,
+          "samples": [
+            81.3,
+            71.17,
+            72.54,
+            69.01,
+            70.48
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 0.99,
+          "p95": 1.01,
+          "min": 0.96,
+          "max": 1.01,
+          "samples": [
+            0.99,
+            1,
+            0.97,
+            0.96,
+            1.01
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 1.93,
+          "p95": 2,
+          "min": 1.87,
+          "max": 2,
+          "samples": [
+            1.97,
+            1.93,
+            1.93,
+            1.87,
+            2
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 87.95,
+          "p95": 1130.36,
+          "min": 80.54,
+          "max": 1130.36,
+          "samples": [
+            1130.36,
+            87.95,
+            86.44,
+            80.54,
+            122.29
+          ]
+        },
+        "cpuMs": {
+          "median": 4265,
+          "p95": 4437,
+          "min": 3751,
+          "max": 4437,
+          "samples": [
+            4437,
+            4031,
+            4265,
+            3751,
+            4360
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 227.82,
+          "p95": 229.54,
+          "min": 224.46,
+          "max": 229.54,
+          "samples": [
+            224.46,
+            227.7,
+            229.54,
+            227.82,
+            227.91
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 238.33,
+          "p95": 239.28,
+          "min": 237.82,
+          "max": 239.28,
+          "samples": [
+            237.82,
+            238.33,
+            237.95,
+            238.75,
+            239.28
+          ]
+        },
+        "maxRssMiB": {
+          "median": 238.33,
+          "p95": 239.28,
+          "min": 237.82,
+          "max": 239.28,
+          "samples": [
+            237.82,
+            238.33,
+            238,
+            238.75,
+            239.28
+          ]
+        },
+        "metadataCalls": {
+          "median": 8000,
+          "p95": 8000,
+          "min": 8000,
+          "max": 8000,
+          "samples": [
+            8000,
+            8000,
+            8000,
+            8000,
+            8000
+          ]
+        },
+        "metadataPeak": {
+          "median": 16,
+          "p95": 16,
+          "min": 16,
+          "max": 16,
+          "samples": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 44349.12,
+          "p95": 69223.77,
+          "min": 40234.56,
+          "max": 69223.77,
+          "samples": [
+            69223.77,
+            44349.12,
+            42547.36,
+            40234.56,
+            45479.72
+          ]
+        },
+        "repositoryMs": {
+          "median": 917.37,
+          "p95": 2466.41,
+          "min": 785.51,
+          "max": 2466.41,
+          "samples": [
+            2466.41,
+            917.37,
+            828.24,
+            785.51,
+            921.74
+          ]
+        },
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "checksumEqual": true,
+      "baselineChecksum": null,
+      "speedup": {
+        "total": 1.285,
+        "phases": {
+          "validating": 0.943,
+          "discovering": 0.296,
+          "indexing": 1.299,
+          "metadata": 1.315,
+          "cleaning": 0.882
+        }
+      }
+    },
+    "sharded/unchanged": {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "node": {
+        "runs": 5,
+        "totalMs": {
+          "median": 439.51,
+          "p95": 932.65,
+          "min": 415.9,
+          "max": 932.65,
+          "samples": [
+            415.9,
+            932.65,
+            439.51,
+            424.34,
+            516.16
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 6.89,
+            "p95": 8.08,
+            "min": 6.39,
+            "max": 8.08,
+            "samples": [
+              6.91,
+              8.08,
+              6.89,
+              6.39,
+              6.62
+            ]
+          },
+          "discovering": {
+            "median": 8.38,
+            "p95": 12.61,
+            "min": 8.18,
+            "max": 12.61,
+            "samples": [
+              8.18,
+              8.26,
+              10.58,
+              8.38,
+              12.61
+            ]
+          },
+          "indexing": {
+            "median": 404.56,
+            "p95": 898.24,
+            "min": 383.18,
+            "max": 898.24,
+            "samples": [
+              383.18,
+              898.24,
+              404.56,
+              393,
+              473.98
+            ]
+          },
+          "metadata": {
+            "median": 1.87,
+            "p95": 1.94,
+            "min": 1.52,
+            "max": 1.94,
+            "samples": [
+              1.92,
+              1.87,
+              1.94,
+              1.53,
+              1.52
+            ]
+          },
+          "cleaning": {
+            "median": 15.49,
+            "p95": 21.27,
+            "min": 14.84,
+            "max": 21.27,
+            "samples": [
+              15.49,
+              16,
+              15.36,
+              14.84,
+              21.27
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 16.51,
+          "p95": 19.35,
+          "min": 14.93,
+          "max": 19.35,
+          "samples": [
+            15.29,
+            16.51,
+            17.63,
+            14.93,
+            19.35
+          ]
+        },
+        "firstIndexMs": {
+          "median": 45.34,
+          "p95": 49.58,
+          "min": 38.95,
+          "max": 49.58,
+          "samples": [
+            40.06,
+            47.37,
+            45.34,
+            38.95,
+            49.58
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 5.03,
+          "p95": 6.37,
+          "min": 4.82,
+          "max": 6.37,
+          "samples": [
+            4.82,
+            5.03,
+            5.07,
+            4.96,
+            6.37
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 27.74,
+          "p95": 509.35,
+          "min": 22.5,
+          "max": 509.35,
+          "samples": [
+            22.95,
+            509.35,
+            28,
+            22.5,
+            27.74
+          ]
+        },
+        "cpuMs": {
+          "median": 875,
+          "p95": 985,
+          "min": 797,
+          "max": 985,
+          "samples": [
+            843,
+            985,
+            797,
+            875,
+            984
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 233.85,
+          "p95": 235.34,
+          "min": 227.25,
+          "max": 235.34,
+          "samples": [
+            227.25,
+            229.99,
+            233.85,
+            234.63,
+            235.34
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 241.76,
+          "p95": 246.06,
+          "min": 236.36,
+          "max": 246.06,
+          "samples": [
+            236.36,
+            241.4,
+            241.76,
+            243.36,
+            246.06
+          ]
+        },
+        "maxRssMiB": {
+          "median": 241.76,
+          "p95": 246.06,
+          "min": 236.36,
+          "max": 246.06,
+          "samples": [
+            236.36,
+            241.4,
+            241.76,
+            243.36,
+            246.06
+          ]
+        },
+        "metadataCalls": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataPeak": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "repositoryMs": {
+          "median": 145.66,
+          "p95": 635.93,
+          "min": 135.09,
+          "max": 635.93,
+          "samples": [
+            135.09,
+            635.93,
+            145.66,
+            137.65,
+            173.91
+          ]
+        },
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "native": {
+        "runs": 5,
+        "totalMs": {
+          "median": 341.48,
+          "p95": 343.58,
+          "min": 312.06,
+          "max": 343.58,
+          "samples": [
+            313.03,
+            343.39,
+            341.48,
+            312.06,
+            343.58
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 7.54,
+            "p95": 9.77,
+            "min": 6.23,
+            "max": 9.77,
+            "samples": [
+              7.38,
+              6.23,
+              7.54,
+              7.7,
+              9.77
+            ]
+          },
+          "discovering": {
+            "median": 29.12,
+            "p95": 34.47,
+            "min": 27.82,
+            "max": 34.47,
+            "samples": [
+              28.13,
+              29.12,
+              27.82,
+              31.19,
+              34.47
+            ]
+          },
+          "indexing": {
+            "median": 279.39,
+            "p95": 288.58,
+            "min": 255.29,
+            "max": 288.58,
+            "samples": [
+              258.37,
+              288.58,
+              288.54,
+              255.29,
+              279.39
+            ]
+          },
+          "metadata": {
+            "median": 1.64,
+            "p95": 1.79,
+            "min": 1.54,
+            "max": 1.79,
+            "samples": [
+              1.55,
+              1.79,
+              1.64,
+              1.7,
+              1.54
+            ]
+          },
+          "cleaning": {
+            "median": 17.43,
+            "p95": 18.19,
+            "min": 15.79,
+            "max": 18.19,
+            "samples": [
+              17.43,
+              17.5,
+              15.79,
+              15.98,
+              18.19
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 54.48,
+          "p95": 62.99,
+          "min": 51.47,
+          "max": 62.99,
+          "samples": [
+            51.59,
+            54.48,
+            51.47,
+            59.5,
+            62.99
+          ]
+        },
+        "firstIndexMs": {
+          "median": 54.48,
+          "p95": 62.99,
+          "min": 51.47,
+          "max": 62.99,
+          "samples": [
+            51.59,
+            54.48,
+            51.47,
+            59.5,
+            62.99
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 14.46,
+          "p95": 16.4,
+          "min": 14.12,
+          "max": 16.4,
+          "samples": [
+            14.12,
+            16.4,
+            16.29,
+            14.46,
+            14.43
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 33.06,
+          "p95": 37.75,
+          "min": 30.77,
+          "max": 37.75,
+          "samples": [
+            33.06,
+            35.62,
+            31.29,
+            30.77,
+            37.75
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 42.14,
+          "p95": 46.2,
+          "min": 36.31,
+          "max": 46.2,
+          "samples": [
+            36.31,
+            42.14,
+            36.63,
+            43.32,
+            46.2
+          ]
+        },
+        "cpuMs": {
+          "median": 298,
+          "p95": 405,
+          "min": 297,
+          "max": 405,
+          "samples": [
+            297,
+            343,
+            405,
+            298,
+            297
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 233.97,
+          "p95": 238.63,
+          "min": 228.25,
+          "max": 238.63,
+          "samples": [
+            228.36,
+            228.25,
+            233.97,
+            235,
+            238.63
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 243.1,
+          "p95": 253.44,
+          "min": 236.71,
+          "max": 253.44,
+          "samples": [
+            236.71,
+            237.48,
+            243.1,
+            243.13,
+            253.44
+          ]
+        },
+        "maxRssMiB": {
+          "median": 243.1,
+          "p95": 253.44,
+          "min": 236.71,
+          "max": 253.44,
+          "samples": [
+            236.71,
+            237.48,
+            243.1,
+            243.13,
+            253.44
+          ]
+        },
+        "metadataCalls": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataPeak": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "repositoryMs": {
+          "median": 143.31,
+          "p95": 146.69,
+          "min": 130.67,
+          "max": 146.69,
+          "samples": [
+            135.36,
+            146.69,
+            143.31,
+            130.67,
+            146.11
+          ]
+        },
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "checksumEqual": true,
+      "baselineChecksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+      "speedup": {
+        "total": 1.287,
+        "phases": {
+          "validating": 0.914,
+          "discovering": 0.288,
+          "indexing": 1.448,
+          "metadata": 1.14,
+          "cleaning": 0.889
+        }
+      }
+    },
+    "flat/new-index": {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "node": {
+        "runs": 5,
+        "totalMs": {
+          "median": 1296.9,
+          "p95": 1391.95,
+          "min": 1151.54,
+          "max": 1391.95,
+          "samples": [
+            1284.92,
+            1296.9,
+            1151.54,
+            1301.43,
+            1391.95
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 4.86,
+            "p95": 7.96,
+            "min": 4.59,
+            "max": 7.96,
+            "samples": [
+              7.26,
+              7.96,
+              4.86,
+              4.59,
+              4.84
+            ]
+          },
+          "discovering": {
+            "median": 7.56,
+            "p95": 11.83,
+            "min": 7.22,
+            "max": 11.83,
+            "samples": [
+              11.18,
+              11.83,
+              7.22,
+              7.56,
+              7.23
+            ]
+          },
+          "indexing": {
+            "median": 1144.24,
+            "p95": 1247.54,
+            "min": 1023.33,
+            "max": 1247.54,
+            "samples": [
+              1144.24,
+              1161.51,
+              1023.33,
+              1109.46,
+              1247.54
+            ]
+          },
+          "metadata": {
+            "median": 115.52,
+            "p95": 170.97,
+            "min": 109.53,
+            "max": 170.97,
+            "samples": [
+              115.52,
+              109.53,
+              110.13,
+              170.97,
+              123.89
+            ]
+          },
+          "cleaning": {
+            "median": 6.44,
+            "p95": 8.73,
+            "min": 5.87,
+            "max": 8.73,
+            "samples": [
+              6.44,
+              5.88,
+              5.87,
+              8.73,
+              8.19
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 12.29,
+          "p95": 19.96,
+          "min": 12.2,
+          "max": 19.96,
+          "samples": [
+            18.69,
+            19.96,
+            12.2,
+            12.24,
+            12.29
+          ]
+        },
+        "firstIndexMs": {
+          "median": 55.91,
+          "p95": 80.78,
+          "min": 43.76,
+          "max": 80.78,
+          "samples": [
+            70.88,
+            80.78,
+            43.76,
+            55.91,
+            47.51
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 1.04,
+          "p95": 1.08,
+          "min": 1.01,
+          "max": 1.08,
+          "samples": [
+            1.03,
+            1.04,
+            1.01,
+            1.06,
+            1.08
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 2.26,
+          "p95": 2.47,
+          "min": 2.08,
+          "max": 2.47,
+          "samples": [
+            2.16,
+            2.27,
+            2.08,
+            2.47,
+            2.26
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 48.59,
+          "p95": 62.88,
+          "min": 41.12,
+          "max": 62.88,
+          "samples": [
+            41.12,
+            58.92,
+            47.38,
+            48.59,
+            62.88
+          ]
+        },
+        "cpuMs": {
+          "median": 2297,
+          "p95": 2437,
+          "min": 2079,
+          "max": 2437,
+          "samples": [
+            2312,
+            2297,
+            2108,
+            2079,
+            2437
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 257.38,
+          "p95": 257.66,
+          "min": 254.19,
+          "max": 257.66,
+          "samples": [
+            254.19,
+            257.61,
+            256.78,
+            257.66,
+            257.38
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 256.67,
+          "p95": 260.02,
+          "min": 254.66,
+          "max": 260.02,
+          "samples": [
+            260.02,
+            256.67,
+            254.66,
+            257,
+            256.36
+          ]
+        },
+        "maxRssMiB": {
+          "median": 257.75,
+          "p95": 260.02,
+          "min": 257.39,
+          "max": 260.02,
+          "samples": [
+            260.02,
+            257.75,
+            257.39,
+            257.7,
+            258.23
+          ]
+        },
+        "metadataCalls": {
+          "median": 4000,
+          "p95": 4000,
+          "min": 4000,
+          "max": 4000,
+          "samples": [
+            4000,
+            4000,
+            4000,
+            4000,
+            4000
+          ]
+        },
+        "metadataPeak": {
+          "median": 16,
+          "p95": 16,
+          "min": 16,
+          "max": 16,
+          "samples": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 19390.78,
+          "p95": 21357.15,
+          "min": 17609.23,
+          "max": 21357.15,
+          "samples": [
+            19330.09,
+            19390.78,
+            17609.23,
+            19739.13,
+            21357.15
+          ]
+        },
+        "repositoryMs": {
+          "median": 289.48,
+          "p95": 356.4,
+          "min": 254.65,
+          "max": 356.4,
+          "samples": [
+            277.39,
+            315.9,
+            254.65,
+            289.48,
+            356.4
+          ]
+        },
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "native": {
+        "runs": 5,
+        "totalMs": {
+          "median": 1328.02,
+          "p95": 1424.34,
+          "min": 1260.62,
+          "max": 1424.34,
+          "samples": [
+            1260.62,
+            1328.02,
+            1297.54,
+            1424.34,
+            1374.42
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 5.89,
+            "p95": 7.84,
+            "min": 4.98,
+            "max": 7.84,
+            "samples": [
+              5.49,
+              4.98,
+              7.84,
+              5.89,
+              6.09
+            ]
+          },
+          "discovering": {
+            "median": 28.97,
+            "p95": 32.38,
+            "min": 26.89,
+            "max": 32.38,
+            "samples": [
+              28.85,
+              28.97,
+              32.38,
+              26.89,
+              32.06
+            ]
+          },
+          "indexing": {
+            "median": 1164.05,
+            "p95": 1269.85,
+            "min": 1101.12,
+            "max": 1269.85,
+            "samples": [
+              1101.12,
+              1164.05,
+              1140.78,
+              1269.85,
+              1209.65
+            ]
+          },
+          "metadata": {
+            "median": 115.45,
+            "p95": 120.01,
+            "min": 110.46,
+            "max": 120.01,
+            "samples": [
+              114.49,
+              120.01,
+              110.46,
+              115.45,
+              118.26
+            ]
+          },
+          "cleaning": {
+            "median": 8.13,
+            "p95": 10.43,
+            "min": 5.85,
+            "max": 10.43,
+            "samples": [
+              10.43,
+              9.82,
+              5.85,
+              6.08,
+              8.13
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 78.73,
+          "p95": 85.1,
+          "min": 62.36,
+          "max": 85.1,
+          "samples": [
+            66.09,
+            78.73,
+            83.56,
+            62.36,
+            85.1
+          ]
+        },
+        "firstIndexMs": {
+          "median": 78.73,
+          "p95": 85.1,
+          "min": 62.36,
+          "max": 85.1,
+          "samples": [
+            66.09,
+            78.73,
+            83.56,
+            62.36,
+            85.1
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 1.01,
+          "p95": 1.03,
+          "min": 0.99,
+          "max": 1.03,
+          "samples": [
+            0.99,
+            1.01,
+            1,
+            1.03,
+            1.03
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 2.06,
+          "p95": 2.27,
+          "min": 1.97,
+          "max": 2.27,
+          "samples": [
+            1.97,
+            2.02,
+            2.07,
+            2.27,
+            2.06
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 88.74,
+          "p95": 108.86,
+          "min": 68.81,
+          "max": 108.86,
+          "samples": [
+            68.81,
+            88.74,
+            79.95,
+            108.86,
+            97.06
+          ]
+        },
+        "cpuMs": {
+          "median": 2032,
+          "p95": 2297,
+          "min": 1813,
+          "max": 2297,
+          "samples": [
+            1890,
+            2110,
+            1813,
+            2297,
+            2032
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 255.6,
+          "p95": 260.5,
+          "min": 255.14,
+          "max": 260.5,
+          "samples": [
+            260.5,
+            255.41,
+            255.14,
+            255.6,
+            256.73
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 257.47,
+          "p95": 257.66,
+          "min": 256.18,
+          "max": 257.66,
+          "samples": [
+            256.18,
+            257.47,
+            257.38,
+            257.66,
+            257.55
+          ]
+        },
+        "maxRssMiB": {
+          "median": 257.55,
+          "p95": 261.58,
+          "min": 257.38,
+          "max": 261.58,
+          "samples": [
+            261.58,
+            257.47,
+            257.38,
+            257.66,
+            257.55
+          ]
+        },
+        "metadataCalls": {
+          "median": 4000,
+          "p95": 4000,
+          "min": 4000,
+          "max": 4000,
+          "samples": [
+            4000,
+            4000,
+            4000,
+            4000,
+            4000
+          ]
+        },
+        "metadataPeak": {
+          "median": 16,
+          "p95": 16,
+          "min": 16,
+          "max": 16,
+          "samples": [
+            16,
+            16,
+            16,
+            16,
+            16
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 19826.84,
+          "p95": 21678.36,
+          "min": 18913.07,
+          "max": 21678.36,
+          "samples": [
+            18913.07,
+            19826.84,
+            19308.8,
+            21678.36,
+            20510.68
+          ]
+        },
+        "repositoryMs": {
+          "median": 346.97,
+          "p95": 385.39,
+          "min": 287.01,
+          "max": 385.39,
+          "samples": [
+            287.01,
+            346.97,
+            336.54,
+            385.39,
+            383.45
+          ]
+        },
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "checksumEqual": true,
+      "baselineChecksum": null,
+      "speedup": {
+        "total": 0.977,
+        "phases": {
+          "validating": 0.825,
+          "discovering": 0.261,
+          "indexing": 0.983,
+          "metadata": 1.001,
+          "cleaning": 0.792
+        }
+      }
+    },
+    "flat/unchanged": {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "node": {
+        "runs": 5,
+        "totalMs": {
+          "median": 175.02,
+          "p95": 181.36,
+          "min": 168.42,
+          "max": 181.36,
+          "samples": [
+            180.58,
+            175.02,
+            174.9,
+            181.36,
+            168.42
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 9.06,
+            "p95": 11.11,
+            "min": 7.31,
+            "max": 11.11,
+            "samples": [
+              9.06,
+              11.11,
+              9.43,
+              7.31,
+              7.37
+            ]
+          },
+          "discovering": {
+            "median": 8.17,
+            "p95": 10,
+            "min": 7.39,
+            "max": 10,
+            "samples": [
+              8.17,
+              10,
+              8.08,
+              7.39,
+              9.61
+            ]
+          },
+          "indexing": {
+            "median": 148.8,
+            "p95": 157.86,
+            "min": 142.11,
+            "max": 157.86,
+            "samples": [
+              154.62,
+              143.24,
+              148.8,
+              157.86,
+              142.11
+            ]
+          },
+          "metadata": {
+            "median": 0.93,
+            "p95": 1.05,
+            "min": 0.78,
+            "max": 1.05,
+            "samples": [
+              1.05,
+              0.82,
+              0.98,
+              0.78,
+              0.93
+            ]
+          },
+          "cleaning": {
+            "median": 7.86,
+            "p95": 9.66,
+            "min": 7.44,
+            "max": 9.66,
+            "samples": [
+              7.45,
+              9.66,
+              7.44,
+              7.86,
+              8.23
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 17.45,
+          "p95": 21.28,
+          "min": 14.85,
+          "max": 21.28,
+          "samples": [
+            17.45,
+            21.28,
+            17.66,
+            14.85,
+            17.13
+          ]
+        },
+        "firstIndexMs": {
+          "median": 38.13,
+          "p95": 41.7,
+          "min": 34.82,
+          "max": 41.7,
+          "samples": [
+            38.13,
+            41.7,
+            38.83,
+            34.82,
+            36.81
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 1,
+          "p95": 1,
+          "min": 1,
+          "max": 1,
+          "samples": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 11.94,
+          "p95": 12.87,
+          "min": 11.5,
+          "max": 12.87,
+          "samples": [
+            12.39,
+            11.94,
+            11.73,
+            12.87,
+            11.5
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 13.8,
+          "p95": 17.53,
+          "min": 13.07,
+          "max": 17.53,
+          "samples": [
+            15.7,
+            13.8,
+            13.75,
+            17.53,
+            13.07
+          ]
+        },
+        "cpuMs": {
+          "median": 422,
+          "p95": 470,
+          "min": 375,
+          "max": 470,
+          "samples": [
+            407,
+            453,
+            375,
+            422,
+            470
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 257.21,
+          "p95": 258.39,
+          "min": 255.49,
+          "max": 258.39,
+          "samples": [
+            255.49,
+            257.21,
+            255.88,
+            258.07,
+            258.39
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 262.41,
+          "p95": 263.74,
+          "min": 259.99,
+          "max": 263.74,
+          "samples": [
+            259.99,
+            262.41,
+            261.87,
+            263.2,
+            263.74
+          ]
+        },
+        "maxRssMiB": {
+          "median": 262.41,
+          "p95": 263.74,
+          "min": 259.99,
+          "max": 263.74,
+          "samples": [
+            259.99,
+            262.41,
+            261.87,
+            263.2,
+            263.74
+          ]
+        },
+        "metadataCalls": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataPeak": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "repositoryMs": {
+          "median": 61.94,
+          "p95": 69.42,
+          "min": 60.27,
+          "max": 69.42,
+          "samples": [
+            67.45,
+            61.94,
+            60.27,
+            69.42,
+            61.68
+          ]
+        },
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "native": {
+        "runs": 5,
+        "totalMs": {
+          "median": 154.01,
+          "p95": 186.11,
+          "min": 151.88,
+          "max": 186.11,
+          "samples": [
+            154.01,
+            186.11,
+            152.73,
+            165.87,
+            151.88
+          ]
+        },
+        "phases": {
+          "validating": {
+            "median": 8.57,
+            "p95": 10.77,
+            "min": 7.82,
+            "max": 10.77,
+            "samples": [
+              8.57,
+              10.77,
+              7.82,
+              8.29,
+              9.89
+            ]
+          },
+          "discovering": {
+            "median": 26.5,
+            "p95": 27.63,
+            "min": 25.92,
+            "max": 27.63,
+            "samples": [
+              27.63,
+              26.5,
+              26.71,
+              26.31,
+              25.92
+            ]
+          },
+          "indexing": {
+            "median": 107.46,
+            "p95": 137.13,
+            "min": 106.02,
+            "max": 137.13,
+            "samples": [
+              106.02,
+              137.13,
+              107.46,
+              123,
+              106.76
+            ]
+          },
+          "metadata": {
+            "median": 0.8,
+            "p95": 0.86,
+            "min": 0.74,
+            "max": 0.86,
+            "samples": [
+              0.86,
+              0.82,
+              0.75,
+              0.74,
+              0.8
+            ]
+          },
+          "cleaning": {
+            "median": 9.81,
+            "p95": 10.76,
+            "min": 7.32,
+            "max": 10.76,
+            "samples": [
+              10.76,
+              10.65,
+              9.81,
+              7.32,
+              8.41
+            ]
+          }
+        },
+        "firstDiscoverMs": {
+          "median": 51.49,
+          "p95": 53.72,
+          "min": 51,
+          "max": 53.72,
+          "samples": [
+            51.37,
+            53.72,
+            51.68,
+            51.49,
+            51
+          ]
+        },
+        "firstIndexMs": {
+          "median": 51.49,
+          "p95": 53.72,
+          "min": 51,
+          "max": 53.72,
+          "samples": [
+            51.37,
+            53.72,
+            51.68,
+            51.49,
+            51
+          ]
+        },
+        "eventLoopP50Ms": {
+          "median": 13.44,
+          "p95": 18.19,
+          "min": 11.53,
+          "max": 18.19,
+          "samples": [
+            11.53,
+            18.19,
+            12.15,
+            13.56,
+            13.44
+          ]
+        },
+        "eventLoopP95Ms": {
+          "median": 34.05,
+          "p95": 37.81,
+          "min": 16.11,
+          "max": 37.81,
+          "samples": [
+            35,
+            37.81,
+            32.67,
+            34.05,
+            16.11
+          ]
+        },
+        "eventLoopMaxMs": {
+          "median": 34.05,
+          "p95": 37.81,
+          "min": 29.49,
+          "max": 37.81,
+          "samples": [
+            35,
+            37.81,
+            32.67,
+            34.05,
+            29.49
+          ]
+        },
+        "cpuMs": {
+          "median": 141,
+          "p95": 172,
+          "min": 93,
+          "max": 172,
+          "samples": [
+            141,
+            172,
+            93,
+            171,
+            125
+          ]
+        },
+        "rssBeforeMiB": {
+          "median": 257.07,
+          "p95": 258.61,
+          "min": 255.32,
+          "max": 258.61,
+          "samples": [
+            255.32,
+            256.75,
+            257.07,
+            257.53,
+            258.61
+          ]
+        },
+        "rssAfterMiB": {
+          "median": 262.33,
+          "p95": 263.74,
+          "min": 261.53,
+          "max": 263.74,
+          "samples": [
+            261.53,
+            261.98,
+            262.33,
+            262.91,
+            263.74
+          ]
+        },
+        "maxRssMiB": {
+          "median": 262.33,
+          "p95": 263.74,
+          "min": 261.53,
+          "max": 263.74,
+          "samples": [
+            261.53,
+            261.98,
+            262.33,
+            262.91,
+            263.74
+          ]
+        },
+        "metadataCalls": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataPeak": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "metadataServiceMs": {
+          "median": 0,
+          "p95": 0,
+          "min": 0,
+          "max": 0,
+          "samples": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "repositoryMs": {
+          "median": 61.2,
+          "p95": 76.1,
+          "min": 58.69,
+          "max": 76.1,
+          "samples": [
+            61.2,
+            76.1,
+            59.7,
+            67.53,
+            58.69
+          ]
+        },
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "checksumEqual": true,
+      "baselineChecksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+      "speedup": {
+        "total": 1.136,
+        "phases": {
+          "validating": 1.057,
+          "discovering": 0.308,
+          "indexing": 1.385,
+          "metadata": 1.163,
+          "cleaning": 0.801
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 0,
+      "totalMs": 4210.95,
+      "phaseMs": {
+        "validating": 1.31,
+        "discovering": 10.56,
+        "indexing": 4016.93,
+        "metadata": 160.97,
+        "cleaning": 20.86,
+        "complete": 0.05
+      },
+      "firstDiscoverMs": 12.14,
+      "firstIndexMs": 103.06,
+      "eventLoop": {
+        "p50Ms": 1.15,
+        "p95Ms": 2.28,
+        "maxMs": 1004.01
+      },
+      "cpuMs": 5328,
+      "rssBeforeMiB": 214.25,
+      "rssAfterMiB": 233.14,
+      "maxRssMiB": 233.14,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 65664.6
+      },
+      "repository": {
+        "totalMs": 2040.9,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 110.18,
+          "batchTouchActiveFiles": 0.09,
+          "batchUpsertFiles": 1676.03,
+          "batchUpdateFileMetadata": 233.76,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 2.11,
+          "analyzeStatistics": 18.66
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 0,
+      "totalMs": 4462.38,
+      "phaseMs": {
+        "validating": 1.33,
+        "discovering": 32.15,
+        "indexing": 4297.52,
+        "metadata": 116.41,
+        "cleaning": 14.72,
+        "complete": 0.05
+      },
+      "firstDiscoverMs": 81.3,
+      "firstIndexMs": 81.3,
+      "eventLoop": {
+        "p50Ms": 0.99,
+        "p95Ms": 1.97,
+        "maxMs": 1130.36
+      },
+      "cpuMs": 4437,
+      "rssBeforeMiB": 224.46,
+      "rssAfterMiB": 237.82,
+      "maxRssMiB": 237.82,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 69223.77
+      },
+      "repository": {
+        "totalMs": 2466.41,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.06,
+          "getFilesByPaths": 99.26,
+          "batchTouchActiveFiles": 0.07,
+          "batchUpsertFiles": 1654.06,
+          "batchUpdateFileMetadata": 698.31,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.54,
+          "analyzeStatistics": 13.12
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=4330 parseMs=78 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 1,
+      "totalMs": 2874,
+      "phaseMs": {
+        "validating": 0.96,
+        "discovering": 32.93,
+        "indexing": 2700.74,
+        "metadata": 123.12,
+        "cleaning": 15.95,
+        "complete": 0.08
+      },
+      "firstDiscoverMs": 71.17,
+      "firstIndexMs": 71.17,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 1.93,
+        "maxMs": 87.95
+      },
+      "cpuMs": 4031,
+      "rssBeforeMiB": 227.7,
+      "rssAfterMiB": 238.33,
+      "maxRssMiB": 238.33,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 44349.12
+      },
+      "repository": {
+        "totalMs": 917.37,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 98.44,
+          "batchTouchActiveFiles": 0.06,
+          "batchUpsertFiles": 555.78,
+          "batchUpdateFileMetadata": 247.19,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.48,
+          "analyzeStatistics": 14.36
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=2734 parseMs=74 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 1,
+      "totalMs": 3692.19,
+      "phaseMs": {
+        "validating": 1.27,
+        "discovering": 11.49,
+        "indexing": 3508.51,
+        "metadata": 158.39,
+        "cleaning": 12.25,
+        "complete": 0.05
+      },
+      "firstDiscoverMs": 13,
+      "firstIndexMs": 110.07,
+      "eventLoop": {
+        "p50Ms": 1.09,
+        "p95Ms": 2.37,
+        "maxMs": 498.6
+      },
+      "cpuMs": 5250,
+      "rssBeforeMiB": 227.71,
+      "rssAfterMiB": 237.66,
+      "maxRssMiB": 237.66,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 56962.57
+      },
+      "repository": {
+        "totalMs": 1477.06,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.06,
+          "getFilesByPaths": 102.04,
+          "batchTouchActiveFiles": 0.08,
+          "batchUpsertFiles": 636.55,
+          "batchUpdateFileMetadata": 726.16,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.49,
+          "analyzeStatistics": 10.67
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 2,
+      "totalMs": 2874.83,
+      "phaseMs": {
+        "validating": 1,
+        "discovering": 8.16,
+        "indexing": 2703.02,
+        "metadata": 150.59,
+        "cleaning": 11.85,
+        "complete": 0.05
+      },
+      "firstDiscoverMs": 9.33,
+      "firstIndexMs": 82.45,
+      "eventLoop": {
+        "p50Ms": 1.06,
+        "p95Ms": 2.11,
+        "maxMs": 76.22
+      },
+      "cpuMs": 4859,
+      "rssBeforeMiB": 227.72,
+      "rssAfterMiB": 237.77,
+      "maxRssMiB": 237.77,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 44742.81
+      },
+      "repository": {
+        "totalMs": 891.66,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 90.98,
+          "batchTouchActiveFiles": 0.07,
+          "batchUpsertFiles": 546.81,
+          "batchUpdateFileMetadata": 241.96,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.41,
+          "analyzeStatistics": 10.37
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 2,
+      "totalMs": 2757.46,
+      "phaseMs": {
+        "validating": 1.06,
+        "discovering": 37.13,
+        "indexing": 2594.78,
+        "metadata": 112.8,
+        "cleaning": 11.42,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 72.54,
+      "firstIndexMs": 72.54,
+      "eventLoop": {
+        "p50Ms": 0.97,
+        "p95Ms": 1.93,
+        "maxMs": 86.44
+      },
+      "cpuMs": 4265,
+      "rssBeforeMiB": 229.54,
+      "rssAfterMiB": 237.95,
+      "maxRssMiB": 238,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 42547.36
+      },
+      "repository": {
+        "totalMs": 828.24,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 87.88,
+          "batchTouchActiveFiles": 0.06,
+          "batchUpsertFiles": 491.35,
+          "batchUpdateFileMetadata": 237.54,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.35,
+          "analyzeStatistics": 10
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=2632 parseMs=66 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 3,
+      "totalMs": 2608.91,
+      "phaseMs": {
+        "validating": 1.11,
+        "discovering": 28.77,
+        "indexing": 2450.97,
+        "metadata": 113.84,
+        "cleaning": 13.89,
+        "complete": 0.07
+      },
+      "firstDiscoverMs": 69.01,
+      "firstIndexMs": 69.01,
+      "eventLoop": {
+        "p50Ms": 0.96,
+        "p95Ms": 1.87,
+        "maxMs": 80.54
+      },
+      "cpuMs": 3751,
+      "rssBeforeMiB": 227.82,
+      "rssAfterMiB": 238.75,
+      "maxRssMiB": 238.75,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 40234.56
+      },
+      "repository": {
+        "totalMs": 785.51,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 85.93,
+          "batchTouchActiveFiles": 0.05,
+          "batchUpsertFiles": 487.19,
+          "batchUpdateFileMetadata": 198.48,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.45,
+          "analyzeStatistics": 12.35
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=2480 parseMs=56 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 3,
+      "totalMs": 3801.38,
+      "phaseMs": {
+        "validating": 0.91,
+        "discovering": 7.78,
+        "indexing": 3626.8,
+        "metadata": 153.09,
+        "cleaning": 12.58,
+        "complete": 0.04
+      },
+      "firstDiscoverMs": 8.86,
+      "firstIndexMs": 73.51,
+      "eventLoop": {
+        "p50Ms": 1.06,
+        "p95Ms": 2.16,
+        "maxMs": 1065.88
+      },
+      "cpuMs": 4421,
+      "rssBeforeMiB": 227.89,
+      "rssAfterMiB": 239.01,
+      "maxRssMiB": 239.01,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 58607.06
+      },
+      "repository": {
+        "totalMs": 1886.2,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 90.84,
+          "batchTouchActiveFiles": 0.07,
+          "batchUpsertFiles": 512.37,
+          "batchUpdateFileMetadata": 1270.36,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.62,
+          "analyzeStatistics": 10.88
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 4,
+      "totalMs": 2724.22,
+      "phaseMs": {
+        "validating": 0.91,
+        "discovering": 9.52,
+        "indexing": 2557.63,
+        "metadata": 143.77,
+        "cleaning": 12.15,
+        "complete": 0.05
+      },
+      "firstDiscoverMs": 10.61,
+      "firstIndexMs": 83.16,
+      "eventLoop": {
+        "p50Ms": 1.03,
+        "p95Ms": 2.06,
+        "maxMs": 85.33
+      },
+      "cpuMs": 4905,
+      "rssBeforeMiB": 229.37,
+      "rssAfterMiB": 238.22,
+      "maxRssMiB": 238.22,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 42316.57
+      },
+      "repository": {
+        "totalMs": 807.66,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 80.17,
+          "batchTouchActiveFiles": 0.07,
+          "batchUpsertFiles": 495.62,
+          "batchUpdateFileMetadata": 219.67,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.38,
+          "analyzeStatistics": 10.71
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 4,
+      "totalMs": 2939.61,
+      "phaseMs": {
+        "validating": 0.99,
+        "discovering": 29.04,
+        "indexing": 2771.47,
+        "metadata": 125.52,
+        "cleaning": 12.41,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 70.48,
+      "firstIndexMs": 70.48,
+      "eventLoop": {
+        "p50Ms": 1.01,
+        "p95Ms": 2,
+        "maxMs": 122.29
+      },
+      "cpuMs": 4360,
+      "rssBeforeMiB": 227.91,
+      "rssAfterMiB": 239.28,
+      "maxRssMiB": 239.28,
+      "metadata": {
+        "calls": 8000,
+        "peak": 16,
+        "serviceMs": 45479.72
+      },
+      "repository": {
+        "totalMs": 921.74,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 95.33,
+          "batchTouchActiveFiles": 0.07,
+          "batchUpsertFiles": 595.27,
+          "batchUpdateFileMetadata": 218.67,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.89,
+          "analyzeStatistics": 10.47
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 32,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchUpdateFileMetadata": 32,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 8000,
+        "added": 8000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=2800 parseMs=69 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 0,
+      "totalMs": 415.9,
+      "phaseMs": {
+        "validating": 6.91,
+        "discovering": 8.18,
+        "indexing": 383.18,
+        "metadata": 1.92,
+        "cleaning": 15.49,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 15.29,
+      "firstIndexMs": 40.06,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 4.82,
+        "maxMs": 22.95
+      },
+      "cpuMs": 843,
+      "rssBeforeMiB": 227.25,
+      "rssAfterMiB": 236.36,
+      "maxRssMiB": 236.36,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 135.09,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.97,
+          "getFilesByPaths": 52.97,
+          "batchTouchActiveFiles": 63.75,
+          "batchUpsertFiles": 0.03,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.28,
+          "analyzeStatistics": 12.09
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 0,
+      "totalMs": 313.03,
+      "phaseMs": {
+        "validating": 7.38,
+        "discovering": 28.13,
+        "indexing": 258.37,
+        "metadata": 1.55,
+        "cleaning": 17.43,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 51.59,
+      "firstIndexMs": 51.59,
+      "eventLoop": {
+        "p50Ms": 14.12,
+        "p95Ms": 33.06,
+        "maxMs": 36.31
+      },
+      "cpuMs": 297,
+      "rssBeforeMiB": 228.36,
+      "rssAfterMiB": 236.71,
+      "maxRssMiB": 236.71,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 135.36,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.75,
+          "getFilesByPaths": 51.99,
+          "batchTouchActiveFiles": 62.34,
+          "batchUpsertFiles": 0.02,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.32,
+          "analyzeStatistics": 14.94
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=286 parseMs=55 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 1,
+      "totalMs": 343.39,
+      "phaseMs": {
+        "validating": 6.23,
+        "discovering": 29.12,
+        "indexing": 288.58,
+        "metadata": 1.79,
+        "cleaning": 17.5,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 54.48,
+      "firstIndexMs": 54.48,
+      "eventLoop": {
+        "p50Ms": 16.4,
+        "p95Ms": 35.62,
+        "maxMs": 42.14
+      },
+      "cpuMs": 343,
+      "rssBeforeMiB": 228.25,
+      "rssAfterMiB": 237.48,
+      "maxRssMiB": 237.48,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 146.69,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.37,
+          "getFilesByPaths": 60.55,
+          "batchTouchActiveFiles": 66.18,
+          "batchUpsertFiles": 0.04,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.49,
+          "analyzeStatistics": 14.06
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=318 parseMs=61 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 1,
+      "totalMs": 932.65,
+      "phaseMs": {
+        "validating": 8.08,
+        "discovering": 8.26,
+        "indexing": 898.24,
+        "metadata": 1.87,
+        "cleaning": 16,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 16.51,
+      "firstIndexMs": 47.37,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 5.03,
+        "maxMs": 509.35
+      },
+      "cpuMs": 985,
+      "rssBeforeMiB": 229.99,
+      "rssAfterMiB": 241.4,
+      "maxRssMiB": 241.4,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 635.93,
+        "byMethodMs": {
+          "getScanCleanupRows": 7.09,
+          "getFilesByPaths": 61.83,
+          "batchTouchActiveFiles": 553.55,
+          "batchUpsertFiles": 0.04,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.31,
+          "analyzeStatistics": 13.1
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 2,
+      "totalMs": 439.51,
+      "phaseMs": {
+        "validating": 6.89,
+        "discovering": 10.58,
+        "indexing": 404.56,
+        "metadata": 1.94,
+        "cleaning": 15.36,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 17.63,
+      "firstIndexMs": 45.34,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 5.07,
+        "maxMs": 28
+      },
+      "cpuMs": 797,
+      "rssBeforeMiB": 233.85,
+      "rssAfterMiB": 241.76,
+      "maxRssMiB": 241.76,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 145.66,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.97,
+          "getFilesByPaths": 58.88,
+          "batchTouchActiveFiles": 68.44,
+          "batchUpsertFiles": 0.04,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.33,
+          "analyzeStatistics": 12
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 2,
+      "totalMs": 341.48,
+      "phaseMs": {
+        "validating": 7.54,
+        "discovering": 27.82,
+        "indexing": 288.54,
+        "metadata": 1.64,
+        "cleaning": 15.79,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 51.47,
+      "firstIndexMs": 51.47,
+      "eventLoop": {
+        "p50Ms": 16.29,
+        "p95Ms": 31.29,
+        "maxMs": 36.63
+      },
+      "cpuMs": 405,
+      "rssBeforeMiB": 233.97,
+      "rssAfterMiB": 243.1,
+      "maxRssMiB": 243.1,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 143.31,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.67,
+          "getFilesByPaths": 60.15,
+          "batchTouchActiveFiles": 64.36,
+          "batchUpsertFiles": 0.03,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.41,
+          "analyzeStatistics": 12.69
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=316 parseMs=59 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 3,
+      "totalMs": 312.06,
+      "phaseMs": {
+        "validating": 7.7,
+        "discovering": 31.19,
+        "indexing": 255.29,
+        "metadata": 1.7,
+        "cleaning": 15.98,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 59.5,
+      "firstIndexMs": 59.5,
+      "eventLoop": {
+        "p50Ms": 14.46,
+        "p95Ms": 30.77,
+        "maxMs": 43.32
+      },
+      "cpuMs": 298,
+      "rssBeforeMiB": 235,
+      "rssAfterMiB": 243.13,
+      "maxRssMiB": 243.13,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 130.67,
+        "byMethodMs": {
+          "getScanCleanupRows": 6.76,
+          "getFilesByPaths": 51.82,
+          "batchTouchActiveFiles": 58.47,
+          "batchUpsertFiles": 0.02,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.27,
+          "analyzeStatistics": 13.33
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=286 parseMs=55 batches=16"
+      ]
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 3,
+      "totalMs": 424.34,
+      "phaseMs": {
+        "validating": 6.39,
+        "discovering": 8.38,
+        "indexing": 393,
+        "metadata": 1.53,
+        "cleaning": 14.84,
+        "complete": 0.04
+      },
+      "firstDiscoverMs": 14.93,
+      "firstIndexMs": 38.95,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 4.96,
+        "maxMs": 22.5
+      },
+      "cpuMs": 875,
+      "rssBeforeMiB": 234.63,
+      "rssAfterMiB": 243.36,
+      "maxRssMiB": 243.36,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 137.65,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.5,
+          "getFilesByPaths": 57.86,
+          "batchTouchActiveFiles": 62.01,
+          "batchUpsertFiles": 0.03,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.31,
+          "analyzeStatistics": 11.93
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 4,
+      "totalMs": 516.16,
+      "phaseMs": {
+        "validating": 6.62,
+        "discovering": 12.61,
+        "indexing": 473.98,
+        "metadata": 1.52,
+        "cleaning": 21.27,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 19.35,
+      "firstIndexMs": 49.58,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 6.37,
+        "maxMs": 27.74
+      },
+      "cpuMs": 984,
+      "rssBeforeMiB": 235.34,
+      "rssAfterMiB": 246.06,
+      "maxRssMiB": 246.06,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 173.91,
+        "byMethodMs": {
+          "getScanCleanupRows": 5.59,
+          "getFilesByPaths": 71.53,
+          "batchTouchActiveFiles": 78.58,
+          "batchUpsertFiles": 0.05,
+          "batchMarkRemoved": 0.02,
+          "reconcileMovedFiles": 0.42,
+          "analyzeStatistics": 17.72
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      }
+    },
+    {
+      "fixture": "sharded",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 4,
+      "totalMs": 343.58,
+      "phaseMs": {
+        "validating": 9.77,
+        "discovering": 34.47,
+        "indexing": 279.39,
+        "metadata": 1.54,
+        "cleaning": 18.19,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 62.99,
+      "firstIndexMs": 62.99,
+      "eventLoop": {
+        "p50Ms": 14.43,
+        "p95Ms": 37.75,
+        "maxMs": 46.2
+      },
+      "cpuMs": 297,
+      "rssBeforeMiB": 238.63,
+      "rssAfterMiB": 253.44,
+      "maxRssMiB": 253.44,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 146.11,
+        "byMethodMs": {
+          "getScanCleanupRows": 7.4,
+          "getFilesByPaths": 55.94,
+          "batchTouchActiveFiles": 67,
+          "batchUpsertFiles": 0.04,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.43,
+          "analyzeStatistics": 15.31
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 16,
+          "batchUpsertFiles": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 8000,
+        "indexed": 8000,
+        "skippedUnchanged": 8000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "403e8b95a8fc0563109afac279bfb78c8908a637cc945e4bbcf5986c896e3b57",
+        "rows": 8000,
+        "counts": {
+          "total": 8000,
+          "active": 8000,
+          "removed": 0,
+          "activeBytes": 696726
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-sharded protocol=1 records=8000 statErrors=0 walkErrors=0 nativeMs=314 parseMs=61 batches=16"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 0,
+      "totalMs": 1284.92,
+      "phaseMs": {
+        "validating": 7.26,
+        "discovering": 11.18,
+        "indexing": 1144.24,
+        "metadata": 115.52,
+        "cleaning": 6.44,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 18.69,
+      "firstIndexMs": 70.88,
+      "eventLoop": {
+        "p50Ms": 1.03,
+        "p95Ms": 2.16,
+        "maxMs": 41.12
+      },
+      "cpuMs": 2312,
+      "rssBeforeMiB": 254.19,
+      "rssAfterMiB": 260.02,
+      "maxRssMiB": 260.02,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 19330.09
+      },
+      "repository": {
+        "totalMs": 277.39,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.06,
+          "getFilesByPaths": 36.02,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 203.96,
+          "batchUpdateFileMetadata": 30.92,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.95,
+          "analyzeStatistics": 5.44
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 0,
+      "totalMs": 1260.62,
+      "phaseMs": {
+        "validating": 5.49,
+        "discovering": 28.85,
+        "indexing": 1101.12,
+        "metadata": 114.49,
+        "cleaning": 10.43,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 66.09,
+      "firstIndexMs": 66.09,
+      "eventLoop": {
+        "p50Ms": 0.99,
+        "p95Ms": 1.97,
+        "maxMs": 68.81
+      },
+      "cpuMs": 1890,
+      "rssBeforeMiB": 260.5,
+      "rssAfterMiB": 256.18,
+      "maxRssMiB": 261.58,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 18913.07
+      },
+      "repository": {
+        "totalMs": 287.01,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 38.41,
+          "batchTouchActiveFiles": 0.03,
+          "batchUpsertFiles": 205.87,
+          "batchUpdateFileMetadata": 32.27,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 1.13,
+          "analyzeStatistics": 9.25
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=1130 parseMs=29 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 1,
+      "totalMs": 1328.02,
+      "phaseMs": {
+        "validating": 4.98,
+        "discovering": 28.97,
+        "indexing": 1164.05,
+        "metadata": 120.01,
+        "cleaning": 9.82,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 78.73,
+      "firstIndexMs": 78.73,
+      "eventLoop": {
+        "p50Ms": 1.01,
+        "p95Ms": 2.02,
+        "maxMs": 88.74
+      },
+      "cpuMs": 2110,
+      "rssBeforeMiB": 255.41,
+      "rssAfterMiB": 257.47,
+      "maxRssMiB": 257.47,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 19826.84
+      },
+      "repository": {
+        "totalMs": 346.97,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 39.25,
+          "batchTouchActiveFiles": 0.03,
+          "batchUpsertFiles": 259.8,
+          "batchUpdateFileMetadata": 38.07,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.93,
+          "analyzeStatistics": 8.84
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=1193 parseMs=32 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 1,
+      "totalMs": 1296.9,
+      "phaseMs": {
+        "validating": 7.96,
+        "discovering": 11.83,
+        "indexing": 1161.51,
+        "metadata": 109.53,
+        "cleaning": 5.88,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 19.96,
+      "firstIndexMs": 80.78,
+      "eventLoop": {
+        "p50Ms": 1.04,
+        "p95Ms": 2.27,
+        "maxMs": 58.92
+      },
+      "cpuMs": 2297,
+      "rssBeforeMiB": 257.61,
+      "rssAfterMiB": 256.67,
+      "maxRssMiB": 257.75,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 19390.78
+      },
+      "repository": {
+        "totalMs": 315.9,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 39.49,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 237.31,
+          "batchUpdateFileMetadata": 33.17,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.77,
+          "analyzeStatistics": 5.07
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 2,
+      "totalMs": 1151.54,
+      "phaseMs": {
+        "validating": 4.86,
+        "discovering": 7.22,
+        "indexing": 1023.33,
+        "metadata": 110.13,
+        "cleaning": 5.87,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 12.2,
+      "firstIndexMs": 43.76,
+      "eventLoop": {
+        "p50Ms": 1.01,
+        "p95Ms": 2.08,
+        "maxMs": 47.38
+      },
+      "cpuMs": 2108,
+      "rssBeforeMiB": 256.78,
+      "rssAfterMiB": 254.66,
+      "maxRssMiB": 257.39,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 17609.23
+      },
+      "repository": {
+        "totalMs": 254.65,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.07,
+          "getFilesByPaths": 28.51,
+          "batchTouchActiveFiles": 0.03,
+          "batchUpsertFiles": 190.07,
+          "batchUpdateFileMetadata": 30.14,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.79,
+          "analyzeStatistics": 5.04
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 2,
+      "totalMs": 1297.54,
+      "phaseMs": {
+        "validating": 7.84,
+        "discovering": 32.38,
+        "indexing": 1140.78,
+        "metadata": 110.46,
+        "cleaning": 5.85,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 83.56,
+      "firstIndexMs": 83.56,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 2.07,
+        "maxMs": 79.95
+      },
+      "cpuMs": 1813,
+      "rssBeforeMiB": 255.14,
+      "rssAfterMiB": 257.38,
+      "maxRssMiB": 257.38,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 19308.8
+      },
+      "repository": {
+        "totalMs": 336.54,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 46.67,
+          "batchTouchActiveFiles": 0.03,
+          "batchUpsertFiles": 249.12,
+          "batchUpdateFileMetadata": 34.87,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 0.78,
+          "analyzeStatistics": 5.03
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=1173 parseMs=33 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 3,
+      "totalMs": 1424.34,
+      "phaseMs": {
+        "validating": 5.89,
+        "discovering": 26.89,
+        "indexing": 1269.85,
+        "metadata": 115.45,
+        "cleaning": 6.08,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 62.36,
+      "firstIndexMs": 62.36,
+      "eventLoop": {
+        "p50Ms": 1.03,
+        "p95Ms": 2.27,
+        "maxMs": 108.86
+      },
+      "cpuMs": 2297,
+      "rssBeforeMiB": 255.6,
+      "rssAfterMiB": 257.66,
+      "maxRssMiB": 257.66,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 21678.36
+      },
+      "repository": {
+        "totalMs": 385.39,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.03,
+          "getFilesByPaths": 40.98,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 304,
+          "batchUpdateFileMetadata": 34.3,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.83,
+          "analyzeStatistics": 5.2
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=1297 parseMs=37 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 3,
+      "totalMs": 1301.43,
+      "phaseMs": {
+        "validating": 4.59,
+        "discovering": 7.56,
+        "indexing": 1109.46,
+        "metadata": 170.97,
+        "cleaning": 8.73,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 12.24,
+      "firstIndexMs": 55.91,
+      "eventLoop": {
+        "p50Ms": 1.06,
+        "p95Ms": 2.47,
+        "maxMs": 48.59
+      },
+      "cpuMs": 2079,
+      "rssBeforeMiB": 257.66,
+      "rssAfterMiB": 257,
+      "maxRssMiB": 257.7,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 19739.13
+      },
+      "repository": {
+        "totalMs": 289.48,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.03,
+          "getFilesByPaths": 35.82,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 207.86,
+          "batchUpdateFileMetadata": 37.07,
+          "batchMarkRemoved": 0.01,
+          "reconcileMovedFiles": 1.11,
+          "analyzeStatistics": 7.55
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "node",
+      "iteration": 4,
+      "totalMs": 1391.95,
+      "phaseMs": {
+        "validating": 4.84,
+        "discovering": 7.23,
+        "indexing": 1247.54,
+        "metadata": 123.89,
+        "cleaning": 8.19,
+        "complete": 0.04
+      },
+      "firstDiscoverMs": 12.29,
+      "firstIndexMs": 47.51,
+      "eventLoop": {
+        "p50Ms": 1.08,
+        "p95Ms": 2.26,
+        "maxMs": 62.88
+      },
+      "cpuMs": 2437,
+      "rssBeforeMiB": 257.38,
+      "rssAfterMiB": 256.36,
+      "maxRssMiB": 258.23,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 21357.15
+      },
+      "repository": {
+        "totalMs": 356.4,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.05,
+          "getFilesByPaths": 47.36,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 260.64,
+          "batchUpdateFileMetadata": 40.15,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.83,
+          "analyzeStatistics": 7.32
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "new-index",
+      "variant": "native",
+      "iteration": 4,
+      "totalMs": 1374.42,
+      "phaseMs": {
+        "validating": 6.09,
+        "discovering": 32.06,
+        "indexing": 1209.65,
+        "metadata": 118.26,
+        "cleaning": 8.13,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 85.1,
+      "firstIndexMs": 85.1,
+      "eventLoop": {
+        "p50Ms": 1.03,
+        "p95Ms": 2.06,
+        "maxMs": 97.06
+      },
+      "cpuMs": 2032,
+      "rssBeforeMiB": 256.73,
+      "rssAfterMiB": 257.55,
+      "maxRssMiB": 257.55,
+      "metadata": {
+        "calls": 4000,
+        "peak": 16,
+        "serviceMs": 20510.68
+      },
+      "repository": {
+        "totalMs": 383.45,
+        "byMethodMs": {
+          "getScanCleanupRows": 0.04,
+          "getFilesByPaths": 45.98,
+          "batchTouchActiveFiles": 0.04,
+          "batchUpsertFiles": 290.6,
+          "batchUpdateFileMetadata": 38.69,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.95,
+          "analyzeStatistics": 7.14
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 16,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchUpdateFileMetadata": 16,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 0,
+        "metadataProcessed": 4000,
+        "added": 4000,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=1242 parseMs=43 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 0,
+      "totalMs": 180.58,
+      "phaseMs": {
+        "validating": 9.06,
+        "discovering": 8.17,
+        "indexing": 154.62,
+        "metadata": 1.05,
+        "cleaning": 7.45,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 17.45,
+      "firstIndexMs": 38.13,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 12.39,
+        "maxMs": 15.7
+      },
+      "cpuMs": 407,
+      "rssBeforeMiB": 255.49,
+      "rssAfterMiB": 259.99,
+      "maxRssMiB": 259.99,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 67.45,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.4,
+          "getFilesByPaths": 30.52,
+          "batchTouchActiveFiles": 27.29,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.3,
+          "analyzeStatistics": 5.91
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 0,
+      "totalMs": 154.01,
+      "phaseMs": {
+        "validating": 8.57,
+        "discovering": 27.63,
+        "indexing": 106.02,
+        "metadata": 0.86,
+        "cleaning": 10.76,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 51.37,
+      "firstIndexMs": 51.37,
+      "eventLoop": {
+        "p50Ms": 11.53,
+        "p95Ms": 35,
+        "maxMs": 35
+      },
+      "cpuMs": 141,
+      "rssBeforeMiB": 255.32,
+      "rssAfterMiB": 261.53,
+      "maxRssMiB": 261.53,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 61.2,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.61,
+          "getFilesByPaths": 26.45,
+          "batchTouchActiveFiles": 21.48,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.27,
+          "analyzeStatistics": 9.38
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=134 parseMs=28 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 1,
+      "totalMs": 186.11,
+      "phaseMs": {
+        "validating": 10.77,
+        "discovering": 26.5,
+        "indexing": 137.13,
+        "metadata": 0.82,
+        "cleaning": 10.65,
+        "complete": 0.03
+      },
+      "firstDiscoverMs": 53.72,
+      "firstIndexMs": 53.72,
+      "eventLoop": {
+        "p50Ms": 18.19,
+        "p95Ms": 37.81,
+        "maxMs": 37.81
+      },
+      "cpuMs": 172,
+      "rssBeforeMiB": 256.75,
+      "rssAfterMiB": 261.98,
+      "maxRssMiB": 261.98,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 76.1,
+        "byMethodMs": {
+          "getScanCleanupRows": 4.73,
+          "getFilesByPaths": 32.09,
+          "batchTouchActiveFiles": 29.76,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.42,
+          "analyzeStatistics": 9.09
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=164 parseMs=36 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 1,
+      "totalMs": 175.02,
+      "phaseMs": {
+        "validating": 11.11,
+        "discovering": 10,
+        "indexing": 143.24,
+        "metadata": 0.82,
+        "cleaning": 9.66,
+        "complete": 0.02
+      },
+      "firstDiscoverMs": 21.28,
+      "firstIndexMs": 41.7,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 11.94,
+        "maxMs": 13.8
+      },
+      "cpuMs": 453,
+      "rssBeforeMiB": 257.21,
+      "rssAfterMiB": 262.41,
+      "maxRssMiB": 262.41,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 61.94,
+        "byMethodMs": {
+          "getScanCleanupRows": 4.21,
+          "getFilesByPaths": 24.12,
+          "batchTouchActiveFiles": 25.21,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.38,
+          "analyzeStatistics": 8
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 2,
+      "totalMs": 174.9,
+      "phaseMs": {
+        "validating": 9.43,
+        "discovering": 8.08,
+        "indexing": 148.8,
+        "metadata": 0.98,
+        "cleaning": 7.44,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 17.66,
+      "firstIndexMs": 38.83,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 11.73,
+        "maxMs": 13.75
+      },
+      "cpuMs": 375,
+      "rssBeforeMiB": 255.88,
+      "rssAfterMiB": 261.87,
+      "maxRssMiB": 261.87,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 60.27,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.58,
+          "getFilesByPaths": 26.19,
+          "batchTouchActiveFiles": 24.3,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.29,
+          "analyzeStatistics": 5.9
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 2,
+      "totalMs": 152.73,
+      "phaseMs": {
+        "validating": 7.82,
+        "discovering": 26.71,
+        "indexing": 107.46,
+        "metadata": 0.75,
+        "cleaning": 9.81,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 51.68,
+      "firstIndexMs": 51.68,
+      "eventLoop": {
+        "p50Ms": 12.15,
+        "p95Ms": 32.67,
+        "maxMs": 32.67
+      },
+      "cpuMs": 93,
+      "rssBeforeMiB": 257.07,
+      "rssAfterMiB": 262.33,
+      "maxRssMiB": 262.33,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 59.7,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.25,
+          "getFilesByPaths": 24.94,
+          "batchTouchActiveFiles": 22.72,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.26,
+          "analyzeStatistics": 8.52
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=134 parseMs=30 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 3,
+      "totalMs": 165.87,
+      "phaseMs": {
+        "validating": 8.29,
+        "discovering": 26.31,
+        "indexing": 123,
+        "metadata": 0.74,
+        "cleaning": 7.32,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 51.49,
+      "firstIndexMs": 51.49,
+      "eventLoop": {
+        "p50Ms": 13.56,
+        "p95Ms": 34.05,
+        "maxMs": 34.05
+      },
+      "cpuMs": 171,
+      "rssBeforeMiB": 257.53,
+      "rssAfterMiB": 262.91,
+      "maxRssMiB": 262.91,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 67.53,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.72,
+          "getFilesByPaths": 30.54,
+          "batchTouchActiveFiles": 27.02,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.32,
+          "analyzeStatistics": 5.93
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=149 parseMs=31 batches=8"
+      ]
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 3,
+      "totalMs": 181.36,
+      "phaseMs": {
+        "validating": 7.31,
+        "discovering": 7.39,
+        "indexing": 157.86,
+        "metadata": 0.78,
+        "cleaning": 7.86,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 14.85,
+      "firstIndexMs": 34.82,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 12.87,
+        "maxMs": 17.53
+      },
+      "cpuMs": 422,
+      "rssBeforeMiB": 258.07,
+      "rssAfterMiB": 263.2,
+      "maxRssMiB": 263.2,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 69.42,
+        "byMethodMs": {
+          "getScanCleanupRows": 2.85,
+          "getFilesByPaths": 32.99,
+          "batchTouchActiveFiles": 26.89,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.3,
+          "analyzeStatistics": 6.38
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "node",
+      "iteration": 4,
+      "totalMs": 168.42,
+      "phaseMs": {
+        "validating": 7.37,
+        "discovering": 9.61,
+        "indexing": 142.11,
+        "metadata": 0.93,
+        "cleaning": 8.23,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 17.13,
+      "firstIndexMs": 36.81,
+      "eventLoop": {
+        "p50Ms": 1,
+        "p95Ms": 11.5,
+        "maxMs": 13.07
+      },
+      "cpuMs": 470,
+      "rssBeforeMiB": 258.39,
+      "rssAfterMiB": 263.74,
+      "maxRssMiB": 263.74,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 61.68,
+        "byMethodMs": {
+          "getScanCleanupRows": 2.88,
+          "getFilesByPaths": 24.8,
+          "batchTouchActiveFiles": 27.11,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.4,
+          "analyzeStatistics": 6.48
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      }
+    },
+    {
+      "fixture": "flat",
+      "scenario": "unchanged",
+      "variant": "native",
+      "iteration": 4,
+      "totalMs": 151.88,
+      "phaseMs": {
+        "validating": 9.89,
+        "discovering": 25.92,
+        "indexing": 106.76,
+        "metadata": 0.8,
+        "cleaning": 8.41,
+        "complete": 0.01
+      },
+      "firstDiscoverMs": 51,
+      "firstIndexMs": 51,
+      "eventLoop": {
+        "p50Ms": 13.44,
+        "p95Ms": 16.11,
+        "maxMs": 29.49
+      },
+      "cpuMs": 125,
+      "rssBeforeMiB": 258.61,
+      "rssAfterMiB": 263.74,
+      "maxRssMiB": 263.74,
+      "metadata": {
+        "calls": 0,
+        "peak": 0,
+        "serviceMs": 0
+      },
+      "repository": {
+        "totalMs": 58.69,
+        "byMethodMs": {
+          "getScanCleanupRows": 3.19,
+          "getFilesByPaths": 24.4,
+          "batchTouchActiveFiles": 23.79,
+          "batchUpsertFiles": 0.01,
+          "batchMarkRemoved": 0,
+          "reconcileMovedFiles": 0.38,
+          "analyzeStatistics": 6.92
+        },
+        "calls": {
+          "getScanCleanupRows": 1,
+          "getFilesByPaths": 8,
+          "batchTouchActiveFiles": 8,
+          "batchUpsertFiles": 8,
+          "batchMarkRemoved": 1,
+          "reconcileMovedFiles": 1,
+          "analyzeStatistics": 1
+        }
+      },
+      "status": {
+        "discovered": 4000,
+        "indexed": 4000,
+        "skippedUnchanged": 4000,
+        "metadataProcessed": 0,
+        "added": 0,
+        "updated": 0,
+        "removed": 0,
+        "errors": 0
+      },
+      "db": {
+        "checksum": "c41307d33d54ca9cfd082d6bb709b3186e338e6ec7c52939352b37a026184b3a",
+        "rows": 4000,
+        "counts": {
+          "total": 4000,
+          "active": 4000,
+          "removed": 0,
+          "activeBytes": 346880
+        }
+      },
+      "nativeLogs": [
+        "native_discover outcome=used reason=ok root=C:\\Users\\doddg\\.t3\\worktrees\\v2\\feat-native-discover-11a114d382eaa508\\benchmarks\\native-discover\\scan-native-flat protocol=1 records=4000 statErrors=0 walkErrors=0 nativeMs=133 parseMs=26 batches=8"
+      ]
+    }
+  ]
+}

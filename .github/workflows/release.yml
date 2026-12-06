@@ -15,9 +15,12 @@ jobs:
           node-version: 22
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95.0
       # release:build runs `next build`, writes build provenance, stages and
-      # checks docs, then packages — so the shipped manifest carries the build
-      # id of the binary it ships with (#241).
+      # checks docs, builds the native discovery sidecar, then packages — so the
+      # shipped manifest carries the build id of the binary it ships with (#241).
       - run: bun run release:build
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
@@ -55,6 +58,29 @@ jobs:
           }
           if (!(Get-ChildItem "dist-electron/Foleyard-Setup-*.exe")) {
             throw "No Windows installer was generated"
+          }
+          # The native discovery sidecar is now a required Windows x64 artifact.
+          $sidecar = "native/bin/win32-x64/foleyard-discover.exe"
+          if (!(Test-Path $sidecar)) {
+            throw "native discovery sidecar missing at $sidecar; the Windows x64 build did not stage it"
+          }
+          $sidecarVersion = & $sidecar --version 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            throw "$sidecar --version exited with code $LASTEXITCODE"
+          }
+          $expectedBuildId = (git rev-parse --short HEAD).Trim()
+          if ($sidecarVersion -notmatch "foleyard-discover") {
+            throw "sidecar --version did not report program 'foleyard-discover': $sidecarVersion"
+          }
+          if ($sidecarVersion -notmatch 'protocol[\s:="]*1\b') {
+            throw "sidecar --version did not report protocol 1: $sidecarVersion"
+          }
+          if ($sidecarVersion -notmatch [regex]::Escape($expectedBuildId)) {
+            throw "sidecar --version did not report expected build id $expectedBuildId: $sidecarVersion"
+          }
+          $packagedSidecar = "dist-electron/win-unpacked/resources/native/foleyard-discover.exe"
+          if (!(Test-Path $packagedSidecar)) {
+            throw "packaged app is missing the native discovery sidecar at $packagedSidecar"
           }
       - uses: softprops/action-gh-release@v2
         with:

@@ -15,6 +15,8 @@ import type {
 import type { FileSystemSeam, MetadataSeam, MetadataUpdateRecord, ScanCleanupRow } from "./types";
 export type { FileSystemSeam, MetadataSeam } from "./types";
 import { createMetadataQueue } from "./metadata-queue";
+import type { NativeDiscoverController } from "./native-discover-contract";
+import { createNativeDiscoverController } from "./native-discover";
 
 const METADATA_CONCURRENCY = 16;
 const METADATA_WRITE_BATCH_SIZE = 250;
@@ -25,6 +27,7 @@ export class ScanRunner implements ScannerService {
   private getLibraryRoots: () => string[];
   private fs: FileSystemSeam;
   private metadataExtractor: MetadataSeam;
+  private nativeDiscover: NativeDiscoverController;
   private onProgress?: (status: ScanStatus) => void;
   private onComplete?: (completion: { startedAt: string; fileIds: string[] }) => void;
 
@@ -38,6 +41,8 @@ export class ScanRunner implements ScannerService {
     getLibraryRoots: () => string[];
     fs: FileSystemSeam;
     metadataExtractor: MetadataSeam;
+    /** Optional test seam; defaults to the process-wide environment flag. */
+    nativeDiscover?: NativeDiscoverController;
     onProgress?: (status: ScanStatus) => void;
     /**
      * Fires once per finished run, success or failure, with the files the
@@ -52,6 +57,7 @@ export class ScanRunner implements ScannerService {
     this.getLibraryRoots = deps.getLibraryRoots;
     this.fs = deps.fs;
     this.metadataExtractor = deps.metadataExtractor;
+    this.nativeDiscover = deps.nativeDiscover ?? createNativeDiscoverController();
     this.onProgress = deps.onProgress;
     this.onComplete = deps.onComplete;
   }
@@ -97,7 +103,7 @@ export class ScanRunner implements ScannerService {
   }
 
   private phaseContext() {
-    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, emitProgress: () => this.emitProgress(), incrementScanErrors: () => this.incrementScanErrors() };
+    return { fileRepo: this.fileRepo, fs: this.fs, status: this.status, nativeDiscover: this.nativeDiscover, emitProgress: () => this.emitProgress(), incrementScanErrors: (count = 1) => this.incrementScanErrors(count) };
   }
 
   private emitProgress() {

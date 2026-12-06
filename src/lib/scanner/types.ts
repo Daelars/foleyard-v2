@@ -1,3 +1,5 @@
+import type { NativeDiscoverController } from "./native-discover-contract";
+
 export interface FileSystemSeam {
   stat(filePath: string): Promise<{ size: number; mtimeMs: number }>;
   existsReadableDirectory(dirPath: string): Promise<void>;
@@ -82,8 +84,9 @@ export type ScanPhaseContext = {
   fileRepo: import("@yard-core").AudioFileRepository;
   fs: FileSystemSeam;
   status: import("@yard-core").ScanStatus;
+  nativeDiscover: NativeDiscoverController;
   emitProgress(): void;
-  incrementScanErrors(): void;
+  incrementScanErrors(count?: number): void;
 };
 
 export interface ScanStatusResponse {

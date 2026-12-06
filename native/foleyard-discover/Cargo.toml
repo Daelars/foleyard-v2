@@ -1,0 +1,27 @@
+[package]
+name = "foleyard-discover"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+description = "Native discovery sidecar for Foleyard: enumerates audio files and reports size/mtime over a line protocol."
+build = "build.rs"
+
+[lib]
+name = "foleyard_discover"
+path = "src/lib.rs"
+
+[[bin]]
+name = "foleyard-discover"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
